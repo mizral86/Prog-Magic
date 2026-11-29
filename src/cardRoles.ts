@@ -49,19 +49,24 @@ export function rolesOf(card: CardInfo): Set<Role> {
     );
   if (wipe) roles.add("boardwipe");
 
-  // Rimozione mirata.
+  // Rimozione mirata. "Target creature you control" (blink come Ephemerate,
+  // potenziamenti) colpisce le proprie creature: non è una rimozione.
+  const rt = text.replace(
+    /\btarget ((?:[\w-]+ )?(?:creature|permanent)s?) you (?:control|own)/g,
+    "own $1",
+  );
   const targetsCreature =
-    /(destroy|exile) target (creature|permanent)/.test(text) ||
-    /target creature|target attacking creature/.test(text) ||
+    /(destroy|exile) target (creature|permanent)/.test(rt) ||
+    /target creature|target attacking creature/.test(rt) ||
     /deals? \d+ damage to (target creature|any target|target creature or planeswalker)/.test(
-      text,
+      rt,
     ) ||
-    /target creature gets -\d+\/-\d+/.test(text) ||
-    /return target creature .* to (its owner's|their) hand/.test(text);
+    /target creature gets -\d+\/-\d+/.test(rt) ||
+    /return target creature .* to (its owner's|their) hand/.test(rt);
   const targetsAny =
     /(destroy|exile) target (permanent|nonland permanent|artifact|enchantment|planeswalker)/.test(
-      text,
-    ) || /deals? \d+ damage to any target/.test(text);
+      rt,
+    ) || /deals? \d+ damage to any target/.test(rt);
   if (!wipe && (targetsCreature || targetsAny)) {
     roles.add("removal");
     if (targetsCreature) roles.add("creature-removal");

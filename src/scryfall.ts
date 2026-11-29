@@ -193,6 +193,33 @@ function deriveManaAbility(
   return undefined;
 }
 
+// Fetchland (Marsh Flats): Scryfall non indica mana prodotto, ma conta come
+// fonte dei colori delle terre che può cercare (Plains → W, Swamp → B…).
+const BASIC_COLOR: Record<string, Color> = {
+  plains: "W",
+  island: "U",
+  swamp: "B",
+  mountain: "R",
+  forest: "G",
+};
+function fetchColors(
+  produced: string[] | undefined,
+  isLand: boolean,
+  oracle: string,
+): Color[] {
+  const own = asColors(produced);
+  if (!isLand || own.length > 0) return own;
+  const m = oracle
+    .toLowerCase()
+    .match(/sacrifice [^:]*: search your library for (?:a|an) ([^.]*?) card/);
+  if (!m) return own;
+  return COLORS.filter((c) =>
+    Object.entries(BASIC_COLOR).some(
+      ([t, col]) => col === c && new RegExp(`\\b${t}\\b`).test(m[1]),
+    ),
+  );
+}
+
 function toCardInfo(card: ScryCard): CardInfo {
   const front = card.card_faces?.[0];
   const typeLine = card.type_line ?? front?.type_line ?? "";
@@ -239,7 +266,7 @@ function toCardInfo(card: ScryCard): CardInfo {
     colors,
     colorIdentity: asColors(card.color_identity),
     isLand,
-    producedMana: asColors(card.produced_mana),
+    producedMana: fetchColors(card.produced_mana, isLand, oracleText),
     producesColorless: (card.produced_mana ?? []).includes("C"),
     entersTapped: isLand && detectEntersTapped(card),
     manaCost,

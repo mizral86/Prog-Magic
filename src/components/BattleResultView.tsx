@@ -1,6 +1,5 @@
 // Risultati del simulatore interattivo: win-rate reale + log di una partita.
 
-import { Link } from "react-router-dom";
 import { locale } from "../i18n";
 import { Fragment, useEffect, useState } from "react";
 import {
@@ -58,6 +57,17 @@ export function BattleResultView({ result, nameA, nameB, lookup }: Props) {
   const pct = (w: number, g: number) =>
     g > 0 ? `${Math.round((w / g) * 100)}%` : "—";
   const pl = result.play;
+  // Iniziare dovrebbe aiutare; se le due percentuali differiscono meno di
+  // quanto può fare il caso (2 errori standard), lo diciamo.
+  const playEdge = (() => {
+    if (!pl || pl.aPlayGames < 20 || pl.aDrawGames < 20) return null;
+    const a = pl.aPlayWins / pl.aPlayGames;
+    const b = pl.aDrawWins / pl.aDrawGames;
+    const se = Math.sqrt(
+      (a * (1 - a)) / pl.aPlayGames + (b * (1 - b)) / pl.aDrawGames,
+    );
+    return Math.abs(a - b) <= 2 * se ? "noise" : null;
+  })();
 
   // Sostituisce i segnaposto dei giocatori con i nomi colorati dei mazzi.
   const render = (text: string) =>
@@ -137,6 +147,13 @@ export function BattleResultView({ result, nameA, nameB, lookup }: Props) {
             {pct(pl.aDrawGames - pl.aDrawWins, pl.aDrawGames)} quando inizia e
             il {pct(pl.aPlayGames - pl.aPlayWins, pl.aPlayGames)} quando pesca.
           </div>
+          {playEdge === "noise" && (
+            <div className="muted">
+              Qui la differenza tra iniziare e pescare è così piccola da
+              rientrare nel caso: con un mazzo molto più forte dell'altro chi
+              inizia conta poco.
+            </div>
+          )}
         </div>
       )}
 
@@ -172,9 +189,6 @@ export function BattleResultView({ result, nameA, nameB, lookup }: Props) {
           />
           Log dettagliato (tutte le fasi del turno)
         </label>
-        <Link className="small bl-learn" to="/gioca?impara=turno">
-          📖 Come funzionano le fasi del turno
-        </Link>
         <div className="battle-log">
           {lines.map((line, i) => (
             <Fragment key={i}>
@@ -209,9 +223,10 @@ export function BattleResultView({ result, nameA, nameB, lookup }: Props) {
         volare, legame vitale, tocco letale, cautela, attacchi alla mano,
         trigger "quando entra" e "ogni volta che una creatura entra", fasi del
         turno con i trigger di mantenimento, pescata e sottofase finale, seconda
-        fase principale dopo il combattimento) ma deduce gli effetti dai
-        ruoli/numeri delle carte: non conosce ogni testo specifico, le abilità
-        attivate o i trigger complessi (es. blink), e i planeswalker sono
+        fase principale dopo il combattimento, fetchland, blink sulle proprie
+        creature, creature cercate nel mazzo, rimbalzo) ma deduce gli effetti
+        dai ruoli/numeri delle carte: non conosce ogni testo specifico, le
+        abilità attivate o i trigger complessi, e i planeswalker sono
         approssimati a creature.
       </div>
     </div>
