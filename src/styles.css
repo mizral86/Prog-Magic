@@ -4181,6 +4181,27 @@ label.primary-file {
   cursor: pointer;
   overflow: hidden;
 }
+.dk-art-fill {
+  position: absolute;
+  inset: 0;
+  /* Miniatura intera della carta, ingrandita sull'illustrazione. */
+  background: center / cover no-repeat;
+  background-size: 118% auto;
+  background-position: 50% 21%;
+}
+.dk-art-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 30%;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.dk-art-img.on {
+  opacity: 1;
+}
 .dk-price {
   position: absolute;
   right: 3px;

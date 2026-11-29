@@ -3,6 +3,7 @@
 // legalità, prova del mazzo, import/export).
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { RowArt } from "./RowArt";
 import {
   Board,
   BOARD_LABEL,
@@ -37,6 +38,7 @@ export const FORMAT_LABEL: Record<Format, string> = {
 
 type Tab = "cards" | "stats" | "games" | "info";
 const TAB_KEY = "pm.deckTab";
+const SHEET_KEY = "mm.deckSheet";
 
 export function DeckEditor({ deckId, onBack }: { deckId: string; onBack: () => void }) {
   const decks = useDecks();
@@ -57,7 +59,24 @@ export function DeckEditor({ deckId, onBack }: { deckId: string; onBack: () => v
       /* ignora */
     }
   };
-  const [sheet, setSheet] = useState<{ id: string; board: Board } | null>(null);
+  // Carta aperta nel mazzo: resta aperta anche se la pagina si ricarica.
+  const [sheet, setSheetState] = useState<{ id: string; board: Board } | null>(() => {
+    try {
+      const v = JSON.parse(sessionStorage.getItem(SHEET_KEY) ?? "null");
+      return v && v.deckId === deckId ? { id: v.id, board: v.board } : null;
+    } catch {
+      return null;
+    }
+  });
+  const setSheet = (v: { id: string; board: Board } | null) => {
+    setSheetState(v);
+    try {
+      if (v) sessionStorage.setItem(SHEET_KEY, JSON.stringify({ deckId, ...v }));
+      else sessionStorage.removeItem(SHEET_KEY);
+    } catch {
+      /* ignora */
+    }
+  };
   const [coverOpen, setCoverOpen] = useState(false);
   const stats = useMemo(() => (deck ? deckStats(deck) : null), [deck]);
 
@@ -382,7 +401,6 @@ function BoardList({
               </div>
             )}
             {g.cards.map((c) => {
-              const art = c.artCropUrl ?? c.imageSmallUrl;
               const isCover = !!cover && [c.artCropUrl, c.imageUrl, c.imageSmallUrl].includes(cover);
               const eur = c.prices?.eur;
               return (
@@ -392,8 +410,8 @@ function BoardList({
                     className="dk-art"
                     onClick={() => onOpen(c)}
                     aria-label={`Apri ${c.name}`}
-                    style={art ? { backgroundImage: `url(${art})` } : undefined}
                   >
+                    <RowArt small={c.imageSmallUrl} art={c.artCropUrl} />
                     {eur != null && (
                       <span className="dk-price" title={c.qty > 1 ? `${c.qty} copie: ${formatMoney(eur * c.qty, "EUR")}` : undefined}>
                         {formatMoney(eur, "EUR")}

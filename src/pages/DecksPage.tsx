@@ -2,6 +2,7 @@
 
 import { tr } from "../i18n";
 import { useState } from "react";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { deckCoverUrl, FORMATS, Format, useDecks } from "../decks";
 import { deckStats } from "../deckStats";
 import { formatMoney } from "../prices";
@@ -21,11 +22,21 @@ const FORMAT_LABEL: Record<Format, string> = {
 
 export default function DecksPage() {
   const decks = useDecks();
-  const [selected, setSelected] = useState<string | null>(null);
+  // Il mazzo aperto sta nell'indirizzo (/mazzi/<id>): se la pagina si
+  // ricarica (es. trascinando giù sul telefono) si resta nello stesso mazzo,
+  // e il tasto Indietro del telefono torna all'elenco.
+  const { deckId: selected } = useParams();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const setSelected = (id: string) => navigate(`/mazzi/${id}`, { state: { fromList: true } });
+  const backToList = () => {
+    if ((location.state as { fromList?: boolean } | null)?.fromList) navigate(-1);
+    else navigate("/mazzi", { replace: true });
+  };
   const [newFormat, setNewFormat] = useState<Format>("modern");
 
   if (selected) {
-    return <DeckEditor deckId={selected} onBack={() => setSelected(null)} />;
+    return <DeckEditor key={selected} deckId={selected} onBack={backToList} />;
   }
 
   return (

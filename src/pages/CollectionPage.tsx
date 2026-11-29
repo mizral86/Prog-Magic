@@ -45,7 +45,22 @@ export default function CollectionPage() {
     }
   };
   const [detail, setDetail] = useState<CardInfo | null>(null);
-  const [shelf, setShelf] = useState<Shelf>("all");
+  // Raccoglitore scelto: resta anche se la pagina si ricarica.
+  const [shelf, setShelfState] = useState<Shelf>(() => {
+    try {
+      return sessionStorage.getItem("mm.collection.shelf") || "all";
+    } catch {
+      return "all";
+    }
+  });
+  const setShelf = (s: Shelf) => {
+    setShelfState(s);
+    try {
+      sessionStorage.setItem("mm.collection.shelf", s);
+    } catch {
+      /* ignora */
+    }
+  };
 
   const entries = useMemo(
     () =>
