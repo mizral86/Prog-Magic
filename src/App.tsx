@@ -19,6 +19,7 @@ export default function App() {
         <Route path="/cerca" element={<SearchPage />} />
         <Route path="/collezione" element={<CollectionPage />} />
         <Route path="/mazzi" element={<DecksPage />} />
+        <Route path="/mazzi/:deckId" element={<DecksPage />} />
         <Route path="/simula" element={<SimulatorPage />} />
         <Route path="/gioca" element={<PlayPage />} />
         <Route path="/scansiona" element={<ScanPage />} />

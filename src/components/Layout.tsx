@@ -3,7 +3,7 @@
 import { useAuth } from "../auth";
 import { useFriends } from "../friendsContext";
 import { useOpenReports } from "../moderation";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import ErrorBoundary, { clearChunkReloadFlag } from "./ErrorBoundary";
 import StorageWarning from "./StorageWarning";
@@ -32,6 +32,74 @@ const TABS: Tab[] = [
   { to: "/gioca", label: "Gioca", icon: <IconPlay /> },
 ];
 
+const SCROLL_KEY = "mm.scroll";
+
+/**
+ * Posizione di scorrimento della pagina: si ricorda (per sezione, solo in
+ * questa sessione) e, se la pagina viene ricaricata, si torna allo stesso
+ * punto appena il contenuto è pronto (immagini e dati arrivano dopo).
+ */
+function useRestoreScroll(path: string) {
+  const pathRef = useRef(path);
+  pathRef.current = path;
+
+  // Al primo avvio della pagina: ripristino della posizione salvata.
+  useEffect(() => {
+    let saved: { path?: string; top?: number } = {};
+    try {
+      saved = JSON.parse(sessionStorage.getItem(SCROLL_KEY) ?? "{}");
+    } catch {
+      /* niente da ripristinare */
+    }
+    if (saved.path !== pathRef.current || !saved.top) return;
+    const top = saved.top;
+    let stop = false;
+    const quit = () => (stop = true);
+    // Se l'utente tocca o scorre, non lo si sposta più.
+    window.addEventListener("touchstart", quit, { once: true, passive: true });
+    window.addEventListener("wheel", quit, { once: true, passive: true });
+    const started = Date.now();
+    let timer = 0;
+    const tick = () => {
+      if (stop) return;
+      window.scrollTo(0, top);
+      if (Math.abs(window.scrollY - top) < 2 || Date.now() - started > 4000) return;
+      timer = window.setTimeout(tick, 120);
+    };
+    tick();
+    return () => {
+      stop = true;
+      window.clearTimeout(timer);
+      window.removeEventListener("touchstart", quit);
+      window.removeEventListener("wheel", quit);
+    };
+  }, []);
+
+  // Salvataggio mentre si scorre.
+  useEffect(() => {
+    let raf = 0;
+    const onScroll = () => {
+      if (raf) return;
+      raf = window.requestAnimationFrame(() => {
+        raf = 0;
+        try {
+          sessionStorage.setItem(
+            SCROLL_KEY,
+            JSON.stringify({ path: pathRef.current, top: Math.round(window.scrollY) }),
+          );
+        } catch {
+          /* ignora */
+        }
+      });
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (raf) window.cancelAnimationFrame(raf);
+    };
+  }, []);
+}
+
 export function Layout() {
   const [theme, setTheme] = useState<ThemeChoice>(getTheme);
   const location = useLocation();
@@ -44,6 +112,7 @@ export function Layout() {
   // Statistiche di utilizzo (spente se l'utente le ha disattivate in Account).
   useEffect(() => startUsageTracking(), []);
   useEffect(() => trackSection(location.pathname), [location.pathname]);
+  useRestoreScroll(location.pathname);
   const dark = isDark(theme);
   function toggleTheme() {
     const next: ThemeChoice = dark ? "light" : "dark";
