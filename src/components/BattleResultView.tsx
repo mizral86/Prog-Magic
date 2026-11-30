@@ -227,7 +227,8 @@ export function BattleResultView({ result, nameA, nameB, lookup }: Props) {
         creature, creature cercate nel mazzo, rimbalzo, esili fino a fine turno
         come Flickerwisp e Phelia, mulligan per i colori, shockland, fetch e
         rimozioni istantanee nel turno avversario, ciclo pagando vita,
-        sorveglia) ma deduce gli effetti
+        sorveglia, cimitero con goyf e Moonshadow, bestow dal cimitero) ma
+        deduce gli effetti
         dai ruoli/numeri delle carte: non conosce ogni testo specifico, le
         abilità attivate o i trigger complessi, e i planeswalker sono
         approssimati a creature.

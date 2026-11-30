@@ -173,6 +173,28 @@ interface Profile {
   lifeCycle: number;
   /** Terra che quando entra sorveglia N (Shadowy Backstreet). */
   surveil: number;
+  /** Tipi di carta (per il cimitero: goyf). */
+  types: string[];
+  isToken: boolean;
+  /** Entra con N segnalini -1/-1. */
+  minusCounters: number;
+  /** Perde un segnalino -1/-1 quando carte permanenti vanno nel tuo cimitero. */
+  shrinkOnGy: boolean;
+  /** Forza = tipi di carta nel tuo cimitero ("own") o in tutti ("all"). */
+  goyf?: "own" | "all";
+  goyfPlus: number;
+  /** La rimozione esilia (non manda al cimitero). */
+  exiles: boolean;
+  /** Si lancia dal cimitero con bestow raccogliendo indizi (Detective's Phoenix). */
+  gyBestow?: {
+    cmc: number;
+    pips: Partial<Record<Color, number>>;
+    evidence: number;
+    power: number;
+    toughness: number;
+    flying: boolean;
+    haste: boolean;
+  };
   /** "Quando entra" esilia un altro permanente fino alla prossima sottofase
    * finale (Flickerwisp). */
   tempExile?: TempExile;
@@ -313,6 +335,9 @@ function wordNum(w: string): number {
     three: 3,
     four: 4,
     five: 5,
+    six: 6,
+    seven: 7,
+    eight: 8,
   };
   return map[w] ?? (parseInt(w, 10) || 0);
 }
@@ -387,6 +412,7 @@ function profileOf(card: CardInfo): Profile {
     /each opponent loses (\d+) life|target (?:opponent|player) loses (\d+) life/,
   );
   const drain = drM ? parseInt(drM[1] ?? drM[2], 10) : 0;
+  const allText = all.join("\n");
   const slM = text.match(/(?:^|\. |, |and |then )you lose (\d+) life/m);
   const shockM = card.isLand
     ? all.join("\n").match(/you may pay (\d+) life\. if you don't, it enters (?:the battlefield )?tapped/)
@@ -535,6 +561,51 @@ function profileOf(card: CardInfo): Profile {
     selfLoss: slM ? parseInt(slM[1], 10) : 0,
     shockLife: shockM ? parseInt(shockM[1], 10) : 0,
     surveil: card.isLand ? parseInt(text.match(/surveil (\d+)/)?.[1] ?? "0", 10) : 0,
+    types: card.categories.filter((c) => c !== "other"),
+    isToken: false,
+    minusCounters: (() => {
+      const m = allText.match(/enters (?:the battlefield )?with (\w+) -1\/-1 counters?/);
+      return m ? wordNum(m[1]) : 0;
+    })(),
+    shrinkOnGy:
+      /whenever one or more (?:permanent )?cards are put into your graveyard[^,]*, remove a -1\/-1 counter/.test(
+        allText,
+      ),
+    goyf: /power is equal to the number of card types among cards in all graveyards/.test(allText)
+      ? "all"
+      : /power is equal to the number of card types among cards in your graveyard/.test(allText)
+        ? "own"
+        : undefined,
+    goyfPlus: parseInt(allText.match(/toughness is equal to that number plus (\d+)/)?.[1] ?? "0", 10),
+    exiles: /exile (?:up to one )?(?:another |other )?target/.test(text),
+    gyBestow: (() => {
+      if (!/from your graveyard using its bestow ability/.test(allText)) return undefined;
+      const costM = allText.match(/bestow\W*((?:\{[^}]+\})+)/);
+      const ev = allText.match(/collect evidence (\d+)/);
+      const en = allText.match(
+        /enchanted creature gets \+(\d+)\/\+(\d+)(?: and has ([a-z, ]+))?/,
+      );
+      if (!costM || !en) return undefined;
+      const pips: Partial<Record<Color, number>> = {};
+      let cmc = 0;
+      for (const sym of costM[1].match(/\{([^}]+)\}/g) ?? []) {
+        const v = sym.slice(1, -1).toUpperCase();
+        if (/^\d+$/.test(v)) cmc += parseInt(v, 10);
+        else {
+          cmc++;
+          if ("WUBRG".includes(v)) pips[v as Color] = (pips[v as Color] ?? 0) + 1;
+        }
+      }
+      return {
+        cmc,
+        pips,
+        evidence: ev ? parseInt(ev[1], 10) : 0,
+        power: parseInt(en[1], 10),
+        toughness: parseInt(en[2], 10),
+        flying: /flying/.test(en[3] ?? ""),
+        haste: /haste/.test(en[3] ?? ""),
+      };
+    })(),
     lifeCycle: cycM ? parseInt(cycM[1], 10) : 0,
   };
 }
@@ -590,6 +661,12 @@ function tokenProfile(
     shockLife: 0,
     lifeCycle: 0,
     surveil: 0,
+    types: [],
+    isToken: true,
+    minusCounters: 0,
+    shrinkOnGy: false,
+    goyfPlus: 0,
+    exiles: false,
   };
 }
 
@@ -635,9 +712,131 @@ interface Creature {
   damage: number;
   /** Bonus fino a fine turno (prospero, potenziamenti). */
   pump: number;
+  /** Segnalini -1/-1 (Moonshadow entra con sei). */
+  counters: number;
+  owner: Player;
+  /** Carta attaccata con bestow (Detective's Phoenix) e i suoi bonus. */
+  aura?: Profile;
 }
-const pw = (c: Creature) => c.p.power + c.pump;
-const tg = (c: Creature) => c.p.toughness + c.pump;
+// Forza/costituzione base: i "goyf" contano i tipi di carta nel cimitero.
+const basePw = (c: Creature) =>
+  c.p.goyf ? gyTypes(c.p.goyf === "all" ? [c.owner, c.owner.foe!] : [c.owner]) : c.p.power;
+const baseTg = (c: Creature) =>
+  c.p.goyf
+    ? gyTypes(c.p.goyf === "all" ? [c.owner, c.owner.foe!] : [c.owner]) + c.p.goyfPlus
+    : c.p.toughness;
+const pw = (c: Creature) =>
+  basePw(c) + c.pump - c.counters + (c.aura?.gyBestow?.power ?? 0);
+const tg = (c: Creature) =>
+  baseTg(c) + c.pump - c.counters + (c.aura?.gyBestow?.toughness ?? 0);
+const flies = (c: Creature) => c.p.flying || !!c.aura?.gyBestow?.flying;
+function gyTypes(ps: Player[]): number {
+  const t = new Set<string>();
+  for (const p of ps) for (const c of p.graveyard) for (const x of c.types) t.add(x);
+  return t.size;
+}
+function newCreature(p: Profile, owner: Player, sick: boolean): Creature {
+  return {
+    p,
+    sick,
+    tapped: false,
+    damage: 0,
+    pump: 0,
+    counters: p.minusCounters,
+    owner,
+  };
+}
+
+// Detective's Phoenix dal cimitero: con bestow si attacca a una propria
+// creatura (+2/+2, volare, rapidità) esiliando dal cimitero carte con valore di
+// mana totale pari ad almeno N (raccogliere indizi). Ritorna il mana speso.
+function castFromGraveyard(
+  me: Player,
+  opp: Player,
+  manaLeft: number,
+  src: Record<Color, number>,
+  log: Log,
+): number {
+  let spent = 0;
+  for (const ph of me.graveyard.filter((c) => c.gyBestow)) {
+    const b = ph.gyBestow!;
+    if (me.creatures.length === 0) break;
+    if (b.cmc > manaLeft - spent) continue;
+    if (COLORS.some((c) => (b.pips[c] ?? 0) > src[c])) continue;
+    // Indizi: le carte più costose prima, così se ne esiliano meno.
+    const others = me.graveyard
+      .filter((c) => c !== ph)
+      .sort((x, y) => y.cmc - x.cmc);
+    const ex: Profile[] = [];
+    let tot = 0;
+    for (const c of others) {
+      if (tot >= b.evidence) break;
+      if (c.cmc <= 0) continue;
+      ex.push(c);
+      tot += c.cmc;
+    }
+    if (tot < b.evidence) continue;
+    // Bersaglio: la creatura che ne guadagna di più (meglio se può attaccare).
+    const target = [...me.creatures]
+      .filter((c) => !c.aura)
+      .sort(
+        (x, y) =>
+          Number(!y.sick || b.haste) * 10 + pw(y) - (Number(!x.sick || b.haste) * 10 + pw(x)),
+      )[0];
+    if (!target) break;
+    me.graveyard = me.graveyard.filter((c) => c !== ph && !ex.includes(c));
+    target.aura = ph;
+    if (b.haste) target.sick = false;
+    spent += b.cmc;
+    say(
+      log,
+      `${me.name} lancia ${ph.name} dal cimitero con bestow su ${target.p.name} (esilia ${ex.map((c) => c.name).join(", ")} per raccogliere indizi ${b.evidence}): ora ${pw(target)}/${tg(target)}${b.flying ? ", volare" : ""}${b.haste ? ", rapidità" : ""}`,
+      [ph.name, target.p.name],
+    );
+  }
+  void opp;
+  return spent;
+}
+
+// Creature che lasciano il campo: vanno al cimitero (se non esiliate) e un
+// eventuale bestow attaccato (Detective's Phoenix) torna creatura.
+function creaturesLeave(owner: Player, cs: Creature[], log: Log, exiled = false) {
+  if (!exiled) toGraveyard(owner, cs.map((c) => c.p), log);
+  for (const c of cs)
+    if (c.aura) {
+      const ph = newCreature(c.aura, owner, !c.aura.haste);
+      owner.creatures.push(ph);
+      say(log, `${c.aura.name} resta in campo come creatura (${pw(ph)}/${tg(ph)})`, [
+        c.aura.name,
+      ]);
+    }
+}
+
+// Una carta finisce nel cimitero (le pedine no). Se è una carta permanente,
+// Moonshadow e simili perdono un segnalino -1/-1.
+function toGraveyard(owner: Player, cards: Profile[], log: Log) {
+  const real = cards.filter((c) => !c.isToken);
+  if (real.length === 0) return;
+  owner.graveyard.push(...real);
+  if (!real.some((c) => c.types.some((t) => PERMANENT_TYPES.has(t)))) return;
+  for (const c of owner.creatures)
+    if (c.p.shrinkOnGy && c.counters > 0) {
+      c.counters--;
+      say(
+        log,
+        `${c.p.name} perde un segnalino -1/-1 (ora ${pw(c)}/${tg(c)})`,
+        [c.p.name],
+      );
+    }
+}
+const PERMANENT_TYPES = new Set([
+  "land",
+  "creature",
+  "artifact",
+  "enchantment",
+  "planeswalker",
+  "battle",
+]);
 interface Player {
   name: string;
   library: Profile[];
@@ -661,6 +860,8 @@ interface Player {
   rng: () => number;
   /** Mana extra di questo momento (una terra stappata da Flickerwisp). */
   bonusMana: number;
+  graveyard: Profile[];
+  foe?: Player;
 }
 
 function countLands(hand: Profile[]): number {
@@ -741,6 +942,7 @@ function newPlayer(
     rebound: [],
     rng,
     bonusMana: 0,
+    graveyard: [],
   };
 }
 
@@ -899,13 +1101,7 @@ function phaseTriggers(
           );
           for (let k = 0; k < t.token.n; k++) {
             allyEnters(owner, foe, tp, log);
-            owner.creatures.push({
-              p: tp,
-              sick: true,
-              tapped: false,
-              damage: 0,
-              pump: 0,
-            });
+            owner.creatures.push(newCreature(tp, owner, true));
           }
           on(
             owner,
@@ -939,8 +1135,10 @@ interface TurnMana {
   landPlayed: boolean;
 }
 
-function startTurnMana(me: Player, opp: Player, log: Log): TurnMana {
-  // Ciclo pagando vita (Street Wraith): la carta si scambia con una nuova.
+// Ciclo pagando vita (Street Wraith): la carta si scambia con una nuova. Si fa
+// dopo aver lanciato le creature della prima fase principale, così una carta
+// permanente nel cimitero toglie già un segnalino a Moonshadow.
+function cycleForLife(me: Player, log: Log) {
   for (let i = me.hand.length - 1; i >= 0; i--) {
     const c = me.hand[i];
     if (c.lifeCycle <= 0 || me.life <= c.lifeCycle + 4) continue;
@@ -952,7 +1150,11 @@ function startTurnMana(me: Player, opp: Player, log: Log): TurnMana {
       `${me.name} cicla ${c.name} (paga ${c.lifeCycle} vita)${drew ? ` e pesca ${drew.name}` : ""}`,
       drew ? [c.name, drew.name] : [c.name],
     );
+    toGraveyard(me, [c], log);
   }
+}
+
+function startTurnMana(me: Player, opp: Player, log: Log): TurnMana {
   // Gioca una terra (preferisci una che aggiunge un colore mancante, untapped).
   const landPlayed = playLand(me, opp, log);
   const { total, src } = mana(me);
@@ -972,7 +1174,11 @@ function startTurnMana(me: Player, opp: Player, log: Log): TurnMana {
 function betterInMain2(c: Profile, opp: Player, landPlayed: boolean) {
   if (c.manaAbility || c.removal || c.boardwipe || c.pump > 0) return false;
   if (c.isCreature)
-    return !c.haste && !(c.onAllyEnterGain > 0 || c.onAllyEnterDrain > 0);
+    return (
+      !c.haste &&
+      !c.shrinkOnGy && // Moonshadow prima, poi si ciclano Street Wraith e fetch
+      !(c.onAllyEnterGain > 0 || c.onAllyEnterDrain > 0)
+    );
   if (c.burn > 0) return opp.life > c.burn && bestBurnTarget(opp, c.burn) < 0;
   if (c.draw > 0) return landPlayed; // senza terra giocata, pesca subito
   return c.lifegain > 0 || c.drain > 0;
@@ -1105,6 +1311,7 @@ function mainPhase(
       tryOppCounter(opp, oppMana.src, oppManaLeft, spell)
     ) {
       oppManaLeft -= counterCost(opp);
+      toGraveyard(me, [spell], log);
       say(log, `${me.name} prova ${spell.name}, ${opp.name} la neutralizza`, [
         spell.name,
       ]);
@@ -1170,7 +1377,7 @@ function instantMana(me: Player, c: Profile, log: Log): boolean {
 // L'avversario ha appena lanciato una creatura: chi non è di turno può
 // rispondere con una rimozione istantanea, se la minaccia vale la pena.
 function reactRemoval(def: Player, att: Player, threat: Creature, log: Log) {
-  if (pw(threat) + tg(threat) < 3 && etbValue(threat.p) <= 0 && !threat.p.flying)
+  if (pw(threat) + tg(threat) < 3 && etbValue(threat.p) <= 0 && !flies(threat))
     return;
   const i = def.hand.findIndex(instantRemoval);
   if (i < 0) return;
@@ -1179,6 +1386,7 @@ function reactRemoval(def: Player, att: Player, threat: Creature, log: Log) {
   def.manaLeft -= spell.cmc;
   say(log, `Nel turno di ${att.name}, ${def.name} risponde:`);
   effects(spell, def, att, log);
+  toGraveyard(def, [spell], log);
 }
 
 function flashStep(me: Player, opp: Player, myColors: Color[], log: Log) {
@@ -1190,6 +1398,7 @@ function flashStep(me: Player, opp: Player, myColors: Color[], log: Log) {
     me.manaLeft -= spell.cmc;
     say(log, `Fine turno di ${opp.name}, ${me.name} ha mana stappato:`);
     effects(spell, me, opp, log);
+    toGraveyard(me, [spell], log);
   }
   // Una fetch in campo: se il suo mana serve per una creatura con lampo o un
   // blink la si usa ora, altrimenti si sacrifica comunque (terra tappata,
@@ -1336,6 +1545,7 @@ function surveil(me: Player, src: Profile, log: Log) {
   const bin = c.isLand ? lands >= 5 : lands < 3 ? true : c.cmc > lands + 2;
   if (bin) {
     me.library.splice(me.top, 1);
+    toGraveyard(me, [c], log);
     say(log, `${src.name}: ${me.name} sorveglia e mette ${c.name} nel cimitero`, [
       src.name,
       c.name,
@@ -1391,6 +1601,7 @@ function crackFetch(
   if (shock) me.life -= found.shockLife;
   const tapped =
     f.fetch!.tapped || found.entersTapped || (found.shockLife > 0 && !shock);
+  toGraveyard(me, [f], log);
   me.lands[li] = {
     colors: found.producedMana,
     enteredTapped: tapped,
@@ -1480,8 +1691,8 @@ function spellScore(c: Profile, me: Player, opp: Player): number {
   if (c.isCreature)
     return (
       40 +
-      c.power +
-      c.toughness +
+      // Forza/costituzione vere: Moonshadow entra 1/1, i goyf contano il cimitero.
+      (c.goyf ? gyTypes([me, opp]) * 2 + c.goyfPlus : c.power + c.toughness - 2 * c.minusCounters) +
       etbValue(c, opp) * 2 +
       (c.attackTempExile ? 3 : 0) +
       // Con lampo è meglio tenere il mana aperto che lanciare una magia minore.
@@ -1545,7 +1756,7 @@ function tryOppCounter(
     (x) => x.counter && canAfford(x, manaLeft, src),
   );
   if (idx === -1) return false;
-  opp.hand.splice(idx, 1);
+  opp.graveyard.push(...opp.hand.splice(idx, 1));
   return true;
 }
 
@@ -1584,8 +1795,13 @@ function resolve(
 
   if (spell.boardwipe) {
     const n = me.creatures.length + opp.creatures.length;
+    const mine = me.creatures;
+    const theirs = opp.creatures;
     me.creatures = [];
     opp.creatures = [];
+    creaturesLeave(me, mine, log);
+    creaturesLeave(opp, theirs, log);
+    toGraveyard(me, [spell], log);
     say(
       log,
       `${me.name} lancia ${spell.name}: spazzavia (${n} creature distrutte)`,
@@ -1597,16 +1813,11 @@ function resolve(
   if (spell.isCreature) {
     // La creatura entra, poi si risolvono le sue abilità "quando entra".
     allyEnters(me, opp, spell, log);
-    me.creatures.push({
-      p: spell,
-      sick: !spell.haste,
-      tapped: false,
-      damage: 0,
-      pump: 0,
-    });
+    const born = newCreature(spell, me, !spell.haste);
+    me.creatures.push(born);
     say(
       log,
-      `${me.name} lancia ${spell.name} (${spell.power}/${spell.toughness})`,
+      `${me.name} lancia ${spell.name} (${pw(born)}/${tg(born)}${born.counters ? `, ${born.counters} segnalini -1/-1` : ""})`,
       [spell.name],
     );
     const entered = me.creatures[me.creatures.length - 1];
@@ -1641,6 +1852,7 @@ function resolve(
     say(log, `${me.name} lancia ${spell.name}`, [spell.name]);
   }
   if (spell.rebound && !fromRebound) me.rebound.push(spell);
+  else if (spell.isSpell) toGraveyard(me, [spell], log);
 }
 
 // Effetti di una magia o dell'abilità "quando entra" di una creatura
@@ -1657,15 +1869,13 @@ function effects(
     // colpisci la miglior creatura avversaria
     let bi = 0;
     for (let i = 1; i < opp.creatures.length; i++)
-      if (
-        opp.creatures[i].p.power + opp.creatures[i].p.toughness >
-        opp.creatures[bi].p.power + opp.creatures[bi].p.toughness
-      )
+      if (pw(opp.creatures[i]) + tg(opp.creatures[i]) > pw(opp.creatures[bi]) + tg(opp.creatures[bi]))
         bi = i;
     const target = opp.creatures[bi];
     if (!saveWithBlink(opp, me, target, p, log)) {
       opp.creatures.splice(opp.creatures.indexOf(target), 1);
       say(log, `${who} rimuove ${target.p.name}`, [p.name, target.p.name]);
+      creaturesLeave(opp, [target], log, p.exiles);
     }
   }
   if (p.burn > 0) {
@@ -1674,6 +1884,7 @@ function effects(
     const ti = bestBurnTarget(opp, p.burn);
     if (opp.life > p.burn && ti >= 0) {
       const dead = opp.creatures.splice(ti, 1)[0];
+      creaturesLeave(opp, [dead], log);
       say(log, `${who} ${p.burn} danni uccidono ${dead.p.name}`, [
         p.name,
         dead.p.name,
@@ -1720,6 +1931,7 @@ function effects(
     }
     if (bi >= 0) {
       const lost = opp.hand.splice(bi, 1)[0];
+      if (!p.exiles) toGraveyard(opp, [lost], log);
       say(log, `${p.name}: ${opp.name} perde ${lost.name} dalla mano`, [
         p.name,
         lost.name,
@@ -1828,13 +2040,7 @@ function flicker(c: Creature, me: Player, opp: Player, log: Log) {
   if (i < 0) return;
   me.creatures.splice(i, 1);
   allyEnters(me, opp, c.p, log);
-  const back: Creature = {
-    p: c.p,
-    sick: !c.p.haste,
-    tapped: false,
-    damage: 0,
-    pump: 0,
-  };
+  const back = newCreature(c.p, me, !c.p.haste);
   me.creatures.push(back);
   effects(c.p, me, opp, log, back);
 }
@@ -1960,13 +2166,7 @@ function returnPending(A: Player, B: Player, log: Log) {
       detail(log, `Torna in campo una terra di ${x.owner.name}`);
     }
     if (x.creature) {
-      const back: Creature = {
-        p: x.creature,
-        sick: !x.creature.haste,
-        tapped: false,
-        damage: 0,
-        pump: 0,
-      };
+      const back = newCreature(x.creature, x.owner, !x.creature.haste);
       allyEnters(x.owner, foe, x.creature, log);
       x.owner.creatures.push(back);
       say(log, `${x.creature.name} torna in campo (${x.owner.name})`, [
@@ -2003,6 +2203,7 @@ function saveWithBlink(
   );
   flicker(target, owner, caster, log);
   if (b.rebound) owner.rebound.push(b);
+  else toGraveyard(owner, [b], log);
   return true;
 }
 
@@ -2012,7 +2213,7 @@ function saveWithBlink(
 // Decide se una creatura debba attaccare, evitando attacchi suicidi.
 // Può `b` bloccare `a`? (volare: solo creature con volare o raggiungere)
 const canBlock = (b: Creature, a: Creature) =>
-  !a.p.flying || b.p.flying || b.p.reach;
+  !flies(a) || flies(b) || b.p.reach;
 // `x` uccide `y` in combattimento? (tocco letale: basta 1 danno)
 const kills = (x: Creature, y: Creature) =>
   pw(x) > 0 && (x.p.deathtouch || pw(x) >= tg(y) - y.damage);
@@ -2156,6 +2357,8 @@ function combat(att: Player, def: Player, log: Log) {
         `${def.name} guadagna ${defLink} vita (legame vitale, vita ${def.life})`,
       );
   }
+  creaturesLeave(att, dead.filter((c) => c.owner === att), log);
+  creaturesLeave(def, dead.filter((c) => c.owner === def), log);
 }
 
 // ---------------------------------------------------------------------------
@@ -2194,6 +2397,8 @@ function playMatch(
 
   let turn = 0;
   let activeIsA = startA;
+  A.foe = B;
+  B.foe = A;
   MATCH.turn = 0;
   MATCH.inEnd = false;
   MATCH.pending = [];
@@ -2288,6 +2493,22 @@ function playMatch(
     const tm = startTurnMana(me, opp, log);
     mainPhase(me, opp, myColors, log, tm, false);
     if ((end = over())) return end;
+    cycleForLife(me, log);
+    // Con Moonshadow in campo la fetch si sacrifica subito: un'altra carta
+    // permanente nel cimitero, un altro segnalino in meno.
+    if (
+      me.creatures.some((c) => c.p.shrinkOnGy && c.counters > 0) &&
+      me.lands.some((l) => l.fetch)
+    ) {
+      const r = crackFetch(me, log, "lazy");
+      if (r?.ready) {
+        tm.left++;
+        for (const col of r.colors) tm.src[col]++;
+      }
+    }
+    tm.left -= castFromGraveyard(me, opp, tm.left, tm.src, log);
+    me.manaLeft = tm.left;
+    if ((end = over())) return end;
     enterPhase(log, "combat");
     combat(me, opp, log);
     if ((end = over())) return end;
@@ -2320,7 +2541,7 @@ function playMatch(
         for (let i = 1; i < me.hand.length; i++)
           if (bottomScore(me.hand[i], lands) < bottomScore(me.hand[wi], lands))
             wi = i;
-        me.hand.splice(wi, 1);
+        toGraveyard(me, me.hand.splice(wi, 1), log);
       }
       say(log, `${me.name} scarta ${n} carte (massimo 7 in mano)`);
     }
