@@ -784,7 +784,7 @@ vince {0} ⇒ {0} wins
 pareggio ⇒ draw
 Log dettagliato (tutte le fasi del turno) ⇒ Detailed log (all turn phases)
 Modello semplificato. ⇒ Simplified model.
-Il motore gioca davvero (mani iniziali e mulligan, terre, vita, creature, combattimento con blocchi, rimozioni, spazzavia, counter, burn, ramp, prospero, rapidità, lampo, volare, legame vitale, tocco letale, cautela, attacchi alla mano, trigger "quando entra" e "ogni volta che una creatura entra", fasi del turno con i trigger di mantenimento, pescata e sottofase finale, seconda fase principale dopo il combattimento, fetchland, blink sulle proprie creature, creature cercate nel mazzo, rimbalzo, esili fino a fine turno come Flickerwisp e Phelia, mulligan per i colori, shockland, fetch e rimozioni istantanee nel turno avversario, ciclo pagando vita, sorveglia) ma deduce gli effetti dai ruoli/numeri delle carte: non conosce ogni testo specifico, le abilità attivate o i trigger complessi, e i planeswalker sono approssimati a creature. ⇒ The engine really plays (opening hands and mulligans, lands, life, creatures, combat with blocks, removal, sweepers, counters, burn, ramp, prowess, haste, flash, flying, lifelink, deathtouch, vigilance, attacks on the hand, "when it enters" and "whenever a creature enters" triggers, turn phases with upkeep, draw and end step triggers, second main phase after combat, fetch lands, blink on your own creatures, creatures tutored from the library, rebound, exiles until end of turn like Flickerwisp and Phelia, mulligans for colors, shock lands, fetch lands and instant removal on the opponent's turn, cycling by paying life, surveil) but infers effects from the cards' roles/numbers: it doesn't know every specific text, activated abilities or complex triggers, and planeswalkers are approximated as creatures.
+Il motore gioca davvero (mani iniziali e mulligan, terre, vita, creature, combattimento con blocchi, rimozioni, spazzavia, counter, burn, ramp, prospero, rapidità, lampo, volare, legame vitale, tocco letale, cautela, attacchi alla mano, trigger "quando entra" e "ogni volta che una creatura entra", fasi del turno con i trigger di mantenimento, pescata e sottofase finale, seconda fase principale dopo il combattimento, fetchland, blink sulle proprie creature, creature cercate nel mazzo, rimbalzo, esili fino a fine turno come Flickerwisp e Phelia, mulligan per i colori, shockland, fetch e rimozioni istantanee nel turno avversario, ciclo pagando vita, sorveglia, cimitero con goyf e Moonshadow, bestow dal cimitero) ma deduce gli effetti dai ruoli/numeri delle carte: non conosce ogni testo specifico, le abilità attivate o i trigger complessi, e i planeswalker sono approssimati a creature. ⇒ The engine really plays (opening hands and mulligans, lands, life, creatures, combat with blocks, removal, sweepers, counters, burn, ramp, prowess, haste, flash, flying, lifelink, deathtouch, vigilance, attacks on the hand, "when it enters" and "whenever a creature enters" triggers, turn phases with upkeep, draw and end step triggers, second main phase after combat, fetch lands, blink on your own creatures, creatures tutored from the library, rebound, exiles until end of turn like Flickerwisp and Phelia, mulligans for colors, shock lands, fetch lands and instant removal on the opponent's turn, cycling by paying life, surveil, graveyard with goyfs and Moonshadow, bestow from the graveyard) but infers effects from the cards' roles/numbers: it doesn't know every specific text, activated abilities or complex triggers, and planeswalkers are approximated as creatures.
 Stappo ⇒ Untap
 Mantenimento ⇒ Upkeep
 Pescata ⇒ Draw
@@ -813,6 +813,10 @@ Fine turno di {0}, {1} ha mana stappato: ⇒ End of {0}'s turn, {1} has untapped
 {0} lancia {1}, ma non ha creature da far rientrare ⇒ {0} casts {1}, but has no creature to blink
 {0} {1} {2} su {3}: esce e rientra ⇒ {0} {1} {2} on {3}: it leaves and comes back
 rilancia (rimbalzo) ⇒ recasts (rebound)
+{0} resta in campo come creatura ({1}/{2}) ⇒ {0} stays on the battlefield as a creature ({1}/{2})
+{0} lancia {1} dal cimitero con bestow su {2} (esilia {3} per raccogliere indizi {4}): ora {5} ⇒ {0} casts {1} from the graveyard with bestow on {2} (exiling {3} to collect evidence {4}): now {5}
+volare ⇒ flying
+{0} perde un segnalino -1/-1 (ora {1}/{2}) ⇒ {0} loses a -1/-1 counter (now {1}/{2})
 {0} sacrifica {1}{2}: cerca {3}{4}{5} ⇒ {0} sacrifices {1}{2}: searches for {3}{4}{5}
 (nessuna terra da cercare) ⇒ (no land to search for)
 {0}: {1} sorveglia e mette {2} nel cimitero ⇒ {0}: {1} surveils and puts {2} into the graveyard
@@ -844,6 +848,7 @@ lancia ⇒ casts
 {0} lancia {1}: rimuove {2} ⇒ {0} casts {1}: removes {2}
 {0} lancia {1}: {2} danni uccidono {3} ⇒ {0} casts {1}: {2} damage kills {3}
 {0} lancia {1}: {2} danni ({3} a {4}) ⇒ {0} casts {1}: {2} damage ({3} at {4})
+{0} lancia {1} ({2}/{3}, {4} segnalini -1/-1) ⇒ {0} casts {1} ({2}/{3}, {4} -1/-1 counters)
 {0} lancia {1} ({2}/{3}) ⇒ {0} casts {1} ({2}/{3})
 {0} lancia {1}: +{2} a {3} ⇒ {0} casts {1}: +{2} to {3}
 {0} pesca {1} con {2} ⇒ {0} draws {1} with {2}
