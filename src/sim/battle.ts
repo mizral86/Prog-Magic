@@ -171,6 +171,8 @@ interface Profile {
   shockLife: number;
   /** Ciclo pagando vita (Street Wraith: 2). */
   lifeCycle: number;
+  /** Mishra's Bauble: costa 0, si sacrifica, pesca al prossimo mantenimento. */
+  bauble: boolean;
   /** Terra che quando entra sorveglia N (Shadowy Backstreet). */
   surveil: number;
   /** Tipi di carta (per il cimitero: goyf). */
@@ -426,7 +428,11 @@ function profileOf(card: CardInfo): Profile {
   const allText = all.join("\n");
   const slM = text.match(/(?:^|\. |, |and |then )you lose (\d+) life/m);
   const shockM = card.isLand
-    ? all.join("\n").match(/you may pay (\d+) life\. if you don't, it enters (?:the battlefield )?tapped/)
+    ? all
+        .join("\n")
+        .match(
+          /you may pay (\d+) life\. if you don't, it enters (?:the battlefield )?tapped/,
+        )
     : null;
   const cycM = all.join("\n").match(/(?:^|\n)cycling—pay (\d+) life/);
 
@@ -460,7 +466,9 @@ function profileOf(card: CardInfo): Profile {
         /sacrifice this(?: land)?[^:]*: search your library for (?:a|an|up to one) ([^.]*?) cards?,? (?:and )?put (?:it|that card) onto the battlefield( tapped)?/,
       );
       if (!m) continue;
-      const types = LAND_TYPES.filter((t) => new RegExp(`\\b${t}\\b`).test(m[1]));
+      const types = LAND_TYPES.filter((t) =>
+        new RegExp(`\\b${t}\\b`).test(m[1]),
+      );
       if (types.length === 0 && !/\bland\b/.test(m[1])) continue;
       const life = l.match(/pay (\d+) life/);
       fetch = {
@@ -500,7 +508,8 @@ function profileOf(card: CardInfo): Profile {
     if (!m || !/next end step/.test(l)) return undefined;
     return {
       lands: m[2] === "permanent" && !/nonland/.test(m[1]),
-      creatures: !/(artifact|enchantment)$/.test(m[1].trim()) || m[2] === "creature",
+      creatures:
+        !/(artifact|enchantment)$/.test(m[1].trim()) || m[2] === "creature",
     };
   };
   const tempExile = tempOf(text);
@@ -571,38 +580,68 @@ function profileOf(card: CardInfo): Profile {
     isInstant: card.categories.includes("instant"),
     selfLoss: slM ? parseInt(slM[1], 10) : 0,
     shockLife: shockM ? parseInt(shockM[1], 10) : 0,
-    surveil: card.isLand ? parseInt(text.match(/surveil (\d+)/)?.[1] ?? "0", 10) : 0,
+    surveil: card.isLand
+      ? parseInt(text.match(/surveil (\d+)/)?.[1] ?? "0", 10)
+      : 0,
     types: card.categories.filter((c) => c !== "other"),
     isToken: false,
     minusCounters: (() => {
-      const m = allText.match(/enters (?:the battlefield )?with (\w+) -1\/-1 counters?/);
+      const m = allText.match(
+        /enters (?:the battlefield )?with (\w+) -1\/-1 counters?/,
+      );
       return m ? wordNum(m[1]) : 0;
     })(),
     shrinkOnGy:
       /whenever one or more (?:permanent )?cards are put into your graveyard[^,]*, remove a -1\/-1 counter/.test(
         allText,
       ),
-    goyf: /power is equal to the number of card types among cards in all graveyards/.test(allText)
+    goyf: /power is equal to the number of card types among cards in all graveyards/.test(
+      allText,
+    )
       ? "all"
-      : /power is equal to the number of card types among cards in your graveyard/.test(allText)
+      : /power is equal to the number of card types among cards in your graveyard/.test(
+            allText,
+          )
         ? "own"
         : undefined,
-    goyfPlus: parseInt(allText.match(/toughness is equal to that number plus (\d+)/)?.[1] ?? "0", 10),
+    goyfPlus: parseInt(
+      allText.match(/toughness is equal to that number plus (\d+)/)?.[1] ?? "0",
+      10,
+    ),
     exiles: /exile (?:up to one )?(?:another |other )?target/.test(text),
-    castMill: wordNum(allText.match(/when you cast this spell, (?:you )?mill (\w+)/)?.[1] ?? "0"),
-    mill: wordNum(text.match(/(?:^|, |\. |then )(?:you )?mill (\w+)/m)?.[1] ?? "0"),
+    castMill: wordNum(
+      allText.match(/when you cast this spell, (?:you )?mill (\w+)/)?.[1] ??
+        "0",
+    ),
+    mill: wordNum(
+      text.match(/(?:^|, |\. |then )(?:you )?mill (\w+)/m)?.[1] ?? "0",
+    ),
     gyBonus: (() => {
       const m = allText.match(
         /as long as (?:there are )?(\w+) or more cards (?:are )?in your graveyard, this(?: creature)? gets \+(\d+)\/\+(\d+)/,
       );
-      return m ? { n: wordNum(m[1]), p: parseInt(m[2], 10), t: parseInt(m[3], 10) } : undefined;
+      return m
+        ? { n: wordNum(m[1]), p: parseInt(m[2], 10), t: parseInt(m[3], 10) }
+        : undefined;
     })(),
-    exileGy: /exile (?:target player's|each opponent's|target opponent's) graveyard/.test(text),
+    exileGy:
+      /exile (?:target player's|each opponent's|target opponent's) graveyard/.test(
+        text,
+      ),
     emperor: (() => {
-      if (!/at the beginning of combat on your turn, exile up to one target card from a graveyard/.test(allText))
+      if (
+        !/at the beginning of combat on your turn, exile up to one target card from a graveyard/.test(
+          allText,
+        )
+      )
         return undefined;
       const m = allText.match(/((?:\{[^}]+\})+): adapt (\d+)/);
-      if (!m || !/counters are put on this, put a creature card exiled with this onto the battlefield/.test(allText))
+      if (
+        !m ||
+        !/counters are put on this, put a creature card exiled with this onto the battlefield/.test(
+          allText,
+        )
+      )
         return undefined;
       const pips: Partial<Record<Color, number>> = {};
       let cmc = 0;
@@ -611,13 +650,15 @@ function profileOf(card: CardInfo): Profile {
         if (/^\d+$/.test(v)) cmc += parseInt(v, 10);
         else {
           cmc++;
-          if ("WUBRG".includes(v)) pips[v as Color] = (pips[v as Color] ?? 0) + 1;
+          if ("WUBRG".includes(v))
+            pips[v as Color] = (pips[v as Color] ?? 0) + 1;
         }
       }
       return { cmc, pips, n: parseInt(m[2], 10) };
     })(),
     gyBestow: (() => {
-      if (!/from your graveyard using its bestow ability/.test(allText)) return undefined;
+      if (!/from your graveyard using its bestow ability/.test(allText))
+        return undefined;
       const costM = allText.match(/bestow\W*((?:\{[^}]+\})+)/);
       const ev = allText.match(/collect evidence (\d+)/);
       const en = allText.match(
@@ -631,7 +672,8 @@ function profileOf(card: CardInfo): Profile {
         if (/^\d+$/.test(v)) cmc += parseInt(v, 10);
         else {
           cmc++;
-          if ("WUBRG".includes(v)) pips[v as Color] = (pips[v as Color] ?? 0) + 1;
+          if ("WUBRG".includes(v))
+            pips[v as Color] = (pips[v as Color] ?? 0) + 1;
         }
       }
       return {
@@ -645,6 +687,11 @@ function profileOf(card: CardInfo): Profile {
       };
     })(),
     lifeCycle: cycM ? parseInt(cycM[1], 10) : 0,
+    bauble:
+      /sacrifice this (?:artifact|card)[^.]*: look at the top card of target player's library/.test(
+        allText,
+      ) &&
+      /draw a card at the beginning of the next turn's upkeep/.test(allText),
   };
 }
 
@@ -698,6 +745,7 @@ function tokenProfile(
     selfLoss: 0,
     shockLife: 0,
     lifeCycle: 0,
+    bauble: false,
     surveil: 0,
     types: [],
     isToken: true,
@@ -767,21 +815,35 @@ interface Creature {
 }
 // Forza/costituzione base: i "goyf" contano i tipi di carta nel cimitero.
 const basePw = (c: Creature) =>
-  c.p.goyf ? gyTypes(c.p.goyf === "all" ? [c.owner, c.owner.foe!] : [c.owner]) : c.p.power;
+  c.p.goyf
+    ? gyTypes(c.p.goyf === "all" ? [c.owner, c.owner.foe!] : [c.owner])
+    : c.p.power;
 const baseTg = (c: Creature) =>
   c.p.goyf
-    ? gyTypes(c.p.goyf === "all" ? [c.owner, c.owner.foe!] : [c.owner]) + c.p.goyfPlus
+    ? gyTypes(c.p.goyf === "all" ? [c.owner, c.owner.foe!] : [c.owner]) +
+      c.p.goyfPlus
     : c.p.toughness;
 const gyB = (c: Creature, k: "p" | "t") =>
   c.p.gyBonus && c.owner.graveyard.length >= c.p.gyBonus.n ? c.p.gyBonus[k] : 0;
 const pw = (c: Creature) =>
-  basePw(c) + c.pump - c.counters + c.plus + gyB(c, "p") + (c.aura?.gyBestow?.power ?? 0);
+  basePw(c) +
+  c.pump -
+  c.counters +
+  c.plus +
+  gyB(c, "p") +
+  (c.aura?.gyBestow?.power ?? 0);
 const tg = (c: Creature) =>
-  baseTg(c) + c.pump - c.counters + c.plus + gyB(c, "t") + (c.aura?.gyBestow?.toughness ?? 0);
+  baseTg(c) +
+  c.pump -
+  c.counters +
+  c.plus +
+  gyB(c, "t") +
+  (c.aura?.gyBestow?.toughness ?? 0);
 const flies = (c: Creature) => c.p.flying || !!c.aura?.gyBestow?.flying;
 function gyTypes(ps: Player[]): number {
   const t = new Set<string>();
-  for (const p of ps) for (const c of p.graveyard) for (const x of c.types) t.add(x);
+  for (const p of ps)
+    for (const c of p.graveyard) for (const x of c.types) t.add(x);
   return t.size;
 }
 function newCreature(p: Profile, owner: Player, sick: boolean): Creature {
@@ -831,7 +893,9 @@ function castFromGraveyard(
       .filter((c) => !c.aura)
       .sort(
         (x, y) =>
-          Number(!y.sick || b.haste) * 10 + pw(y) - (Number(!x.sick || b.haste) * 10 + pw(x)),
+          Number(!y.sick || b.haste) * 10 +
+          pw(y) -
+          (Number(!x.sick || b.haste) * 10 + pw(x)),
       )[0];
     if (!target) break;
     me.graveyard = me.graveyard.filter((c) => c !== ph && !ex.includes(c));
@@ -877,12 +941,19 @@ function emperorStep(me: Player, opp: Player, tm: TurnMana, log: Log) {
       COLORS.every((c) => (e.pips[c] ?? 0) <= tm.src[c]);
     const reanimValue = (c: Profile) =>
       c.isCreature && !c.isPlaneswalker
-        ? etbValue(c, opp) * 2 + (c.removal && opp.creatures.length > 0 ? 6 : 0) +
-          (c.exileGy && opp.graveyard.length >= 3 ? 4 : 0) + c.power / 2
+        ? etbValue(c, opp) * 2 +
+          (c.removal && opp.creatures.length > 0 ? 6 : 0) +
+          (c.exileGy && opp.graveyard.length >= 3 ? 4 : 0) +
+          c.power / 2
         : -1;
     const denyValue = (c: Profile) =>
       c.gyBestow ? 8 : c.isCreature ? 1 + Math.max(0, etbValue(c)) : 0.5;
-    type Pick = { card: Profile; from: Player | null; v: number; reanimate: boolean };
+    type Pick = {
+      card: Profile;
+      from: Player | null;
+      v: number;
+      reanimate: boolean;
+    };
     const picks: Pick[] = [];
     if (canAdapt) {
       for (const c of em.exiledWith)
@@ -893,7 +964,9 @@ function emperorStep(me: Player, opp: Player, tm: TurnMana, log: Log) {
     }
     for (const c of opp.graveyard)
       picks.push({ card: c, from: opp, v: denyValue(c), reanimate: false });
-    const best = picks.filter((x) => x.v >= (x.reanimate ? 1.5 : 0.5)).sort((a, b) => b.v - a.v)[0];
+    const best = picks
+      .filter((x) => x.v >= (x.reanimate ? 1.5 : 0.5))
+      .sort((a, b) => b.v - a.v)[0];
     if (!best) continue;
     if (best.from) {
       best.from.graveyard.splice(best.from.graveyard.indexOf(best.card), 1);
@@ -925,15 +998,27 @@ function emperorStep(me: Player, opp: Player, tm: TurnMana, log: Log) {
 
 // Creature che lasciano il campo: vanno al cimitero (se non esiliate) e un
 // eventuale bestow attaccato (Detective's Phoenix) torna creatura.
-function creaturesLeave(owner: Player, cs: Creature[], log: Log, exiled = false) {
-  if (!exiled) toGraveyard(owner, cs.map((c) => c.p), log);
+function creaturesLeave(
+  owner: Player,
+  cs: Creature[],
+  log: Log,
+  exiled = false,
+) {
+  if (!exiled)
+    toGraveyard(
+      owner,
+      cs.map((c) => c.p),
+      log,
+    );
   for (const c of cs)
     if (c.aura) {
       const ph = newCreature(c.aura, owner, !c.aura.haste);
       owner.creatures.push(ph);
-      say(log, `${c.aura.name} resta in campo come creatura (${pw(ph)}/${tg(ph)})`, [
-        c.aura.name,
-      ]);
+      say(
+        log,
+        `${c.aura.name} resta in campo come creatura (${pw(ph)}/${tg(ph)})`,
+        [c.aura.name],
+      );
     }
 }
 
@@ -947,11 +1032,9 @@ function toGraveyard(owner: Player, cards: Profile[], log: Log) {
   for (const c of owner.creatures)
     if (c.p.shrinkOnGy && c.counters > 0) {
       c.counters--;
-      say(
-        log,
-        `${c.p.name} perde un segnalino -1/-1 (ora ${pw(c)}/${tg(c)})`,
-        [c.p.name],
-      );
+      say(log, `${c.p.name} perde un segnalino -1/-1 (ora ${pw(c)}/${tg(c)})`, [
+        c.p.name,
+      ]);
     }
 }
 const PERMANENT_TYPES = new Set([
@@ -982,6 +1065,10 @@ interface Player {
   prowessDeck: boolean;
   /** Magie con rimbalzo da rilanciare al prossimo mantenimento. */
   rebound: Profile[];
+  /** Bauble in campo, non ancora sacrificate. */
+  baubles: Profile[];
+  /** Carte da pescare al prossimo mantenimento (Bauble). */
+  delayedDraw: number;
   rng: () => number;
   /** Mana extra di questo momento (una terra stappata da Flickerwisp). */
   bonusMana: number;
@@ -1025,7 +1112,8 @@ function mulliganHand(
 // una fonte verde), conviene il mulligan.
 function colorsOk(hand: Profile[]): boolean {
   const have = new Set<Color>();
-  for (const c of hand) if (c.isLand) for (const col of c.producedMana) have.add(col);
+  for (const c of hand)
+    if (c.isLand) for (const col of c.producedMana) have.add(col);
   let colored = 0;
   let castable = 0;
   for (const c of hand) {
@@ -1065,6 +1153,8 @@ function newPlayer(
     life: cfg.startLife,
     prowessDeck: deck.filter((c) => c.prowess).length >= 4,
     rebound: [],
+    baubles: [],
+    delayedDraw: 0,
     rng,
     bonusMana: 0,
     graveyard: [],
@@ -1277,6 +1367,32 @@ function cycleForLife(me: Player, log: Log) {
     );
     toGraveyard(me, [c], log);
   }
+  // Mishra's Bauble: costa 0. Con Moonshadow si sacrifica subito (un altro
+  // segnalino in meno), altrimenti resta in campo e si sacrifica alla fine
+  // del turno avversario, così la carta si pesca nel proprio mantenimento.
+  for (let i = me.hand.length - 1; i >= 0; i--) {
+    const c = me.hand[i];
+    if (!c.bauble) continue;
+    me.hand.splice(i, 1);
+    me.baubles.push(c);
+    say(log, `${me.name} lancia ${c.name} (0 mana)`, [c.name]);
+  }
+  if (me.creatures.some((c) => c.p.shrinkOnGy && c.counters > 0))
+    sacBaubles(me, log);
+}
+
+function sacBaubles(me: Player, log: Log) {
+  for (const b of me.baubles.splice(0)) {
+    const target = me.foe ?? me;
+    const top = target.library[target.top];
+    say(
+      log,
+      `${me.name} sacrifica ${b.name}: guarda la prima carta di ${target.name}${top ? ` (${top.name})` : ""} e pescherà al prossimo mantenimento`,
+      top ? [b.name, top.name] : [b.name],
+    );
+    me.delayedDraw++;
+    toGraveyard(me, [b], log);
+  }
 }
 
 function startTurnMana(me: Player, opp: Player, log: Log): TurnMana {
@@ -1341,7 +1457,11 @@ function mainPhase(
   // Con una rimozione istantanea in mano si tiene aperto il suo mana per il
   // turno avversario (se c'è già una minaccia o il mana non è poco).
   const push = me.hand.find(instantRemoval);
-  if (push && (opp.creatures.length > 0 || manaLeft >= 2) && manaLeft >= push.cmc) {
+  if (
+    push &&
+    (opp.creatures.length > 0 || manaLeft >= 2) &&
+    manaLeft >= push.cmc
+  ) {
     held.add(push);
     reserved += push.cmc;
   }
@@ -1352,6 +1472,7 @@ function mainPhase(
     for (let i = 0; i < me.hand.length; i++) {
       const c = me.hand[i];
       if (c.isLand || c.counter || held.has(c)) continue; // i counter si tengono
+      if (c.bauble) continue; // si lancia dopo, con il ciclo
       // Blink istantaneo: si tiene per rispondere a una rimozione o per la
       // fine del turno avversario.
       if (c.blink && c.isInstant && !c.isCreature) continue;
@@ -1405,7 +1526,10 @@ function mainPhase(
         if (c.cmc <= f.cmc || !canAfford(c, manaLeft - reserved, src)) continue;
         if (manaLeft - reserved - c.cmc >= f.cmc) continue; // c'è posto per entrambe
         const sc = spellScore(c, me, opp);
-        if (sc >= bestScore - 10 && (alt < 0 || sc > spellScore(me.hand[alt], me, opp)))
+        if (
+          sc >= bestScore - 10 &&
+          (alt < 0 || sc > spellScore(me.hand[alt], me, opp))
+        )
           alt = i;
       }
       if (alt < 0) {
@@ -1503,17 +1627,26 @@ function instantMana(me: Player, c: Profile, log: Log): boolean {
 
 // L'avversario ha appena lanciato una creatura: chi non è di turno può
 // rispondere con una rimozione istantanea, se la minaccia vale la pena.
-function reactRemoval(def: Player, att: Player, threat: Creature, log: Log) {
+function reactRemoval(
+  def: Player,
+  att: Player,
+  threat: Creature,
+  log: Log,
+  why = `Nel turno di ${att.name}, ${def.name} risponde:`,
+): boolean {
   if (pw(threat) + tg(threat) < 3 && etbValue(threat.p) <= 0 && !flies(threat))
-    return;
+    return false;
   const i = def.hand.findIndex(instantRemoval);
-  if (i < 0) return;
-  if (!instantMana(def, def.hand[i], log)) return;
+  if (i < 0) return false;
+  if (!instantMana(def, def.hand[i], log)) return false;
   const spell = def.hand.splice(i, 1)[0];
   def.manaLeft -= spell.cmc;
-  say(log, `Nel turno di ${att.name}, ${def.name} risponde:`);
+  say(log, why);
+  MATCH.prefer = threat;
   effects(spell, def, att, log);
+  MATCH.prefer = null;
   toGraveyard(def, [spell], log);
+  return true;
 }
 
 function flashStep(me: Player, opp: Player, myColors: Color[], log: Log) {
@@ -1530,6 +1663,7 @@ function flashStep(me: Player, opp: Player, myColors: Color[], log: Log) {
   // Una fetch in campo: se il suo mana serve per una creatura con lampo o un
   // blink la si usa ora, altrimenti si sacrifica comunque (terra tappata,
   // magari con sorveglia) per assottigliare il mazzo.
+  if (MATCH.inEnd && me.baubles.length > 0) sacBaubles(me, log);
   if (me.lands.some((l) => l.fetch)) {
     const wants = me.hand.some(
       (c) =>
@@ -1618,8 +1752,10 @@ function playLand(me: Player, opp: Player, log: Log): boolean {
       // Senza niente da cercare la fetch non produce mana: ultima scelta.
       score =
         fi >= 0
-          ? landScore(me.library[fi], c.fetch.tapped || me.library[fi].entersTapped) +
-            0.05
+          ? landScore(
+              me.library[fi],
+              c.fetch.tapped || me.library[fi].entersTapped,
+            ) + 0.05
           : -5;
     } else score = landScore(c, c.entersTapped);
     if (score > bestScore) {
@@ -1673,10 +1809,11 @@ function surveil(me: Player, src: Profile, log: Log) {
   if (bin) {
     me.library.splice(me.top, 1);
     toGraveyard(me, [c], log);
-    say(log, `${src.name}: ${me.name} sorveglia e mette ${c.name} nel cimitero`, [
-      src.name,
-      c.name,
-    ]);
+    say(
+      log,
+      `${src.name}: ${me.name} sorveglia e mette ${c.name} nel cimitero`,
+      [src.name, c.name],
+    );
   } else
     say(log, `${src.name}: ${me.name} sorveglia e lascia ${c.name} in cima`, [
       src.name,
@@ -1701,15 +1838,17 @@ function crackFetch(
   for (const c of me.hand)
     if (!c.isLand)
       for (const col of COLORS) if ((c.pips[col] ?? 0) > 0) needed.add(col);
-  const canShock = (c: Profile) =>
-    c.shockLife > 0 && me.life > c.shockLife + 3;
+  const canShock = (c: Profile) => c.shockLife > 0 && me.life > c.shockLife + 3;
   const score = (c: Profile) => {
     let add = 0;
     for (const col of c.producedMana)
       if (!current.has(col) && needed.has(col)) add++;
     let v = add * 3 + c.producedMana.length * 0.5;
     if (mode === "now") {
-      const ready = !f.fetch!.tapped && !c.entersTapped && (c.shockLife === 0 || canShock(c));
+      const ready =
+        !f.fetch!.tapped &&
+        !c.entersTapped &&
+        (c.shockLife === 0 || canShock(c));
       v += ready ? 10 : 0;
       if (c.shockLife > 0) v -= 0.5; // a parità meglio non pagare vita
     } else {
@@ -1724,7 +1863,10 @@ function crackFetch(
   shuffleFrom(me);
   me.life -= f.fetch!.life;
   const shock =
-    mode === "now" && found.shockLife > 0 && !f.fetch!.tapped && canShock(found);
+    mode === "now" &&
+    found.shockLife > 0 &&
+    !f.fetch!.tapped &&
+    canShock(found);
   if (shock) me.life -= found.shockLife;
   const tapped =
     f.fetch!.tapped || found.entersTapped || (found.shockLife > 0 && !shock);
@@ -1742,7 +1884,6 @@ function crackFetch(
   if (found.surveil > 0) surveil(me, found, log);
   return { ready: !tapped, colors: found.producedMana };
 }
-
 
 // Shockland: si pagano le vite solo se, stappata, permette di lanciare
 // subito una magia che altrimenti non si potrebbe lanciare.
@@ -1819,7 +1960,9 @@ function spellScore(c: Profile, me: Player, opp: Player): number {
     return (
       40 +
       // Forza/costituzione vere: Moonshadow entra 1/1, i goyf contano il cimitero.
-      (c.goyf ? gyTypes([me, opp]) * 2 + c.goyfPlus : c.power + c.toughness - 2 * c.minusCounters) +
+      (c.goyf
+        ? gyTypes([me, opp]) * 2 + c.goyfPlus
+        : c.power + c.toughness - 2 * c.minusCounters) +
       etbValue(c, opp) * 2 +
       (c.attackTempExile ? 3 : 0) +
       // Con lampo è meglio tenere il mana aperto che lanciare una magia minore.
@@ -1896,7 +2039,8 @@ function resolve(
   fromRebound = false,
 ) {
   // "Quando lanci questa magia, macina N" (prima che si risolva).
-  if (spell.castMill > 0 && !fromRebound) millCards(me, spell, spell.castMill, log);
+  if (spell.castMill > 0 && !fromRebound)
+    millCards(me, spell, spell.castMill, log);
   // Effetti di mana (ramp).
   if (spell.manaAbility?.kind === "permanent") {
     me.manaPerms.push({
@@ -1958,7 +2102,11 @@ function resolve(
   if (spell.blink) {
     const t = blinkTarget(spell, me, opp);
     if (!t) {
-      say(log, `${me.name} lancia ${spell.name}, ma non ha creature da far rientrare`, [spell.name]);
+      say(
+        log,
+        `${me.name} lancia ${spell.name}, ma non ha creature da far rientrare`,
+        [spell.name],
+      );
     } else {
       say(
         log,
@@ -1993,13 +2141,22 @@ function effects(
   log: Log,
   self?: Creature,
 ) {
-  const who = self ? `${me.name}: ${p.name} entra e` : `${me.name} lancia ${p.name}:`;
+  const who = self
+    ? `${me.name}: ${p.name} entra e`
+    : `${me.name} lancia ${p.name}:`;
   if (p.removal && opp.creatures.length > 0) {
     // colpisci la miglior creatura avversaria
-    let bi = 0;
-    for (let i = 1; i < opp.creatures.length; i++)
-      if (pw(opp.creatures[i]) + tg(opp.creatures[i]) > pw(opp.creatures[bi]) + tg(opp.creatures[bi]))
-        bi = i;
+    // (o quella scelta da chi risponde, es. l'attaccante)
+    let bi = MATCH.prefer ? opp.creatures.indexOf(MATCH.prefer) : -1;
+    if (bi < 0) {
+      bi = 0;
+      for (let i = 1; i < opp.creatures.length; i++)
+        if (
+          pw(opp.creatures[i]) + tg(opp.creatures[i]) >
+          pw(opp.creatures[bi]) + tg(opp.creatures[bi])
+        )
+          bi = i;
+    }
     const target = opp.creatures[bi];
     if (!saveWithBlink(opp, me, target, p, log)) {
       opp.creatures.splice(opp.creatures.indexOf(target), 1);
@@ -2081,7 +2238,9 @@ function effects(
   if (p.exileGy && opp.graveyard.length > 0) {
     const n = opp.graveyard.length;
     opp.graveyard = [];
-    say(log, `${p.name}: esilia il cimitero di ${opp.name} (${n} carte)`, [p.name]);
+    say(log, `${p.name}: esilia il cimitero di ${opp.name} (${n} carte)`, [
+      p.name,
+    ]);
   }
   if (p.lifegain > 0) {
     me.life += p.lifegain;
@@ -2089,9 +2248,11 @@ function effects(
   }
   if (p.selfLoss > 0) {
     me.life -= p.selfLoss;
-    say(log, `${me.name} perde ${p.selfLoss} vita (${p.name}, vita ${me.life})`, [
-      p.name,
-    ]);
+    say(
+      log,
+      `${me.name} perde ${p.selfLoss} vita (${p.name}, vita ${me.life})`,
+      [p.name],
+    );
   }
   if (self && p.tempExile) tempExile(p, p.tempExile, me, opp, log, self);
   // Creatura con blink all'ingresso (es. Restoration Angel): fa rientrare
@@ -2124,7 +2285,13 @@ function tutorTarget(me: Player, t: NonNullable<Profile["tutor"]>): number {
     const c = me.library[i];
     if (!c.isCreature || c.isPlaneswalker) continue;
     const v =
-      t.stat === "t" ? c.toughness : t.stat === "p" ? c.power : t.stat === "cmc" ? c.cmc : 0;
+      t.stat === "t"
+        ? c.toughness
+        : t.stat === "p"
+          ? c.power
+          : t.stat === "cmc"
+            ? c.cmc
+            : 0;
     if (v > t.max) continue;
     const sc = etbValue(c) * 3 + c.power + c.toughness;
     if (sc > bs) {
@@ -2192,7 +2359,13 @@ interface Pending {
   at: number;
 }
 // Stato della partita in corso (le partite si giocano una alla volta).
-const MATCH = { turn: 0, inEnd: false, pending: [] as Pending[] };
+const MATCH = {
+  turn: 0,
+  inEnd: false,
+  pending: [] as Pending[],
+  /** Bersaglio scelto per una rimozione in risposta (null = la migliore). */
+  prefer: null as Creature | null,
+};
 
 function tempExile(
   src: Profile,
@@ -2297,7 +2470,11 @@ function returnPending(A: Player, B: Player, log: Log) {
   for (const x of due) {
     const foe = x.owner === A ? B : A;
     if (x.land) {
-      x.owner.lands.push({ ...x.land, enteredTapped: false, enteredThisTurn: false });
+      x.owner.lands.push({
+        ...x.land,
+        enteredTapped: false,
+        enteredThisTurn: false,
+      });
       detail(log, `Torna in campo una terra di ${x.owner.name}`);
     }
     if (x.creature) {
@@ -2383,7 +2560,7 @@ function combat(att: Player, def: Player, log: Log) {
   }
   let blockers = def.creatures.filter((c) => !c.tapped);
   const teamPower = potential.reduce((s, c) => s + pw(c), 0);
-  const attackers = potential.filter((a) =>
+  let attackers = potential.filter((a) =>
     shouldAttack(a, blockers, def, potential.length, teamPower),
   );
   if (attackers.length === 0) {
@@ -2399,6 +2576,21 @@ function combat(att: Player, def: Player, log: Log) {
   for (const a of attackers)
     if (a.p.attackTempExile)
       tempExile(a.p, a.p.attackTempExile, att, def, log, a, attSet);
+  // Rimozione istantanea sull'attaccante più forte (Fatal Push su Moonshadow
+  // che attacca): niente danni.
+  const big = [...attackers]
+    .filter((a) => att.creatures.includes(a))
+    .sort((a, b) => pw(b) - pw(a))[0];
+  if (big && def.hand.some(instantRemoval))
+    reactRemoval(
+      def,
+      att,
+      big,
+      log,
+      `${att.name} attacca con ${big.p.name}, ${def.name} risponde:`,
+    );
+  attackers = attackers.filter((a) => att.creatures.includes(a));
+  if (attackers.length === 0) return;
   blockers = blockers.filter((b) => def.creatures.includes(b));
   const usedBlocker = new Set<Creature>();
   const blockOf = new Map<Creature, Creature>();
@@ -2492,8 +2684,16 @@ function combat(att: Player, def: Player, log: Log) {
         `${def.name} guadagna ${defLink} vita (legame vitale, vita ${def.life})`,
       );
   }
-  creaturesLeave(att, dead.filter((c) => c.owner === att), log);
-  creaturesLeave(def, dead.filter((c) => c.owner === def), log);
+  creaturesLeave(
+    att,
+    dead.filter((c) => c.owner === att),
+    log,
+  );
+  creaturesLeave(
+    def,
+    dead.filter((c) => c.owner === def),
+    log,
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -2587,6 +2787,15 @@ function playMatch(
     // Mantenimento
     enterPhase(log, "upkeep");
     phaseTriggers("upkeep", me, opp, log);
+    // Pescate ritardate di Mishra's Bauble (di chiunque l'abbia sacrificata).
+    for (const p of [me, opp])
+      for (; p.delayedDraw > 0; p.delayedDraw--)
+        if (draw(p))
+          say(
+            log,
+            `${p.name} pesca ${p.hand[p.hand.length - 1].name} (Bauble)`,
+            [p.hand[p.hand.length - 1].name],
+          );
     // Rimbalzo: le magie esiliate si rilanciano gratis.
     for (const sp of me.rebound.splice(0))
       if (!sp.blink || blinkTarget(sp, me, opp))
@@ -2661,7 +2870,11 @@ function playMatch(
     // Le creature rianimate da Emperor of Bones se ne vanno (finalità: esilio).
     for (const c of me.creatures.filter((x) => x.leavesAtEnd)) {
       me.creatures.splice(me.creatures.indexOf(c), 1);
-      say(log, `${c.p.name} viene sacrificata ed esiliata (segnalino finalità)`, [c.p.name]);
+      say(
+        log,
+        `${c.p.name} viene sacrificata ed esiliata (segnalino finalità)`,
+        [c.p.name],
+      );
     }
     if ((end = over())) return end;
     flashStep(opp, me, activeIsA ? colorsB : colorsA, log);

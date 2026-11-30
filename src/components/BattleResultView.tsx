@@ -228,10 +228,10 @@ export function BattleResultView({ result, nameA, nameB, lookup }: Props) {
         come Flickerwisp e Phelia, mulligan per i colori, shockland, fetch e
         rimozioni istantanee nel turno avversario, ciclo pagando vita,
         sorveglia, cimitero con goyf e Moonshadow, bestow dal cimitero, macina,
-        esilio dei cimiteri e rianimazione di Emperor of Bones) ma deduce gli
-        effetti dai ruoli/numeri delle carte: non conosce ogni testo specifico,
-        le abilità attivate o i trigger complessi, e i planeswalker sono
-        approssimati a creature.
+        esilio dei cimiteri e rianimazione di Emperor of Bones, Mishra's Bauble)
+        ma deduce gli effetti dai ruoli/numeri delle carte: non conosce ogni
+        testo specifico, le abilità attivate o i trigger complessi, e i
+        planeswalker sono approssimati a creature.
       </div>
     </div>
   );
