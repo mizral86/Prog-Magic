@@ -173,6 +173,8 @@ interface Profile {
   lifeCycle: number;
   /** Mishra's Bauble: costa 0, si sacrifica, pesca al prossimo mantenimento. */
   bauble: boolean;
+  /** Emptiness (Vacuità): con {W}{W} rianima, con {B}{B} segnalini -1/-1; evoca. */
+  emptiness?: { reanimMv: number; minus: number; evokeCmc: number };
   /** Terra che quando entra sorveglia N (Shadowy Backstreet). */
   surveil: number;
   /** Tipi di carta (per il cimitero: goyf). */
@@ -692,6 +694,21 @@ function profileOf(card: CardInfo): Profile {
         allText,
       ) &&
       /draw a card at the beginning of the next turn's upkeep/.test(allText),
+    emptiness: (() => {
+      const ww = allText.match(
+        /if \{w\}\{w\} was spent to cast it, return target creature card with mana value (\w+) or less from your graveyard to the battlefield/,
+      );
+      const bb = allText.match(
+        /if \{b\}\{b\} was spent to cast it, put (\w+) -1\/-1 counters? on up to one target creature/,
+      );
+      if (!ww || !bb) return undefined;
+      const ev = allText.match(/evoke ((?:\{[^}]+\})+)/);
+      return {
+        reanimMv: wordNum(ww[1]),
+        minus: wordNum(bb[1]),
+        evokeCmc: ev ? (ev[1].match(/\{/g) ?? []).length : 99,
+      };
+    })(),
   };
 }
 
@@ -910,6 +927,82 @@ function castFromGraveyard(
   }
   void opp;
   return spent;
+}
+
+// Emptiness (Vacuità): pagata con {B}{B} mette segnalini -1/-1 su una
+// creatura avversaria (rimozione), pagata con {W}{W} rimette in campo una
+// creatura di valore di mana basso dal proprio cimitero. Lanciata per intero
+// (con {W}{W} e {B}{B}) fa entrambe le cose e resta in campo; evocata per 2 fa
+// una sola delle due e viene sacrificata.
+function evokeStep(me: Player, opp: Player, tm: TurnMana, log: Log) {
+  for (let i = me.hand.length - 1; i >= 0; i--) {
+    const card = me.hand[i];
+    const e = card.emptiness;
+    if (!e) continue;
+    const kill = [...opp.creatures]
+      .filter((c) => tg(c) <= e.minus)
+      .sort((a, b) => pw(b) + tg(b) + etbValue(b.p) - (pw(a) + tg(a) + etbValue(a.p)))[0];
+    const back = me.graveyard
+      .filter((c) => c.isCreature && !c.isToken && c.cmc <= e.reanimMv)
+      .sort((a, b) => etbValue(b, opp) * 2 + b.power - (etbValue(a, opp) * 2 + a.power))[0];
+    const backV = back ? etbValue(back, opp) * 2 + back.power : 0;
+    const canW = tm.src.W >= 2;
+    const canB = tm.src.B >= 2;
+    // Lanciata per intero: 6 mana, le modalità che le fonti permettono.
+    const full = card.cmc <= tm.left && COLORS.every((c) => (card.pips[c] ?? 0) <= tm.src[c]);
+    let useB = false;
+    let useW = false;
+    let evoke = false;
+    if (full) {
+      useB = canB && !!kill;
+      useW = canW && !!back;
+    } else if (e.evokeCmc <= tm.left) {
+      // Evocata: la modalità che vale di più tra quelle pagabili.
+      const vB = canB && kill ? 4 + pw(kill) + tg(kill) + etbValue(kill.p) : 0;
+      const vW = canW && back && backV >= 3 ? 2 + backV : 0;
+      if (vB === 0 && vW === 0) continue;
+      evoke = true;
+      if (vB >= vW) useB = true;
+      else useW = true;
+    } else continue;
+    me.hand.splice(i, 1);
+    tm.left -= evoke ? e.evokeCmc : card.cmc;
+    const paid = [useW ? "{W}{W}" : "", useB ? "{B}{B}" : ""].filter(Boolean).join(" e ");
+    say(
+      log,
+      evoke
+        ? `${me.name} evoca ${card.name} pagando ${paid}`
+        : paid
+          ? `${me.name} lancia ${card.name} (${card.power}/${card.toughness}) pagando ${paid}`
+          : `${me.name} lancia ${card.name} (${card.power}/${card.toughness})`,
+      [card.name],
+    );
+    const self = newCreature(card, me, true);
+    me.creatures.push(self);
+    allyEnters(me, opp, card, log);
+    if (useB && kill && opp.creatures.includes(kill)) {
+      kill.counters += e.minus;
+      say(log, `${card.name}: ${e.minus} segnalini -1/-1 su ${kill.p.name}`, [card.name, kill.p.name]);
+      if (tg(kill) <= 0) {
+        opp.creatures.splice(opp.creatures.indexOf(kill), 1);
+        say(log, `${kill.p.name} muore`, [kill.p.name]);
+        creaturesLeave(opp, [kill], log);
+      }
+    }
+    if (useW && back && me.graveyard.includes(back)) {
+      me.graveyard.splice(me.graveyard.indexOf(back), 1);
+      const c = newCreature(back, me, true);
+      me.creatures.push(c);
+      say(log, `${card.name}: ${back.name} torna in campo dal cimitero`, [card.name, back.name]);
+      allyEnters(me, opp, back, log);
+      effects(back, me, opp, log, c);
+    }
+    if (evoke && me.creatures.includes(self)) {
+      me.creatures.splice(me.creatures.indexOf(self), 1);
+      say(log, `${card.name} viene sacrificata (evocata)`, [card.name]);
+      creaturesLeave(me, [self], log);
+    }
+  }
 }
 
 // Macina: le prime N carte del mazzo vanno nel cimitero.
@@ -1473,6 +1566,7 @@ function mainPhase(
       const c = me.hand[i];
       if (c.isLand || c.counter || held.has(c)) continue; // i counter si tengono
       if (c.bauble) continue; // si lancia dopo, con il ciclo
+      if (c.emptiness) continue; // evocata o lanciata in evokeStep
       // Blink istantaneo: si tiene per rispondere a una rimozione o per la
       // fine del turno avversario.
       if (c.blink && c.isInstant && !c.isCreature) continue;
@@ -2835,6 +2929,7 @@ function playMatch(
     // Prima fase principale, combattimento, seconda fase principale
     enterPhase(log, "main1");
     const tm = startTurnMana(me, opp, log);
+    evokeStep(me, opp, tm, log);
     mainPhase(me, opp, myColors, log, tm, false);
     if ((end = over())) return end;
     cycleForLife(me, log);
