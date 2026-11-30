@@ -171,6 +171,8 @@ interface Profile {
   shockLife: number;
   /** Ciclo pagando vita (Street Wraith: 2). */
   lifeCycle: number;
+  /** Terra che quando entra sorveglia N (Shadowy Backstreet). */
+  surveil: number;
   /** "Quando entra" esilia un altro permanente fino alla prossima sottofase
    * finale (Flickerwisp). */
   tempExile?: TempExile;
@@ -532,6 +534,7 @@ function profileOf(card: CardInfo): Profile {
     isInstant: card.categories.includes("instant"),
     selfLoss: slM ? parseInt(slM[1], 10) : 0,
     shockLife: shockM ? parseInt(shockM[1], 10) : 0,
+    surveil: card.isLand ? parseInt(text.match(/surveil (\d+)/)?.[1] ?? "0", 10) : 0,
     lifeCycle: cycM ? parseInt(cycM[1], 10) : 0,
   };
 }
@@ -586,6 +589,7 @@ function tokenProfile(
     selfLoss: 0,
     shockLife: 0,
     lifeCycle: 0,
+    surveil: 0,
   };
 }
 
@@ -616,6 +620,8 @@ interface Land {
   colors: Color[];
   enteredTapped: boolean;
   enteredThisTurn: boolean;
+  /** Fetchland non ancora sacrificata: non produce mana. */
+  fetch?: Profile;
 }
 interface ManaPerm {
   colors: Color[];
@@ -750,6 +756,7 @@ function mana(p: Player): { total: number; src: Record<Color, number> } {
   const src: Record<Color, number> = { W: 0, U: 0, B: 0, R: 0, G: 0 };
   let total = 0;
   for (const l of p.lands) {
+    if (l.fetch) continue;
     if (l.enteredTapped && l.enteredThisTurn) continue;
     total++;
     for (const c of l.colors) src[c]++;
@@ -998,6 +1005,13 @@ function mainPhase(
   // Creature con lampo per cui si tiene il mana aperto (fine turno avversario).
   const held = new Set<Profile>();
   let reserved = 0;
+  // Con una rimozione istantanea in mano si tiene aperto il suo mana per il
+  // turno avversario (se c'è già una minaccia o il mana non è poco).
+  const push = me.hand.find(instantRemoval);
+  if (push && (opp.creatures.length > 0 || manaLeft >= 2) && manaLeft >= push.cmc) {
+    held.add(push);
+    reserved += push.cmc;
+  }
   while (true) {
     // scegli la magia migliore lanciabile
     let best = -1;
@@ -1008,6 +1022,8 @@ function mainPhase(
       // Blink istantaneo: si tiene per rispondere a una rimozione o per la
       // fine del turno avversario.
       if (c.blink && c.isInstant && !c.isCreature) continue;
+      // Rimozione istantanea (Fatal Push): si usa nel turno avversario.
+      if (instantRemoval(c)) continue;
       if (!canAfford(c, manaLeft - reserved, src)) continue;
       if (holdForProwess(c, me, opp)) continue;
       const s = spellScore(c, me, opp);
@@ -1016,7 +1032,32 @@ function mainPhase(
         best = i;
       }
     }
-    if (best === -1) break;
+    if (best === -1) {
+      // Una fetch ancora in campo: si sacrifica ora se il suo mana permette di
+      // lanciare qualcosa.
+      if (
+        me.lands.some((l) => l.fetch) &&
+        me.hand.some(
+          (c) =>
+            !c.isLand &&
+            !c.counter &&
+            !held.has(c) &&
+            !instantRemoval(c) &&
+            !(c.blink && c.isInstant && !c.isCreature) &&
+            c.cmc > 0 &&
+            c.cmc <= manaLeft - reserved + 1 &&
+            spellScore(c, me, opp) > 5,
+        )
+      ) {
+        const r = crackFetch(me, log, "now");
+        if (r?.ready) {
+          manaLeft++;
+          for (const col of r.colors) src[col]++;
+          continue;
+        }
+      }
+      break;
+    }
     // Lampo: la scelta migliore è una creatura con lampo, quindi si tiene il
     // mana per lanciarla a fine turno avversario (le altre magie usano il resto).
     if (me.hand[best].flash) {
@@ -1106,7 +1147,67 @@ function allyEnters(me: Player, opp: Player, entering: Profile, log: Log) {
 
 // Fine del turno avversario: chi non è di turno lancia le creature con lampo
 // e i blink istantanei col mana che ha lasciato stappato.
+function instantRemoval(c: Profile): boolean {
+  return c.isInstant && !c.isCreature && c.removal;
+}
+
+// Mana per una magia istantanea nel turno avversario: se non basta, sacrifica
+// una fetch per avere una terra stappata.
+function instantMana(me: Player, c: Profile, log: Log): boolean {
+  if (canAfford(c, me.manaLeft, me.srcLeft)) return true;
+  const src2 = { ...me.srcLeft };
+  if (!me.lands.some((l) => l.fetch)) return false;
+  // Proviamo: la fetch dà 1 mana del colore che serve (se lo trova).
+  if (c.cmc > me.manaLeft + 1) return false;
+  const r = crackFetch(me, log, "now");
+  if (!r?.ready) return false;
+  me.manaLeft++;
+  for (const col of r.colors) src2[col]++;
+  me.srcLeft = src2;
+  return canAfford(c, me.manaLeft, me.srcLeft);
+}
+
+// L'avversario ha appena lanciato una creatura: chi non è di turno può
+// rispondere con una rimozione istantanea, se la minaccia vale la pena.
+function reactRemoval(def: Player, att: Player, threat: Creature, log: Log) {
+  if (pw(threat) + tg(threat) < 3 && etbValue(threat.p) <= 0 && !threat.p.flying)
+    return;
+  const i = def.hand.findIndex(instantRemoval);
+  if (i < 0) return;
+  if (!instantMana(def, def.hand[i], log)) return;
+  const spell = def.hand.splice(i, 1)[0];
+  def.manaLeft -= spell.cmc;
+  say(log, `Nel turno di ${att.name}, ${def.name} risponde:`);
+  effects(spell, def, att, log);
+}
+
 function flashStep(me: Player, opp: Player, myColors: Color[], log: Log) {
+  // Rimozioni istantanee rimaste: a fine turno sulle creature avversarie.
+  while (opp.creatures.length > 0) {
+    const i = me.hand.findIndex(instantRemoval);
+    if (i < 0 || !instantMana(me, me.hand[i], log)) break;
+    const spell = me.hand.splice(i, 1)[0];
+    me.manaLeft -= spell.cmc;
+    say(log, `Fine turno di ${opp.name}, ${me.name} ha mana stappato:`);
+    effects(spell, me, opp, log);
+  }
+  // Una fetch in campo: se il suo mana serve per una creatura con lampo o un
+  // blink la si usa ora, altrimenti si sacrifica comunque (terra tappata,
+  // magari con sorveglia) per assottigliare il mazzo.
+  if (me.lands.some((l) => l.fetch)) {
+    const wants = me.hand.some(
+      (c) =>
+        (c.flash || (c.blink && c.isInstant && blinkTarget(c, me, opp))) &&
+        !canAfford(c, me.manaLeft, me.srcLeft) &&
+        c.cmc <= me.manaLeft + 1,
+    );
+    const r = crackFetch(me, log, wants ? "now" : "lazy");
+    if (r?.ready) {
+      me.manaLeft++;
+      me.srcLeft = { ...me.srcLeft };
+      for (const col of r.colors) me.srcLeft[col]++;
+    }
+  }
   while (true) {
     let i = me.hand.findIndex(
       (c) => c.flash && canAfford(c, me.manaLeft, me.srcLeft),
@@ -1194,29 +1295,18 @@ function playLand(me: Player, opp: Player, log: Log): boolean {
   if (best < 0) return false;
   const land = me.hand.splice(best, 1)[0];
   if (land.fetch) {
-    if (bestFetch < 0) {
-      // Fetch senza bersagli: resta in campo ma non produce mana.
-      say(log, `${me.name} gioca ${land.name} (nessuna terra da cercare)`, [
-        land.name,
-      ]);
-      return true;
-    }
-    const found = me.library.splice(bestFetch, 1)[0];
-    shuffleFrom(me);
-    me.life -= land.fetch.life;
-    const shock = !land.fetch.tapped && shockPays(me, opp, found);
-    const tapped =
-      land.fetch.tapped || found.entersTapped || (found.shockLife > 0 && !shock);
-    if (shock) me.life -= found.shockLife;
+    // La fetch si cala e si sacrifica quando serve: nel proprio turno se il
+    // mana serve subito, altrimenti alla fine del turno avversario.
     me.lands.push({
-      colors: found.producedMana,
-      enteredTapped: tapped,
+      colors: [],
+      enteredTapped: false,
       enteredThisTurn: true,
+      fetch: land,
     });
     say(
       log,
-      `${me.name} gioca ${land.name} e la sacrifica${land.fetch.life ? ` (paga ${land.fetch.life} vita)` : ""}: cerca ${found.name}${tapped ? " (tappata)" : ""}${shock ? ` (paga ${found.shockLife} vita per averla stappata)` : ""}`,
-      [land.name, found.name],
+      `${me.name} gioca ${land.name}${bestFetch < 0 ? " (nessuna terra da cercare)" : ""}`,
+      [land.name],
     );
     return true;
   }
@@ -1233,8 +1323,88 @@ function playLand(me: Player, opp: Player, log: Log): boolean {
     `${me.name} gioca ${land.name}${tapped ? " (tappata)" : ""}${shock ? ` (paga ${land.shockLife} vita per averla stappata)` : ""}`,
     [land.name],
   );
+  if (land.surveil > 0) surveil(me, land, log);
   return true;
 }
+
+// Sorveglia 1: la prima carta del mazzo va nel cimitero se non serve (una terra
+// quando ce ne sono già abbastanza, una magia troppo costosa per ora).
+function surveil(me: Player, src: Profile, log: Log) {
+  if (me.top >= me.library.length) return;
+  const c = me.library[me.top];
+  const lands = me.lands.length + countLands(me.hand);
+  const bin = c.isLand ? lands >= 5 : lands < 3 ? true : c.cmc > lands + 2;
+  if (bin) {
+    me.library.splice(me.top, 1);
+    say(log, `${src.name}: ${me.name} sorveglia e mette ${c.name} nel cimitero`, [
+      src.name,
+      c.name,
+    ]);
+  } else
+    say(log, `${src.name}: ${me.name} sorveglia e lascia ${c.name} in cima`, [
+      src.name,
+    ]);
+}
+
+// Sacrifica una fetch già in campo e cerca la terra. "now": il mana serve
+// subito (terra stappata, anche pagando una shockland); "lazy": a fine turno
+// avversario, meglio una terra che entra tappata senza costi (con sorveglia).
+// Ritorna i colori del mana disponibile subito, o null.
+function crackFetch(
+  me: Player,
+  log: Log,
+  mode: "now" | "lazy",
+): { ready: boolean; colors: Color[] } | null {
+  const li = me.lands.findIndex((l) => l.fetch);
+  if (li < 0) return null;
+  const f = me.lands[li].fetch!;
+  const current = new Set<Color>();
+  for (const l of me.lands) for (const c of l.colors) current.add(c);
+  const needed = new Set<Color>();
+  for (const c of me.hand)
+    if (!c.isLand)
+      for (const col of COLORS) if ((c.pips[col] ?? 0) > 0) needed.add(col);
+  const canShock = (c: Profile) =>
+    c.shockLife > 0 && me.life > c.shockLife + 3;
+  const score = (c: Profile) => {
+    let add = 0;
+    for (const col of c.producedMana)
+      if (!current.has(col) && needed.has(col)) add++;
+    let v = add * 3 + c.producedMana.length * 0.5;
+    if (mode === "now") {
+      const ready = !f.fetch!.tapped && !c.entersTapped && (c.shockLife === 0 || canShock(c));
+      v += ready ? 10 : 0;
+      if (c.shockLife > 0) v -= 0.5; // a parità meglio non pagare vita
+    } else {
+      v += c.surveil > 0 ? 2 : 0; // tanto entra tappata: sorveglia gratis
+      if (c.shockLife > 0) v += 0.2; // entra tappata senza pagare
+    }
+    return v;
+  };
+  const fi = fetchTarget(me, f.fetch!, (c) => score(c));
+  if (fi < 0) return null;
+  const found = me.library.splice(fi, 1)[0];
+  shuffleFrom(me);
+  me.life -= f.fetch!.life;
+  const shock =
+    mode === "now" && found.shockLife > 0 && !f.fetch!.tapped && canShock(found);
+  if (shock) me.life -= found.shockLife;
+  const tapped =
+    f.fetch!.tapped || found.entersTapped || (found.shockLife > 0 && !shock);
+  me.lands[li] = {
+    colors: found.producedMana,
+    enteredTapped: tapped,
+    enteredThisTurn: true,
+  };
+  say(
+    log,
+    `${me.name} sacrifica ${f.name}${f.fetch!.life ? ` (paga ${f.fetch!.life} vita)` : ""}: cerca ${found.name}${tapped ? " (tappata)" : ""}${shock ? ` (paga ${found.shockLife} vita per averla stappata)` : ""}`,
+    [f.name, found.name],
+  );
+  if (found.surveil > 0) surveil(me, found, log);
+  return { ready: !tapped, colors: found.producedMana };
+}
+
 
 // Shockland: si pagano le vite solo se, stappata, permette di lanciare
 // subito una magia che altrimenti non si potrebbe lanciare.
@@ -1439,7 +1609,9 @@ function resolve(
       `${me.name} lancia ${spell.name} (${spell.power}/${spell.toughness})`,
       [spell.name],
     );
-    effects(spell, me, opp, log, me.creatures[me.creatures.length - 1]);
+    const entered = me.creatures[me.creatures.length - 1];
+    effects(spell, me, opp, log, entered);
+    if (me.creatures.includes(entered)) reactRemoval(opp, me, entered, log);
     return;
   }
 
@@ -1758,8 +1930,10 @@ function tempExile(
       opts.push({
         v: 1,
         run: () => {
-          const land = me.lands[me.lands.length - 1];
-          me.lands.splice(me.lands.length - 1, 1);
+          let li = me.lands.length - 1;
+          while (li > 0 && me.lands[li].fetch) li--;
+          const land = me.lands[li];
+          me.lands.splice(li, 1);
           MATCH.pending.push({ owner: me, land, at });
           me.bonusMana++;
           say(
