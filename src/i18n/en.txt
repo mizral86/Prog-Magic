@@ -773,6 +773,7 @@ Pareggi (limite turni) ⇒ Draws (turn limit)
 vince il ⇒ wins
 quando inizia e il ⇒ when on the play and
 quando pesca. ⇒ when on the draw.
+Qui la differenza tra iniziare e pescare è così piccola da rientrare nel caso: con un mazzo molto più forte dell'altro chi inizia conta poco. ⇒ Here the gap between playing first and drawing is small enough to be chance: when one deck is much stronger than the other, who starts matters little.
 Partite di esempio ⇒ Sample games
 Tre partite tipiche, vinte in proporzione alla win-rate e di durata vicina alla media. Turno per turno, i due mazzi si rispondono. ⇒ Three typical games, won in proportion to the win rate and close to the average length. Turn by turn, the two decks respond to each other.
 Partita di esempio ⇒ Sample game
@@ -781,7 +782,7 @@ vince {0} ⇒ {0} wins
 pareggio ⇒ draw
 Log dettagliato (tutte le fasi del turno) ⇒ Detailed log (all turn phases)
 Modello semplificato. ⇒ Simplified model.
-Il motore gioca davvero (mani iniziali e mulligan, terre, vita, creature, combattimento con blocchi, rimozioni, spazzavia, counter, burn, ramp, prospero, rapidità, lampo, volare, legame vitale, tocco letale, cautela, attacchi alla mano, trigger "quando entra" e "ogni volta che una creatura entra", fasi del turno con i trigger di mantenimento, pescata e sottofase finale, seconda fase principale dopo il combattimento) ma deduce gli effetti dai ruoli/numeri delle carte: non conosce ogni testo specifico, le abilità attivate o i trigger complessi (es. blink), e i planeswalker sono approssimati a creature. ⇒ The engine really plays (opening hands and mulligans, lands, life, creatures, combat with blocks, removal, sweepers, counters, burn, ramp, prowess, haste, flash, flying, lifelink, deathtouch, vigilance, attacks on the hand, "when it enters" and "whenever a creature enters" triggers, turn phases with upkeep, draw and end step triggers, second main phase after combat) but infers effects from the cards' roles/numbers: it doesn't know every specific text, activated abilities or complex triggers (e.g. blink), and planeswalkers are approximated as creatures.
+Il motore gioca davvero (mani iniziali e mulligan, terre, vita, creature, combattimento con blocchi, rimozioni, spazzavia, counter, burn, ramp, prospero, rapidità, lampo, volare, legame vitale, tocco letale, cautela, attacchi alla mano, trigger "quando entra" e "ogni volta che una creatura entra", fasi del turno con i trigger di mantenimento, pescata e sottofase finale, seconda fase principale dopo il combattimento, fetchland, blink sulle proprie creature, creature cercate nel mazzo, rimbalzo) ma deduce gli effetti dai ruoli/numeri delle carte: non conosce ogni testo specifico, le abilità attivate o i trigger complessi, e i planeswalker sono approssimati a creature. ⇒ The engine really plays (opening hands and mulligans, lands, life, creatures, combat with blocks, removal, sweepers, counters, burn, ramp, prowess, haste, flash, flying, lifelink, deathtouch, vigilance, attacks on the hand, "when it enters" and "whenever a creature enters" triggers, turn phases with upkeep, draw and end step triggers, second main phase after combat, fetch lands, blink on your own creatures, creatures tutored from the library, rebound) but infers effects from the cards' roles/numbers: it doesn't know every specific text, activated abilities or complex triggers, and planeswalkers are approximated as creatures.
 Stappo ⇒ Untap
 Mantenimento ⇒ Upkeep
 Pescata ⇒ Draw
@@ -803,7 +804,21 @@ crea {0}{1} {2}/{3} ⇒ creates {0}{1} {2}/{3}
 {0} prova {1}, {2} la neutralizza ⇒ {0} tries {1}, {2} counters it
 {0} guadagna {1} vita ({2}: entra {3}) ⇒ {0} gains {1} life ({2}: {3} enters)
 {0} perde {1} vita ({2}: entra {3}) ⇒ {0} loses {1} life ({2}: {3} enters)
-Fine turno di {0}: {1} usa il lampo ⇒ End of {0}'s turn: {1} uses flash
+Fine turno di {0}, {1} ha mana stappato: ⇒ End of {0}'s turn, {1} has untapped mana:
+{0} gioca {1} e la sacrifica{2}: cerca {3}{4} ⇒ {0} plays {1} and sacrifices it{2}: searches for {3}{4}
+(paga {0} vita) ⇒ (pays {0} life)
+{0} gioca {1} (nessuna terra da cercare) ⇒ {0} plays {1} (no land to search for)
+{0} lancia {1}, ma non ha creature da far rientrare ⇒ {0} casts {1}, but has no creature to blink
+{0} {1} {2} su {3}: esce e rientra ⇒ {0} {1} {2} on {3}: it leaves and comes back
+rilancia (rimbalzo) ⇒ recasts (rebound)
+lancia ⇒ casts
+{0} rilancia {1} (rimbalzo) ⇒ {0} recasts {1} (rebound)
+{0}: {1} entra e rimuove {2} ⇒ {0}: {1} enters and removes {2}
+{0}: {1} entra e {2} danni uccidono {3} ⇒ {0}: {1} enters and {2} damage kills {3}
+{0}: {1} entra e {2} danni ({3} a {4}) ⇒ {0}: {1} enters and {2} damage ({3} at {4})
+{0}: {1} cerca {2} e la mette in mano ⇒ {0}: {1} searches for {2} and puts it into hand
+{0}: {1} esce e rientra ⇒ {0}: {1} leaves and comes back
+{0} risponde a {1} con {2}: {3} esce e rientra, la rimozione va a vuoto ⇒ {0} responds to {1} with {2}: {3} leaves and comes back, the removal fizzles
 {0} gioca {1}{2} ⇒ {0} plays {1}{2}
 (tappata) ⇒ (tapped)
 {0} lancia {1} (mana) ⇒ {0} casts {1} (mana)
@@ -915,7 +930,6 @@ Segnapunti ⇒ Life counter
 Impara ⇒ Learn
 = le regole di Magic in brevi lezioni con esempi e quiz. ⇒ = the rules of Magic in short lessons with examples and quizzes.
 🎓 Impara ⇒ 🎓 Learn
-📖 Come funzionano le fasi del turno ⇒ 📖 How the turn phases work
 🃏 Tavolo ⇒ 🃏 Table
 👁 Automatico ⇒ 👁 Automatic
 ❤️ Segnapunti ⇒ ❤️ Life counter

@@ -7446,7 +7446,6 @@ button.primary.danger {
 .learn-gloss dl { margin: 0; max-height: 360px; overflow-y: auto; }
 .learn-gloss dt { font-weight: 650; margin-top: 8px; }
 .learn-gloss dd { margin: 2px 0 0; font-size: 13.5px; color: var(--muted); }
-.bl-learn { display: inline-block; margin: 0 0 8px; color: var(--accent); }
 
 /* ── Diario partite del mazzo (scheda "Partite") ── */
 .deck-matches {

@@ -145,11 +145,37 @@ interface Profile {
   haste: boolean;
   /** Lampo: creatura lanciata nel turno avversario (fine turno). */
   flash: boolean;
+  /** Difensore: non può attaccare. */
+  defender: boolean;
   /** Potenziamento a una creatura (es. Crescita Mutagena: +2). */
   pump: number;
   /** Abilità "all'inizio del mantenimento / pescata / sottofase finale". */
   phaseTrig: PhaseTrigger[];
+  /** Tipi base della terra (Plains, Swamp…) e se è una terra base. */
+  landTypes: string[];
+  basic: boolean;
+  /** Terra che si sacrifica per cercarne un'altra (Marsh Flats, Evolving Wilds). */
+  fetch?: FetchSpec;
+  /** Fa uscire e rientrare una propria creatura (Ephemerate). */
+  blink: boolean;
+  /** Il blink non può colpire sé stessa ("another target creature"). */
+  blinkOther: boolean;
+  /** Cerca una creatura nel mazzo e la mette in mano (Recruiter of the Guard). */
+  tutor?: { stat: "t" | "p" | "cmc" | "any"; max: number };
+  /** Rimbalzo: si rilancia gratis al prossimo mantenimento. */
+  rebound: boolean;
+  isInstant: boolean;
 }
+
+interface FetchSpec {
+  /** Tipi cercabili (vuoto = qualsiasi terra base). */
+  types: string[];
+  basicOnly: boolean;
+  tapped: boolean;
+  life: number;
+}
+
+const LAND_TYPES = ["plains", "island", "swamp", "mountain", "forest"];
 
 // Abilità innescata all'inizio di una fase. `whose`: di chi deve essere il
 // turno ("you" = di chi controlla la carta, "opp" = dell'avversario, "each" =
@@ -363,6 +389,46 @@ function profileOf(card: CardInfo): Profile {
     ? (card.loyalty ?? 4)
     : (card.toughness ?? 0);
 
+  // Fetchland: "{T}, Pay 1 life, Sacrifice this: Search your library for a
+  // Plains or Swamp card, put it onto the battlefield…".
+  let fetch: FetchSpec | undefined;
+  if (card.isLand)
+    for (const l of all) {
+      const m = l.match(
+        /sacrifice this(?: land)?[^:]*: search your library for (?:a|an|up to one) ([^.]*?) cards?,? (?:and )?put (?:it|that card) onto the battlefield( tapped)?/,
+      );
+      if (!m) continue;
+      const types = LAND_TYPES.filter((t) => new RegExp(`\\b${t}\\b`).test(m[1]));
+      if (types.length === 0 && !/\bland\b/.test(m[1])) continue;
+      const life = l.match(/pay (\d+) life/);
+      fetch = {
+        types,
+        basicOnly: /\bbasic\b/.test(m[1]),
+        tapped: !!m[2],
+        life: life ? parseInt(life[1], 10) : 0,
+      };
+      break;
+    }
+  // Blink: "exile target creature you control, then return it to the battlefield".
+  const blinkM = text.match(
+    /exile (?:up to \w+ )?(another |other )?target [^.]*?(?:creature|permanent)s? you (?:control|own)[^.]*?return/,
+  );
+  const tutM = text.match(
+    /search your library for an? creature card(?: with (toughness|power|mana value) (\d+) or less)?[^.]*?(?:put it|put that card|put them) into your hand/,
+  );
+  const tutor = tutM
+    ? {
+        stat: (tutM[1] === "toughness"
+          ? "t"
+          : tutM[1] === "power"
+            ? "p"
+            : tutM[1]
+              ? "cmc"
+              : "any") as "t" | "p" | "cmc" | "any",
+        max: tutM[2] ? parseInt(tutM[2], 10) : 99,
+      }
+    : undefined;
+
   return {
     name: card.name,
     cmc: card.cmc,
@@ -378,7 +444,9 @@ function profileOf(card: CardInfo): Profile {
     removal:
       !roles.has("boardwipe") &&
       (roles.has("creature-removal") || roles.has("removal")) &&
-      burn === 0,
+      burn === 0 &&
+      pump === 0 &&
+      !blinkM,
     boardwipe: roles.has("boardwipe"),
     counter: roles.has("counter"),
     burn,
@@ -399,6 +467,7 @@ function profileOf(card: CardInfo): Profile {
     pump,
     haste: isCreature && kw(all, "haste"),
     flash: isCreature && kw(all, "flash"),
+    defender: isCreature && kw(all, "defender"),
     flying: isCreature && kw(all, "flying"),
     reach: isCreature && kw(all, "reach"),
     lifelink: isCreature && kw(all, "lifelink"),
@@ -407,6 +476,16 @@ function profileOf(card: CardInfo): Profile {
     phaseTrig: all
       .map(parsePhaseTrigger)
       .filter((x): x is PhaseTrigger => x !== null),
+    landTypes: LAND_TYPES.filter((t) =>
+      new RegExp(`\\b${t}\\b`, "i").test(card.typeLine),
+    ),
+    basic: /\bbasic\b/i.test(card.typeLine),
+    fetch,
+    blink: !!blinkM,
+    blinkOther: !!blinkM?.[1],
+    tutor,
+    rebound: kw(all, "rebound"),
+    isInstant: card.categories.includes("instant"),
   };
 }
 
@@ -448,8 +527,15 @@ function tokenProfile(
     prowess: false,
     haste: false,
     flash: false,
+    defender: false,
     pump: 0,
     phaseTrig: [],
+    landTypes: [],
+    basic: false,
+    blink: false,
+    blinkOther: false,
+    rebound: false,
+    isInstant: false,
   };
 }
 
@@ -514,6 +600,9 @@ interface Player {
   srcLeft: Record<Color, number>;
   /** Il mazzo ha creature con prospero: le magie non creatura si tengono per loro. */
   prowessDeck: boolean;
+  /** Magie con rimbalzo da rilanciare al prossimo mantenimento. */
+  rebound: Profile[];
+  rng: () => number;
 }
 
 function countLands(hand: Profile[]): number {
@@ -572,6 +661,8 @@ function newPlayer(
     statics: [],
     life: cfg.startLife,
     prowessDeck: deck.filter((c) => c.prowess).length >= 4,
+    rebound: [],
+    rng,
   };
 }
 
@@ -826,7 +917,9 @@ function mainPhase(
     for (let i = 0; i < me.hand.length; i++) {
       const c = me.hand[i];
       if (c.isLand || c.counter) continue; // i counter si tengono
-      if (c.flash) continue; // lampo: si lancia a fine turno avversario
+      // Blink istantaneo: si tiene per rispondere a una rimozione o per la
+      // fine del turno avversario.
+      if (c.blink && c.isInstant && !c.isCreature) continue;
       if (!canAfford(c, manaLeft, src)) continue;
       if (holdForProwess(c, me, opp)) continue;
       const s = spellScore(c, me, opp);
@@ -836,6 +929,9 @@ function mainPhase(
       }
     }
     if (best === -1) break;
+    // Lampo: la scelta migliore è una creatura con lampo, quindi si tiene il
+    // mana per lanciarla a fine turno avversario.
+    if (me.hand[best].flash) break;
     // La migliore va lanciata dopo il combattimento: tieni il mana per lei.
     if (!second && betterInMain2(me.hand[best], opp, tm.landPlayed)) break;
 
@@ -898,16 +994,25 @@ function allyEnters(me: Player, opp: Player, entering: Profile, log: Log) {
 }
 
 // Fine del turno avversario: chi non è di turno lancia le creature con lampo
-// col mana che ha lasciato stappato.
+// e i blink istantanei col mana che ha lasciato stappato.
 function flashStep(me: Player, opp: Player, myColors: Color[], log: Log) {
   while (true) {
-    const i = me.hand.findIndex(
+    let i = me.hand.findIndex(
       (c) => c.flash && canAfford(c, me.manaLeft, me.srcLeft),
     );
+    if (i === -1)
+      i = me.hand.findIndex(
+        (c) =>
+          c.blink &&
+          c.isInstant &&
+          !c.isCreature &&
+          canAfford(c, me.manaLeft, me.srcLeft) &&
+          blinkTarget(c, me, opp) !== null,
+      );
     if (i === -1) return;
     const spell = me.hand.splice(i, 1)[0];
     me.manaLeft -= spell.cmc;
-    say(log, `Fine turno di ${opp.name}: ${me.name} usa il lampo`);
+    say(log, `Fine turno di ${opp.name}, ${me.name} ha mana stappato:`);
     resolve(spell, me, opp, myColors, log);
   }
 }
@@ -943,40 +1048,116 @@ function playLand(me: Player, log: Log): boolean {
   for (const c of me.hand)
     if (!c.isLand)
       for (const col of COLORS) if ((c.pips[col] ?? 0) > 0) needed.add(col);
-
-  let best = -1;
-  let bestScore = -Infinity;
-  for (let i = 0; i < me.hand.length; i++) {
-    const c = me.hand[i];
-    if (!c.isLand) continue;
+  const landScore = (c: Profile, tapped: boolean) => {
     let add = 0;
     for (const col of c.producedMana)
       if (!current.has(col) && needed.has(col)) add++;
-    const score = add * 3 + (c.entersTapped ? 0 : 1);
+    return add * 3 + (tapped ? 0 : 1) + c.producedMana.length * 0.1;
+  };
+
+  let best = -1;
+  let bestScore = -Infinity;
+  let bestFetch = -1; // indice nel mazzo della terra che la fetch cercherà
+  for (let i = 0; i < me.hand.length; i++) {
+    const c = me.hand[i];
+    if (!c.isLand) continue;
+    let score: number;
+    let fi = -1;
+    if (c.fetch) {
+      fi = fetchTarget(me, c.fetch, landScore);
+      // Senza niente da cercare la fetch non produce mana: ultima scelta.
+      score =
+        fi >= 0
+          ? landScore(me.library[fi], c.fetch.tapped || me.library[fi].entersTapped) +
+            0.05
+          : -5;
+    } else score = landScore(c, c.entersTapped);
     if (score > bestScore) {
       bestScore = score;
       best = i;
+      bestFetch = fi;
     }
   }
-  if (best >= 0) {
-    const land = me.hand.splice(best, 1)[0];
+  if (best < 0) return false;
+  const land = me.hand.splice(best, 1)[0];
+  if (land.fetch) {
+    if (bestFetch < 0) {
+      // Fetch senza bersagli: resta in campo ma non produce mana.
+      say(log, `${me.name} gioca ${land.name} (nessuna terra da cercare)`, [
+        land.name,
+      ]);
+      return true;
+    }
+    const found = me.library.splice(bestFetch, 1)[0];
+    shuffleFrom(me);
+    me.life -= land.fetch.life;
+    const tapped = land.fetch.tapped || found.entersTapped;
     me.lands.push({
-      colors: land.producedMana,
-      enteredTapped: land.entersTapped,
+      colors: found.producedMana,
+      enteredTapped: tapped,
       enteredThisTurn: true,
     });
     say(
       log,
-      `${me.name} gioca ${land.name}${land.entersTapped ? " (tappata)" : ""}`,
-      [land.name],
+      `${me.name} gioca ${land.name} e la sacrifica${land.fetch.life ? ` (paga ${land.fetch.life} vita)` : ""}: cerca ${found.name}${tapped ? " (tappata)" : ""}`,
+      [land.name, found.name],
     );
     return true;
   }
-  return false;
+  me.lands.push({
+    colors: land.producedMana,
+    enteredTapped: land.entersTapped,
+    enteredThisTurn: true,
+  });
+  say(
+    log,
+    `${me.name} gioca ${land.name}${land.entersTapped ? " (tappata)" : ""}`,
+    [land.name],
+  );
+  return true;
+}
+
+// La terra migliore che una fetch può cercare nel mazzo (indice, o -1).
+function fetchTarget(
+  me: Player,
+  f: FetchSpec,
+  score: (c: Profile, tapped: boolean) => number,
+): number {
+  let bi = -1;
+  let bs = -Infinity;
+  for (let i = me.top; i < me.library.length; i++) {
+    const c = me.library[i];
+    if (!c.isLand || c.fetch) continue;
+    if (f.basicOnly && !c.basic) continue;
+    if (f.types.length > 0 && !c.landTypes.some((t) => f.types.includes(t)))
+      continue;
+    if (f.types.length === 0 && !c.basic) continue; // "basic land card"
+    const sc = score(c, f.tapped || c.entersTapped);
+    if (sc > bs) {
+      bs = sc;
+      bi = i;
+    }
+  }
+  return bi;
+}
+
+// Mescola la parte di mazzo non ancora pescata (dopo una ricerca).
+function shuffleFrom(p: Player) {
+  const rest = p.library.splice(p.top);
+  for (let i = rest.length - 1; i > 0; i--) {
+    const j = Math.floor(p.rng() * (i + 1));
+    [rest[i], rest[j]] = [rest[j], rest[i]];
+  }
+  p.library.push(...rest);
 }
 
 // Punteggio euristico di priorità per lanciare una magia.
 function spellScore(c: Profile, me: Player, opp: Player): number {
+  if (c.blink && !c.isCreature) {
+    // Solo sulle proprie creature con un "quando entra" che vale la pena.
+    const t = blinkTarget(c, me, opp);
+    return t ? 30 + etbValue(t.p, opp) : 0;
+  }
   if (c.manaAbility) return 95 - me.lands.length; // ramp presto
   if (c.burn > 0 && opp.life <= c.burn) return 1000; // burn letale
   if (c.boardwipe) {
@@ -986,7 +1167,8 @@ function spellScore(c: Profile, me: Player, opp: Player): number {
       : 0;
   }
   if (c.removal) return opp.creatures.length > 0 ? 70 + biggest(opp) : 0;
-  if (c.isCreature) return 40 + c.power + c.toughness;
+  // Creature: conta anche il "quando entra" (Recruiter of the Guard al turno 3).
+  if (c.isCreature) return 40 + c.power + c.toughness + etbValue(c, opp) * 2;
   if (c.burn > 0) return 20 + c.burn;
   if (c.drain > 0) return 22 + c.drain;
   if (c.handAttack && !c.isCreature)
@@ -1055,6 +1237,7 @@ function resolve(
   opp: Player,
   myColors: Color[],
   log: Log,
+  fromRebound = false,
 ) {
   // Effetti di mana (ramp).
   if (spell.manaAbility?.kind === "permanent") {
@@ -1092,43 +1275,9 @@ function resolve(
     );
     return;
   }
-  if (spell.removal && opp.creatures.length > 0) {
-    // uccidi la miglior creatura avversaria
-    let bi = 0;
-    for (let i = 1; i < opp.creatures.length; i++)
-      if (
-        opp.creatures[i].p.power + opp.creatures[i].p.toughness >
-        opp.creatures[bi].p.power + opp.creatures[bi].p.toughness
-      )
-        bi = i;
-    const dead = opp.creatures.splice(bi, 1)[0];
-    say(log, `${me.name} lancia ${spell.name}: rimuove ${dead.p.name}`, [
-      spell.name,
-      dead.p.name,
-    ]);
-    return;
-  }
-  if (spell.burn > 0) {
-    // Il burn può uccidere una creatura avversaria invece di andare in faccia,
-    // se non è già letale e c'è un bersaglio che vale la pena.
-    const ti = bestBurnTarget(opp, spell.burn);
-    if (opp.life > spell.burn && ti >= 0) {
-      const dead = opp.creatures.splice(ti, 1)[0];
-      say(
-        log,
-        `${me.name} lancia ${spell.name}: ${spell.burn} danni uccidono ${dead.p.name}`,
-        [spell.name, dead.p.name],
-      );
-    } else {
-      opp.life -= spell.burn;
-      say(
-        log,
-        `${me.name} lancia ${spell.name}: ${spell.burn} danni (${opp.name} a ${opp.life})`,
-        [spell.name],
-      );
-    }
-  }
+
   if (spell.isCreature) {
+    // La creatura entra, poi si risolvono le sue abilità "quando entra".
     allyEnters(me, opp, spell, log);
     me.creatures.push({
       p: spell,
@@ -1142,24 +1291,103 @@ function resolve(
       `${me.name} lancia ${spell.name} (${spell.power}/${spell.toughness})`,
       [spell.name],
     );
+    effects(spell, me, opp, log, me.creatures[me.creatures.length - 1]);
+    return;
   }
-  if (spell.pump > 0) {
+
+  if (spell.blink) {
+    const t = blinkTarget(spell, me, opp);
+    if (!t) {
+      say(log, `${me.name} lancia ${spell.name}, ma non ha creature da far rientrare`, [spell.name]);
+    } else {
+      say(
+        log,
+        `${me.name} ${fromRebound ? "rilancia (rimbalzo)" : "lancia"} ${spell.name} su ${t.p.name}: esce e rientra`,
+        [spell.name, t.p.name],
+      );
+      flicker(t, me, opp, log);
+    }
+  } else if (fromRebound) {
+    say(log, `${me.name} rilancia ${spell.name} (rimbalzo)`, [spell.name]);
+  }
+  effects(spell, me, opp, log);
+  if (
+    !spell.isSpell &&
+    (spell.onAllyEnterGain > 0 ||
+      spell.onAllyEnterDrain > 0 ||
+      spell.phaseTrig.length > 0)
+  ) {
+    me.statics.push(spell);
+    say(log, `${me.name} lancia ${spell.name}`, [spell.name]);
+  }
+  if (spell.rebound && !fromRebound) me.rebound.push(spell);
+}
+
+// Effetti di una magia o dell'abilità "quando entra" di una creatura
+// (`self` = la creatura appena entrata).
+function effects(
+  p: Profile,
+  me: Player,
+  opp: Player,
+  log: Log,
+  self?: Creature,
+) {
+  const who = self ? `${me.name}: ${p.name} entra e` : `${me.name} lancia ${p.name}:`;
+  if (p.removal && opp.creatures.length > 0) {
+    // colpisci la miglior creatura avversaria
+    let bi = 0;
+    for (let i = 1; i < opp.creatures.length; i++)
+      if (
+        opp.creatures[i].p.power + opp.creatures[i].p.toughness >
+        opp.creatures[bi].p.power + opp.creatures[bi].p.toughness
+      )
+        bi = i;
+    const target = opp.creatures[bi];
+    if (!saveWithBlink(opp, me, target, p, log)) {
+      opp.creatures.splice(opp.creatures.indexOf(target), 1);
+      say(log, `${who} rimuove ${target.p.name}`, [p.name, target.p.name]);
+    }
+  }
+  if (p.burn > 0) {
+    // Il burn può uccidere una creatura avversaria invece di andare in faccia,
+    // se non è già letale e c'è un bersaglio che vale la pena.
+    const ti = bestBurnTarget(opp, p.burn);
+    if (opp.life > p.burn && ti >= 0) {
+      const dead = opp.creatures.splice(ti, 1)[0];
+      say(log, `${who} ${p.burn} danni uccidono ${dead.p.name}`, [
+        p.name,
+        dead.p.name,
+      ]);
+    } else {
+      opp.life -= p.burn;
+      say(log, `${who} ${p.burn} danni (${opp.name} a ${opp.life})`, [p.name]);
+    }
+  }
+  if (p.pump > 0) {
     const ready = readyAttackers(me);
     const t = ready.sort((a, b) => pw(b) - pw(a))[0];
     if (t) {
-      t.pump += spell.pump;
-      say(
-        log,
-        `${me.name} lancia ${spell.name}: +${spell.pump} a ${t.p.name}`,
-        [spell.name, t.p.name],
-      );
+      t.pump += p.pump;
+      say(log, `${who} +${p.pump} a ${t.p.name}`, [p.name, t.p.name]);
     }
   }
-  if (spell.draw > 0) {
-    for (let k = 0; k < spell.draw; k++) draw(me);
-    say(log, `${me.name} pesca ${spell.draw} con ${spell.name}`, [spell.name]);
+  if (p.draw > 0) {
+    for (let k = 0; k < p.draw; k++) draw(me);
+    say(log, `${me.name} pesca ${p.draw} con ${p.name}`, [p.name]);
   }
-  if (spell.handAttack) {
+  if (p.tutor) {
+    const i = tutorTarget(me, p.tutor);
+    if (i >= 0) {
+      const c = me.library.splice(i, 1)[0];
+      shuffleFrom(me);
+      me.hand.push(c);
+      say(log, `${p.name}: ${me.name} cerca ${c.name} e la mette in mano`, [
+        p.name,
+        c.name,
+      ]);
+    }
+  }
+  if (p.handAttack) {
     let bi = -1;
     for (let i = 0; i < opp.hand.length; i++)
       if (
@@ -1169,38 +1397,133 @@ function resolve(
         bi = i;
     if (bi >= 0) {
       const lost = opp.hand.splice(bi, 1)[0];
-      say(log, `${spell.name}: ${opp.name} perde ${lost.name} dalla mano`, [
-        spell.name,
+      say(log, `${p.name}: ${opp.name} perde ${lost.name} dalla mano`, [
+        p.name,
         lost.name,
       ]);
-      if (spell.handAttackDraw && draw(opp))
-        say(log, `${opp.name} pesca una carta (${spell.name})`);
+      if (p.handAttackDraw && draw(opp))
+        say(log, `${opp.name} pesca una carta (${p.name})`);
     }
   }
-  if (spell.drain > 0) {
-    opp.life -= spell.drain;
+  if (p.drain > 0) {
+    opp.life -= p.drain;
     say(
       log,
-      `${opp.name} perde ${spell.drain} vita (${spell.name}, vita ${opp.life})`,
-      [spell.name],
+      `${opp.name} perde ${p.drain} vita (${p.name}, vita ${opp.life})`,
+      [p.name],
     );
   }
-  if (
-    !spell.isCreature &&
-    !spell.isSpell &&
-    (spell.onAllyEnterGain > 0 ||
-      spell.onAllyEnterDrain > 0 ||
-      spell.phaseTrig.length > 0)
-  ) {
-    me.statics.push(spell);
-    say(log, `${me.name} lancia ${spell.name}`, [spell.name]);
+  if (p.lifegain > 0) {
+    me.life += p.lifegain;
+    say(log, `${me.name} guadagna ${p.lifegain} vita (${p.name})`, [p.name]);
   }
-  if (spell.lifegain > 0) {
-    me.life += spell.lifegain;
-    say(log, `${me.name} guadagna ${spell.lifegain} vita (${spell.name})`, [
-      spell.name,
-    ]);
+  // Creatura con blink all'ingresso (es. Restoration Angel): fa rientrare
+  // un'altra propria creatura.
+  if (self && p.blink) {
+    const t = blinkTarget(p, me, opp, self);
+    if (t) {
+      say(log, `${p.name}: ${t.p.name} esce e rientra`, [p.name, t.p.name]);
+      flicker(t, me, opp, log);
+    }
   }
+}
+
+// La creatura migliore da cercare con un tutor (la più forte tra le ammesse).
+function tutorTarget(me: Player, t: NonNullable<Profile["tutor"]>): number {
+  let bi = -1;
+  let bs = -Infinity;
+  for (let i = me.top; i < me.library.length; i++) {
+    const c = me.library[i];
+    if (!c.isCreature || c.isPlaneswalker) continue;
+    const v =
+      t.stat === "t" ? c.toughness : t.stat === "p" ? c.power : t.stat === "cmc" ? c.cmc : 0;
+    if (v > t.max) continue;
+    const sc = etbValue(c) * 3 + c.power + c.toughness;
+    if (sc > bs) {
+      bs = sc;
+      bi = i;
+    }
+  }
+  return bi;
+}
+
+// Quanto vale far rientrare questa creatura (cioè rifare il suo "quando entra").
+function etbValue(c: Profile, opp?: Player): number {
+  let v = 0;
+  if (c.removal) v += opp && opp.creatures.length === 0 ? 0 : 6;
+  if (c.burn > 0) v += 2 + c.burn;
+  v += c.draw * 3;
+  if (c.tutor) v += 4;
+  if (c.handAttack) v += opp && !opp.hand.some((x) => !x.isLand) ? 0 : 3;
+  v += c.drain + c.lifegain * 0.5;
+  return v;
+}
+
+// La propria creatura su cui conviene usare un blink (null se nessuna).
+function blinkTarget(
+  spell: Profile,
+  me: Player,
+  opp: Player,
+  self?: Creature,
+): Creature | null {
+  let best: Creature | null = null;
+  let bv = 0;
+  for (const c of me.creatures) {
+    if (c === self || (spell.blinkOther && c.p === spell)) continue;
+    const v = etbValue(c.p, opp);
+    if (v > bv) {
+      bv = v;
+      best = c;
+    }
+  }
+  return best;
+}
+
+// La creatura esce e rientra: è un nuovo oggetto (senza danni né bonus, con
+// la malattia da evocazione) e il suo "quando entra" si attiva di nuovo.
+function flicker(c: Creature, me: Player, opp: Player, log: Log) {
+  const i = me.creatures.indexOf(c);
+  if (i < 0) return;
+  me.creatures.splice(i, 1);
+  allyEnters(me, opp, c.p, log);
+  const back: Creature = {
+    p: c.p,
+    sick: !c.p.haste,
+    tapped: false,
+    damage: 0,
+    pump: 0,
+  };
+  me.creatures.push(back);
+  effects(c.p, me, opp, log, back);
+}
+
+// Una rimozione colpisce `target` di `owner`: se ha un blink istantaneo e il
+// mana lasciato stappato, lo usa in risposta e la rimozione va a vuoto.
+function saveWithBlink(
+  owner: Player,
+  caster: Player,
+  target: Creature,
+  removal: Profile,
+  log: Log,
+): boolean {
+  const i = owner.hand.findIndex(
+    (c) =>
+      c.blink &&
+      c.isInstant &&
+      !c.blinkOther &&
+      canAfford(c, owner.manaLeft, owner.srcLeft),
+  );
+  if (i < 0) return false;
+  const b = owner.hand.splice(i, 1)[0];
+  owner.manaLeft -= b.cmc;
+  say(
+    log,
+    `${owner.name} risponde a ${removal.name} con ${b.name}: ${target.p.name} esce e rientra, la rimozione va a vuoto`,
+    [b.name, target.p.name],
+  );
+  flicker(target, owner, caster, log);
+  if (b.rebound) owner.rebound.push(b);
+  return true;
 }
 
 // ---------------------------------------------------------------------------
@@ -1233,7 +1556,10 @@ function shouldAttack(
 }
 
 function combat(att: Player, def: Player, log: Log) {
-  const potential = att.creatures.filter((c) => !c.sick && !c.tapped);
+  // Le creature senza forza (Wall of Omens) e con difensore non attaccano.
+  const potential = att.creatures.filter(
+    (c) => !c.sick && !c.tapped && pw(c) > 0 && !c.p.defender,
+  );
   if (potential.length === 0) {
     if (att.creatures.length > 0)
       detail(log, `${att.name} non ha creature pronte ad attaccare`);
@@ -1431,6 +1757,10 @@ function playMatch(
     // Mantenimento
     enterPhase(log, "upkeep");
     phaseTriggers("upkeep", me, opp, log);
+    // Rimbalzo: le magie esiliate si rilanciano gratis.
+    for (const sp of me.rebound.splice(0))
+      if (!sp.blink || blinkTarget(sp, me, opp))
+        resolve(sp, me, opp, myColors, log, true);
     let end = over();
     if (end) return end;
 
