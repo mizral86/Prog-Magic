@@ -129,10 +129,6 @@ export function BattleResultView({ result, nameA, nameB, lookup }: Props) {
           <div className="value">{result.avgTurns.toFixed(1)}</div>
           <div className="label">Turni medi</div>
         </div>
-        <div className="stat-card">
-          <div className="value">{result.draws}</div>
-          <div className="label">Pareggi (limite turni)</div>
-        </div>
       </div>
 
       {pl && pl.aPlayGames + pl.aDrawGames > 0 && (

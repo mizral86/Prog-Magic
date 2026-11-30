@@ -1050,8 +1050,27 @@ function emperorStep(me: Player, opp: Player, tm: TurnMana, log: Log) {
           (c.exileGy && opp.graveyard.length >= 3 ? 4 : 0) +
           c.power / 2
         : -1;
+    // Contro goyf e delirio conta togliere un tipo di carta che c'è una
+    // volta sola nel cimitero avversario.
+    const typeCount = opp.graveyard.length
+      ? (() => {
+          const usesTypes =
+            opp.creatures.some((c) => c.p.goyf || c.p.extraCombat) ||
+            opp.graveyard.some((c) => c.goyf || c.extraCombat);
+          return usesTypes ? gyTypes([opp]) : 0;
+        })()
+      : 0;
+    const typeLoss = (c: Profile) => {
+      if (typeCount === 0) return 0;
+      const saved = opp.graveyard;
+      opp.graveyard = [...saved];
+      opp.graveyard.splice(opp.graveyard.indexOf(c), 1);
+      const after = gyTypes([opp]);
+      opp.graveyard = saved;
+      return typeCount - after > 0 ? (typeCount >= 4 && after < 4 ? 5 : 2) : 0;
+    };
     const denyValue = (c: Profile) =>
-      c.gyBestow ? 8 : c.isCreature ? 1 + Math.max(0, etbValue(c)) : 0.5;
+      (c.gyBestow ? 8 : c.isCreature ? 1 + Math.max(0, etbValue(c)) : 0.5) + typeLoss(c);
     type Pick = {
       card: Profile;
       from: Player | null;
@@ -2045,6 +2064,17 @@ function shuffleFrom(p: Player) {
 }
 
 // Punteggio euristico di priorità per lanciare una magia.
+// Emperor of Bones vale di più contro chi usa il cimitero: ogni turno può
+// togliere Detective's Phoenix, le carte di Nethergoyf o il delirio (e se
+// l'avversario lo rimuove, ha speso una rimozione).
+function emperorBonus(opp: Player): number {
+  const usesGy =
+    opp.creatures.some((c) => c.p.goyf || c.p.extraCombat || c.p.gyBonus) ||
+    opp.graveyard.some((c) => c.gyBestow || c.goyf || c.extraCombat) ||
+    opp.graveyard.length >= 3;
+  return usesGy ? 20 : 6;
+}
+
 function spellScore(c: Profile, me: Player, opp: Player): number {
   if (c.blink && !c.isCreature) {
     // Solo sulle proprie creature con un "quando entra" che vale la pena.
@@ -2070,6 +2100,7 @@ function spellScore(c: Profile, me: Player, opp: Player): number {
         : c.power + c.toughness - 2 * c.minusCounters) +
       etbValue(c, opp) * 2 +
       (c.attackTempExile ? 3 : 0) +
+      (c.emperor ? emperorBonus(opp) : 0) +
       // Con lampo è meglio tenere il mana aperto che lanciare una magia minore.
       (c.flash ? 6 : 0)
     );
