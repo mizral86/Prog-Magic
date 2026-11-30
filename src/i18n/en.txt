@@ -773,6 +773,8 @@ Pareggi (limite turni) ⇒ Draws (turn limit)
 vince il ⇒ wins
 quando inizia e il ⇒ when on the play and
 quando pesca. ⇒ when on the draw.
+Lista del mazzo ⇒ Deck list
+({0} carte) ⇒ ({0} cards)
 Qui la differenza tra iniziare e pescare è così piccola da rientrare nel caso: con un mazzo molto più forte dell'altro chi inizia conta poco. ⇒ Here the gap between playing first and drawing is small enough to be chance: when one deck is much stronger than the other, who starts matters little.
 Partite di esempio ⇒ Sample games
 Tre partite tipiche, vinte in proporzione alla win-rate e di durata vicina alla media. Turno per turno, i due mazzi si rispondono. ⇒ Three typical games, won in proportion to the win rate and close to the average length. Turn by turn, the two decks respond to each other.
@@ -782,7 +784,7 @@ vince {0} ⇒ {0} wins
 pareggio ⇒ draw
 Log dettagliato (tutte le fasi del turno) ⇒ Detailed log (all turn phases)
 Modello semplificato. ⇒ Simplified model.
-Il motore gioca davvero (mani iniziali e mulligan, terre, vita, creature, combattimento con blocchi, rimozioni, spazzavia, counter, burn, ramp, prospero, rapidità, lampo, volare, legame vitale, tocco letale, cautela, attacchi alla mano, trigger "quando entra" e "ogni volta che una creatura entra", fasi del turno con i trigger di mantenimento, pescata e sottofase finale, seconda fase principale dopo il combattimento, fetchland, blink sulle proprie creature, creature cercate nel mazzo, rimbalzo) ma deduce gli effetti dai ruoli/numeri delle carte: non conosce ogni testo specifico, le abilità attivate o i trigger complessi, e i planeswalker sono approssimati a creature. ⇒ The engine really plays (opening hands and mulligans, lands, life, creatures, combat with blocks, removal, sweepers, counters, burn, ramp, prowess, haste, flash, flying, lifelink, deathtouch, vigilance, attacks on the hand, "when it enters" and "whenever a creature enters" triggers, turn phases with upkeep, draw and end step triggers, second main phase after combat, fetch lands, blink on your own creatures, creatures tutored from the library, rebound) but infers effects from the cards' roles/numbers: it doesn't know every specific text, activated abilities or complex triggers, and planeswalkers are approximated as creatures.
+Il motore gioca davvero (mani iniziali e mulligan, terre, vita, creature, combattimento con blocchi, rimozioni, spazzavia, counter, burn, ramp, prospero, rapidità, lampo, volare, legame vitale, tocco letale, cautela, attacchi alla mano, trigger "quando entra" e "ogni volta che una creatura entra", fasi del turno con i trigger di mantenimento, pescata e sottofase finale, seconda fase principale dopo il combattimento, fetchland, blink sulle proprie creature, creature cercate nel mazzo, rimbalzo, esili fino a fine turno come Flickerwisp e Phelia, mulligan per i colori) ma deduce gli effetti dai ruoli/numeri delle carte: non conosce ogni testo specifico, le abilità attivate o i trigger complessi, e i planeswalker sono approssimati a creature. ⇒ The engine really plays (opening hands and mulligans, lands, life, creatures, combat with blocks, removal, sweepers, counters, burn, ramp, prowess, haste, flash, flying, lifelink, deathtouch, vigilance, attacks on the hand, "when it enters" and "whenever a creature enters" triggers, turn phases with upkeep, draw and end step triggers, second main phase after combat, fetch lands, blink on your own creatures, creatures tutored from the library, rebound, exiles until end of turn like Flickerwisp and Phelia, mulligans for colors) but infers effects from the cards' roles/numbers: it doesn't know every specific text, activated abilities or complex triggers, and planeswalkers are approximated as creatures.
 Stappo ⇒ Untap
 Mantenimento ⇒ Upkeep
 Pescata ⇒ Draw
@@ -811,6 +813,13 @@ Fine turno di {0}, {1} ha mana stappato: ⇒ End of {0}'s turn, {1} has untapped
 {0} lancia {1}, ma non ha creature da far rientrare ⇒ {0} casts {1}, but has no creature to blink
 {0} {1} {2} su {3}: esce e rientra ⇒ {0} {1} {2} on {3}: it leaves and comes back
 rilancia (rimbalzo) ⇒ recasts (rebound)
+{0} esilia {1} di {2}: rientrerà a fine turno ⇒ {0} exiles {2}'s {1}: it comes back at end of turn
+{0} esilia {1} di {2} fino a fine turno ⇒ {0} exiles {2}'s {1} until end of turn
+{0} esilia una terra di {1}: gli mancherà per tutto il suo turno ⇒ {0} exiles a land of {1}: they'll miss it for their whole turn
+{0} fa uscire e rientrare (a fine turno) una terra di {1}: un mana in più adesso ⇒ {0} exiles a land of {1} (back at end of turn): one more mana now
+{0}: nessun bersaglio utile ⇒ {0}: no useful target
+Torna in campo una terra di {0} ⇒ A land of {0} comes back
+{0} torna in campo ({1}) ⇒ {0} comes back ({1})
 lancia ⇒ casts
 {0} rilancia {1} (rimbalzo) ⇒ {0} recasts {1} (rebound)
 {0}: {1} entra e rimuove {2} ⇒ {0}: {1} enters and removes {2}

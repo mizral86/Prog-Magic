@@ -165,6 +165,18 @@ interface Profile {
   /** Rimbalzo: si rilancia gratis al prossimo mantenimento. */
   rebound: boolean;
   isInstant: boolean;
+  /** "Quando entra" esilia un altro permanente fino alla prossima sottofase
+   * finale (Flickerwisp). */
+  tempExile?: TempExile;
+  /** Lo stesso quando attacca (Phelia). */
+  attackTempExile?: TempExile;
+}
+
+interface TempExile {
+  /** Può colpire le terre ("target permanent"). */
+  lands: boolean;
+  /** Può colpire le creature. */
+  creatures: boolean;
 }
 
 interface FetchSpec {
@@ -429,7 +441,28 @@ function profileOf(card: CardInfo): Profile {
       }
     : undefined;
 
+  // Esilio temporaneo (Flickerwisp, Phelia): torna all'inizio della prossima
+  // sottofase finale.
+  const tempOf = (l: string): TempExile | undefined => {
+    const m = l.match(
+      /exile (?:up to one )?(?:another|other|up to one other) target ([a-z ]*?)(permanent|creature)[^.]*\.(?: at the beginning of the next end step,)? return (?:that card|it|the exiled card)[^.]*(?:next end step|under its owner's control)/,
+    );
+    if (!m || !/next end step/.test(l)) return undefined;
+    return {
+      lands: m[2] === "permanent" && !/nonland/.test(m[1]),
+      creatures: !/(artifact|enchantment)$/.test(m[1].trim()) || m[2] === "creature",
+    };
+  };
+  const tempExile = tempOf(text);
+  let attackTempExile: TempExile | undefined;
+  for (const l of all) {
+    const m = l.match(/^whenever this(?: creature)? attacks, (.*)$/);
+    if (m) attackTempExile = tempOf(m[1]) ?? attackTempExile;
+  }
+
   return {
+    tempExile,
+    attackTempExile,
     name: card.name,
     cmc: card.cmc,
     pips: card.pips,
@@ -603,6 +636,8 @@ interface Player {
   /** Magie con rimbalzo da rilanciare al prossimo mantenimento. */
   rebound: Profile[];
   rng: () => number;
+  /** Mana extra di questo momento (una terra stappata da Flickerwisp). */
+  bonusMana: number;
 }
 
 function countLands(hand: Profile[]): number {
@@ -624,7 +659,8 @@ function mulliganHand(
     shuffle(library, rng);
     hand = library.splice(0, cfg.handSize);
     const lands = countLands(hand);
-    if ((lands >= 2 && lands <= 5) || mulls >= 3) break;
+    if (mulls >= 3) break;
+    if (lands >= 2 && lands <= 5 && (mulls >= 2 || colorsOk(hand))) break;
     mulls++;
   }
   // bottoming: rimetti in fondo `mulls` carte (le più costose / terre in eccesso)
@@ -635,6 +671,24 @@ function mulliganHand(
   for (const i of toBottom) library.push(...hand.splice(i, 1));
   return { hand, library, mulls };
 }
+// La mano ha i colori per le sue magie? Se ha almeno 2 magie colorate economiche
+// e nessuna è lanciabile con i colori delle sue terre (es. Broodscale senza
+// una fonte verde), conviene il mulligan.
+function colorsOk(hand: Profile[]): boolean {
+  const have = new Set<Color>();
+  for (const c of hand) if (c.isLand) for (const col of c.producedMana) have.add(col);
+  let colored = 0;
+  let castable = 0;
+  for (const c of hand) {
+    if (c.isLand || c.cmc > 4) continue;
+    const need = COLORS.filter((col) => (c.pips[col] ?? 0) > 0);
+    if (need.length === 0) continue;
+    colored++;
+    if (need.every((col) => have.has(col))) castable++;
+  }
+  return colored < 2 || castable > 0;
+}
+
 function bottomScore(c: Profile, lands: number): number {
   if (c.isLand) return lands > 3 ? 0 : 100;
   return 50 - c.cmc;
@@ -663,6 +717,7 @@ function newPlayer(
     prowessDeck: deck.filter((c) => c.prowess).length >= 4,
     rebound: [],
     rng,
+    bonusMana: 0,
   };
 }
 
@@ -910,17 +965,20 @@ function mainPhase(
   const oppMana = { src: tm.oppSrc };
   let oppManaLeft = tm.oppLeft;
 
+  // Creature con lampo per cui si tiene il mana aperto (fine turno avversario).
+  const held = new Set<Profile>();
+  let reserved = 0;
   while (true) {
     // scegli la magia migliore lanciabile
     let best = -1;
     let bestScore = 0;
     for (let i = 0; i < me.hand.length; i++) {
       const c = me.hand[i];
-      if (c.isLand || c.counter) continue; // i counter si tengono
+      if (c.isLand || c.counter || held.has(c)) continue; // i counter si tengono
       // Blink istantaneo: si tiene per rispondere a una rimozione o per la
       // fine del turno avversario.
       if (c.blink && c.isInstant && !c.isCreature) continue;
-      if (!canAfford(c, manaLeft, src)) continue;
+      if (!canAfford(c, manaLeft - reserved, src)) continue;
       if (holdForProwess(c, me, opp)) continue;
       const s = spellScore(c, me, opp);
       if (s > bestScore) {
@@ -930,8 +988,29 @@ function mainPhase(
     }
     if (best === -1) break;
     // Lampo: la scelta migliore è una creatura con lampo, quindi si tiene il
-    // mana per lanciarla a fine turno avversario.
-    if (me.hand[best].flash) break;
+    // mana per lanciarla a fine turno avversario (le altre magie usano il resto).
+    if (me.hand[best].flash) {
+      // …a meno che una magia più costosa usi meglio il mana di questo turno
+      // (al turno 3 Flickerwisp invece di tenere 2 mana per Phelia).
+      const f = me.hand[best];
+      let alt = -1;
+      for (let i = 0; i < me.hand.length; i++) {
+        const c = me.hand[i];
+        if (c.isLand || c.flash || c.counter || held.has(c)) continue;
+        if (c.blink && c.isInstant && !c.isCreature) continue;
+        if (c.cmc <= f.cmc || !canAfford(c, manaLeft - reserved, src)) continue;
+        if (manaLeft - reserved - c.cmc >= f.cmc) continue; // c'è posto per entrambe
+        const sc = spellScore(c, me, opp);
+        if (sc >= bestScore - 10 && (alt < 0 || sc > spellScore(me.hand[alt], me, opp)))
+          alt = i;
+      }
+      if (alt < 0) {
+        held.add(f);
+        reserved += f.cmc;
+        continue;
+      }
+      best = alt;
+    }
     // La migliore va lanciata dopo il combattimento: tieni il mana per lei.
     if (!second && betterInMain2(me.hand[best], opp, tm.landPlayed)) break;
 
@@ -962,6 +1041,8 @@ function mainPhase(
     }
 
     resolve(spell, me, opp, myColors, log);
+    manaLeft += me.bonusMana;
+    me.bonusMana = 0;
   }
   tm.left = manaLeft;
   tm.oppLeft = oppManaLeft;
@@ -1014,6 +1095,8 @@ function flashStep(me: Player, opp: Player, myColors: Color[], log: Log) {
     me.manaLeft -= spell.cmc;
     say(log, `Fine turno di ${opp.name}, ${me.name} ha mana stappato:`);
     resolve(spell, me, opp, myColors, log);
+    me.manaLeft += me.bonusMana;
+    me.bonusMana = 0;
   }
 }
 
@@ -1168,7 +1251,16 @@ function spellScore(c: Profile, me: Player, opp: Player): number {
   }
   if (c.removal) return opp.creatures.length > 0 ? 70 + biggest(opp) : 0;
   // Creature: conta anche il "quando entra" (Recruiter of the Guard al turno 3).
-  if (c.isCreature) return 40 + c.power + c.toughness + etbValue(c, opp) * 2;
+  if (c.isCreature)
+    return (
+      40 +
+      c.power +
+      c.toughness +
+      etbValue(c, opp) * 2 +
+      (c.attackTempExile ? 3 : 0) +
+      // Con lampo è meglio tenere il mana aperto che lanciare una magia minore.
+      (c.flash ? 6 : 0)
+    );
   if (c.burn > 0) return 20 + c.burn;
   if (c.drain > 0) return 22 + c.drain;
   if (c.handAttack && !c.isCreature)
@@ -1389,12 +1481,15 @@ function effects(
   }
   if (p.handAttack) {
     let bi = -1;
-    for (let i = 0; i < opp.hand.length; i++)
-      if (
-        !opp.hand[i].isLand &&
-        (bi === -1 || opp.hand[i].cmc > opp.hand[bi].cmc)
-      )
+    let bs = -Infinity;
+    for (let i = 0; i < opp.hand.length; i++) {
+      if (opp.hand[i].isLand) continue;
+      const sc = threatOf(opp.hand[i], opp);
+      if (sc > bs) {
+        bs = sc;
         bi = i;
+      }
+    }
     if (bi >= 0) {
       const lost = opp.hand.splice(bi, 1)[0];
       say(log, `${p.name}: ${opp.name} perde ${lost.name} dalla mano`, [
@@ -1417,6 +1512,7 @@ function effects(
     me.life += p.lifegain;
     say(log, `${me.name} guadagna ${p.lifegain} vita (${p.name})`, [p.name]);
   }
+  if (self && p.tempExile) tempExile(p, p.tempExile, me, opp, log, self);
   // Creatura con blink all'ingresso (es. Restoration Angel): fa rientrare
   // un'altra propria creatura.
   if (self && p.blink) {
@@ -1426,6 +1522,17 @@ function effects(
       flicker(t, me, opp, log);
     }
   }
+}
+
+// Quanto è pericolosa una carta nella mano avversaria (per Thoughtseize):
+// rimozioni e interazione prima, poi le magie che potrà lanciare presto; quelle
+// troppo costose per le sue terre (Emrakul al turno 2) contano poco.
+function threatOf(c: Profile, owner: Player): number {
+  let v = Math.min(c.cmc, 6);
+  if (c.removal || c.boardwipe || c.counter) v += 4;
+  if (c.isCreature) v += (c.power + c.toughness) / 3 + etbValue(c);
+  if (c.cmc > owner.lands.length + 3) v *= 0.3;
+  return v;
 }
 
 // La creatura migliore da cercare con un tutor (la più forte tra le ammesse).
@@ -1456,6 +1563,7 @@ function etbValue(c: Profile, opp?: Player): number {
   if (c.tutor) v += 4;
   if (c.handAttack) v += opp && !opp.hand.some((x) => !x.isLand) ? 0 : 3;
   v += c.drain + c.lifegain * 0.5;
+  if (c.tempExile) v += 2; // Flickerwisp: rientrando esilia di nuovo qualcosa
   return v;
 }
 
@@ -1495,6 +1603,142 @@ function flicker(c: Creature, me: Player, opp: Player, log: Log) {
   };
   me.creatures.push(back);
   effects(c.p, me, opp, log, back);
+}
+
+// ---------------------------------------------------------------------------
+// Esilio temporaneo (Flickerwisp, Phelia): il permanente torna all'inizio
+// della prossima sottofase finale.
+// ---------------------------------------------------------------------------
+interface Pending {
+  owner: Player;
+  creature?: Profile;
+  land?: Land;
+  /** Numero del mezzo-turno nella cui sottofase finale torna. */
+  at: number;
+}
+// Stato della partita in corso (le partite si giocano una alla volta).
+const MATCH = { turn: 0, inEnd: false, pending: [] as Pending[] };
+
+function tempExile(
+  src: Profile,
+  te: TempExile,
+  me: Player,
+  opp: Player,
+  log: Log,
+  self: Creature,
+  attacking?: Set<Creature>,
+) {
+  // Se succede durante una sottofase finale, torna in quella del turno dopo:
+  // una terra avversaria esiliata ora gli manca per tutto il suo turno.
+  const at = MATCH.turn + (MATCH.inEnd ? 1 : 0);
+  type Opt = { v: number; run: () => void };
+  const opts: Opt[] = [];
+  if (te.creatures) {
+    for (const c of me.creatures) {
+      if (c === self || attacking?.has(c)) continue;
+      const v = etbValue(c.p, opp);
+      if (v > 0)
+        opts.push({
+          v: v + 1,
+          run: () => {
+            me.creatures.splice(me.creatures.indexOf(c), 1);
+            MATCH.pending.push({ owner: me, creature: c.p, at });
+            say(
+              log,
+              `${src.name} esilia ${c.p.name} di ${me.name}: rientrerà a fine turno`,
+              [src.name, c.p.name],
+            );
+          },
+        });
+    }
+    // In attacco: toglie di mezzo il bloccante migliore per questo combattimento.
+    if (attacking)
+      for (const c of opp.creatures) {
+        if (c.tapped) continue;
+        const v = (pw(c) + tg(c)) / 2 - etbValue(c.p);
+        if (v > 0)
+          opts.push({
+            v,
+            run: () => {
+              opp.creatures.splice(opp.creatures.indexOf(c), 1);
+              MATCH.pending.push({ owner: opp, creature: c.p, at });
+              say(
+                log,
+                `${src.name} esilia ${c.p.name} di ${opp.name} fino a fine turno`,
+                [src.name, c.p.name],
+              );
+            },
+          });
+      }
+  }
+  if (te.lands) {
+    // Nella sottofase finale: una terra avversaria resta fuori per il suo turno.
+    if (MATCH.inEnd && opp.lands.length > 0)
+      opts.push({
+        v: 3 + (opp.lands.length <= 3 ? 2 : 0),
+        run: () => {
+          const i = opp.lands.findIndex((l) => l.colors.length > 0);
+          const land = opp.lands.splice(i >= 0 ? i : 0, 1)[0];
+          MATCH.pending.push({ owner: opp, land, at });
+          say(
+            log,
+            `${src.name} esilia una terra di ${opp.name}: gli mancherà per tutto il suo turno`,
+            [src.name],
+          );
+        },
+      });
+    // Una propria terra già usata torna stappata: un mana in più adesso
+    // (serve solo se c'è qualcosa di economico da lanciare, es. Ephemerate).
+    if (
+      me.lands.length > 0 &&
+      me.hand.some((c) => !c.isLand && c.cmc > 0 && c.cmc <= 2)
+    )
+      opts.push({
+        v: 1,
+        run: () => {
+          const land = me.lands[me.lands.length - 1];
+          me.lands.splice(me.lands.length - 1, 1);
+          MATCH.pending.push({ owner: me, land, at });
+          me.bonusMana++;
+          say(
+            log,
+            `${src.name} fa uscire e rientrare (a fine turno) una terra di ${me.name}: un mana in più adesso`,
+            [src.name],
+          );
+        },
+      });
+  }
+  opts.sort((a, b) => b.v - a.v);
+  if (opts.length > 0) opts[0].run();
+  else detail(log, `${src.name}: nessun bersaglio utile`);
+}
+
+// Sottofase finale: tornano i permanenti esiliati fino a ora.
+function returnPending(A: Player, B: Player, log: Log) {
+  const due = MATCH.pending.filter((x) => x.at <= MATCH.turn);
+  MATCH.pending = MATCH.pending.filter((x) => x.at > MATCH.turn);
+  for (const x of due) {
+    const foe = x.owner === A ? B : A;
+    if (x.land) {
+      x.owner.lands.push({ ...x.land, enteredTapped: false, enteredThisTurn: false });
+      detail(log, `Torna in campo una terra di ${x.owner.name}`);
+    }
+    if (x.creature) {
+      const back: Creature = {
+        p: x.creature,
+        sick: !x.creature.haste,
+        tapped: false,
+        damage: 0,
+        pump: 0,
+      };
+      allyEnters(x.owner, foe, x.creature, log);
+      x.owner.creatures.push(back);
+      say(log, `${x.creature.name} torna in campo (${x.owner.name})`, [
+        x.creature.name,
+      ]);
+      effects(x.creature, x.owner, foe, log, back);
+    }
+  }
 }
 
 // Una rimozione colpisce `target` di `owner`: se ha un blink istantaneo e il
@@ -1565,7 +1809,7 @@ function combat(att: Player, def: Player, log: Log) {
       detail(log, `${att.name} non ha creature pronte ad attaccare`);
     return;
   }
-  const blockers = def.creatures.filter((c) => !c.tapped);
+  let blockers = def.creatures.filter((c) => !c.tapped);
   const teamPower = potential.reduce((s, c) => s + pw(c), 0);
   const attackers = potential.filter((a) =>
     shouldAttack(a, blockers, def, potential.length, teamPower),
@@ -1578,6 +1822,12 @@ function combat(att: Player, def: Player, log: Log) {
     return;
   }
   for (const a of attackers) if (!a.p.vigilance) a.tapped = true;
+  // Trigger "quando attacca" (Phelia): esilio temporaneo prima dei blocchi.
+  const attSet = new Set(attackers);
+  for (const a of attackers)
+    if (a.p.attackTempExile)
+      tempExile(a.p, a.p.attackTempExile, att, def, log, a, attSet);
+  blockers = blockers.filter((b) => def.creatures.includes(b));
   const usedBlocker = new Set<Creature>();
   const blockOf = new Map<Creature, Creature>();
 
@@ -1708,8 +1958,12 @@ function playMatch(
 
   let turn = 0;
   let activeIsA = startA;
+  MATCH.turn = 0;
+  MATCH.inEnd = false;
+  MATCH.pending = [];
   while (turn < cfg.maxTurns * 2) {
     turn++;
+    MATCH.turn = turn;
     const me = activeIsA ? A : B;
     const opp = activeIsA ? B : A;
     const myColors = activeIsA ? colorsA : colorsB;
@@ -1808,9 +2062,12 @@ function playMatch(
     // Sottofase finale: trigger, lampo dell'avversario, poi finiscono i
     // bonus "fino a fine turno" e i danni sulle creature.
     enterPhase(log, "end");
+    MATCH.inEnd = true;
+    returnPending(A, B, log);
     phaseTriggers("end", me, opp, log);
     if ((end = over())) return end;
     flashStep(opp, me, activeIsA ? colorsB : colorsA, log);
+    MATCH.inEnd = false;
     const all = [...me.creatures, ...opp.creatures];
     if (all.some((c) => c.pump > 0))
       detail(log, "Finiscono i bonus fino a fine turno");

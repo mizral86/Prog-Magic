@@ -957,6 +957,16 @@ textarea.deck-input {
   line-height: 1.5;
 }
 
+.deck-text > summary {
+  cursor: pointer;
+  padding: 8px 0;
+  color: var(--accent);
+  font-size: 14px;
+}
+.deck-text[open] > summary {
+  margin-bottom: 6px;
+}
+
 textarea.deck-input:focus {
   outline: none;
   border-color: var(--accent);
