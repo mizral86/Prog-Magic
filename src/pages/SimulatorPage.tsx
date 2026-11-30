@@ -327,6 +327,7 @@ export default function SimulatorPage() {
           text={textA}
           setText={setTextA}
           result={resultA}
+          otherName={nameB}
         />
         <DeckPanel
           title="Mazzo B"
@@ -335,6 +336,7 @@ export default function SimulatorPage() {
           text={textB}
           setText={setTextB}
           result={resultB}
+          otherName={nameA}
         />
       </div>
 
@@ -534,11 +536,42 @@ interface DeckPanelProps {
   text: string;
   setText: (v: string) => void;
   result: DeckResult | null;
+  /** Nome dell'altro mazzo: i mazzi del meta del suo formato vengono prima. */
+  otherName: string;
 }
 
-function DeckPanel({ title, name, setName, text, setText, result }: DeckPanelProps) {
+// Formato di un mazzo dal nome: un mio mazzo, oppure "Nome (Modern)" del meta.
+function formatOfName(
+  name: string,
+  decks: { name: string; format: Format }[],
+): Format | undefined {
+  const mine = decks.find((d) => d.name === name);
+  if (mine) return mine.format;
+  return FORMATS.find((f) => name.endsWith(`(${FORMAT_LABEL[f]})`));
+}
+
+function DeckPanel({
+  title,
+  name,
+  setName,
+  text,
+  setText,
+  result,
+  otherName,
+}: DeckPanelProps) {
   const { decks } = useDecks();
   const meta = useMeta();
+  const prefer = formatOfName(otherName, decks);
+  const formats = prefer
+    ? [prefer, ...FORMATS.filter((f) => f !== prefer)]
+    : FORMATS;
+  // Carte del mazzo (fino alla riga "Sideboard").
+  let mainCount = 0;
+  for (const l of text.split("\n")) {
+    if (/^\s*side/i.test(l)) break;
+    const m = l.match(/^\s*(\d+)x?\s/);
+    if (m) mainCount += parseInt(m[1], 10);
+  }
   const sideCount = result
     ? result.deck.side.reduce((s, e) => s + (e.card ? e.quantity : 0), 0)
     : 0;
@@ -560,7 +593,7 @@ function DeckPanel({ title, name, setName, text, setText, result }: DeckPanelPro
             }}
           >
             <option value="">— scegli un mazzo del meta —</option>
-            {FORMATS.map((f) => (
+            {formats.map((f) => (
               <optgroup key={f} label={FORMAT_LABEL[f]}>
                 {metaList(meta, f).map((a, i) =>
                   a.deck ? (
@@ -603,13 +636,18 @@ function DeckPanel({ title, name, setName, text, setText, result }: DeckPanelPro
         onChange={(e) => setName(e.target.value)}
         placeholder="Nome del mazzo"
       />
-      <textarea
-        className="deck-input"
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        placeholder={"Es.\n4 Lightning Bolt\n20 Mountain\n\nSideboard\n3 Abrade"}
-        spellCheck={false}
-      />
+      <details className="deck-text">
+        <summary>
+          Lista del mazzo{mainCount > 0 ? ` (${mainCount} carte)` : ""}
+        </summary>
+        <textarea
+          className="deck-input"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder={"Es.\n4 Lightning Bolt\n20 Mountain\n\nSideboard\n3 Abrade"}
+          spellCheck={false}
+        />
+      </details>
       {result && (
         <>
           <div className="deck-meta">

@@ -224,7 +224,8 @@ export function BattleResultView({ result, nameA, nameB, lookup }: Props) {
         trigger "quando entra" e "ogni volta che una creatura entra", fasi del
         turno con i trigger di mantenimento, pescata e sottofase finale, seconda
         fase principale dopo il combattimento, fetchland, blink sulle proprie
-        creature, creature cercate nel mazzo, rimbalzo) ma deduce gli effetti
+        creature, creature cercate nel mazzo, rimbalzo, esili fino a fine turno
+        come Flickerwisp e Phelia, mulligan per i colori) ma deduce gli effetti
         dai ruoli/numeri delle carte: non conosce ogni testo specifico, le
         abilità attivate o i trigger complessi, e i planeswalker sono
         approssimati a creature.
