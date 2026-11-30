@@ -173,6 +173,10 @@ interface Profile {
   lifeCycle: number;
   /** Mishra's Bauble: costa 0, si sacrifica, pesca al prossimo mantenimento. */
   bauble: boolean;
+  /** "Scarta N carte, poi pesca": prima si scarta (Fear of Missing Out). */
+  rummage?: number;
+  /** Delirio: al primo attacco stappa una creatura e c'è un combattimento in più. */
+  extraCombat?: boolean;
   /** Emptiness (Vacuità): con {W}{W} rianima, con {B}{B} segnalini -1/-1; evoca. */
   emptiness?: { reanimMv: number; minus: number; evokeCmc: number };
   /** Terra che quando entra sorveglia N (Shadowy Backstreet). */
@@ -694,6 +698,13 @@ function profileOf(card: CardInfo): Profile {
         allText,
       ) &&
       /draw a card at the beginning of the next turn's upkeep/.test(allText),
+    rummage: (() => {
+      const m = text.match(/discard (\w+) cards?, then draw/);
+      return m ? wordNum(m[1]) : undefined;
+    })(),
+    extraCombat:
+      /additional combat phase/.test(allText) &&
+      /four or more card types among cards in your graveyard/.test(allText),
     emptiness: (() => {
       const ww = allText.match(
         /if \{w\}\{w\} was spent to cast it, return target creature card with mana value (\w+) or less from your graveyard to the battlefield/,
@@ -2282,6 +2293,26 @@ function effects(
       say(log, `${who} +${p.pump} a ${t.p.name}`, [p.name, t.p.name]);
     }
   }
+  if (p.rummage && p.draw > 0) {
+    // Scarta prima di pescare: la carta che serve meno (o che rende di più
+    // dal cimitero, come Detective's Phoenix).
+    const gone: Profile[] = [];
+    for (let k = 0; k < p.rummage && me.hand.length > 0; k++) {
+      const lands = countLands(me.hand);
+      let wi = 0;
+      const score = (c: Profile) => (c.gyBestow ? -50 : bottomScore(c, lands));
+      for (let i = 1; i < me.hand.length; i++)
+        if (score(me.hand[i]) < score(me.hand[wi])) wi = i;
+      gone.push(...me.hand.splice(wi, 1));
+    }
+    if (gone.length > 0) {
+      say(log, `${me.name} scarta ${gone.map((c) => c.name).join(", ")} con ${p.name}`, [
+        p.name,
+        ...gone.map((c) => c.name),
+      ]);
+      toGraveyard(me, gone, log);
+    }
+  }
   if (p.draw > 0) {
     for (let k = 0; k < p.draw; k++) draw(me);
     say(log, `${me.name} pesca ${p.draw} con ${p.name}`, [p.name]);
@@ -2952,6 +2983,22 @@ function playMatch(
     emperorStep(me, opp, tm, log);
     combat(me, opp, log);
     if ((end = over())) return end;
+    // Delirio (Fear of Missing Out): se ha attaccato e nel cimitero ci sono 4
+    // tipi di carta, stappa la creatura più forte e si combatte di nuovo.
+    const fomo = me.creatures.find((c) => c.p.extraCombat && c.tapped);
+    if (fomo && gyTypes([me]) >= 4) {
+      const un = me.creatures
+        .filter((c) => c.tapped && !c.sick)
+        .sort((a, b) => pw(b) - pw(a))[0];
+      if (un) un.tapped = false;
+      say(
+        log,
+        `${fomo.p.name} (delirio): stappa ${un ? un.p.name : "nessuna creatura"}, combattimento aggiuntivo`,
+        [fomo.p.name],
+      );
+      combat(me, opp, log);
+      if ((end = over())) return end;
+    }
     enterPhase(log, "main2");
     mainPhase(me, opp, myColors, log, tm, true);
     if ((end = over())) return end;
