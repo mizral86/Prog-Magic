@@ -165,6 +165,12 @@ interface Profile {
   /** Rimbalzo: si rilancia gratis al prossimo mantenimento. */
   rebound: boolean;
   isInstant: boolean;
+  /** Vita persa da chi la lancia (Thoughtseize: 2). */
+  selfLoss: number;
+  /** Shockland: entra stappata pagando questa vita, altrimenti tappata. */
+  shockLife: number;
+  /** Ciclo pagando vita (Street Wraith: 2). */
+  lifeCycle: number;
   /** "Quando entra" esilia un altro permanente fino alla prossima sottofase
    * finale (Flickerwisp). */
   tempExile?: TempExile;
@@ -379,6 +385,11 @@ function profileOf(card: CardInfo): Profile {
     /each opponent loses (\d+) life|target (?:opponent|player) loses (\d+) life/,
   );
   const drain = drM ? parseInt(drM[1] ?? drM[2], 10) : 0;
+  const slM = text.match(/(?:^|\. |, |and |then )you lose (\d+) life/m);
+  const shockM = card.isLand
+    ? all.join("\n").match(/you may pay (\d+) life\. if you don't, it enters (?:the battlefield )?tapped/)
+    : null;
+  const cycM = all.join("\n").match(/(?:^|\n)cycling—pay (\d+) life/);
 
   // Trigger "ogni volta che una creatura che controlli entra" (Case of the
   // Uneaten Feast, Soul Warden…): vita guadagnata / persa dall'avversario.
@@ -519,6 +530,9 @@ function profileOf(card: CardInfo): Profile {
     tutor,
     rebound: kw(all, "rebound"),
     isInstant: card.categories.includes("instant"),
+    selfLoss: slM ? parseInt(slM[1], 10) : 0,
+    shockLife: shockM ? parseInt(shockM[1], 10) : 0,
+    lifeCycle: cycM ? parseInt(cycM[1], 10) : 0,
   };
 }
 
@@ -569,6 +583,9 @@ function tokenProfile(
     blinkOther: false,
     rebound: false,
     isInstant: false,
+    selfLoss: 0,
+    shockLife: 0,
+    lifeCycle: 0,
   };
 }
 
@@ -916,8 +933,21 @@ interface TurnMana {
 }
 
 function startTurnMana(me: Player, opp: Player, log: Log): TurnMana {
+  // Ciclo pagando vita (Street Wraith): la carta si scambia con una nuova.
+  for (let i = me.hand.length - 1; i >= 0; i--) {
+    const c = me.hand[i];
+    if (c.lifeCycle <= 0 || me.life <= c.lifeCycle + 4) continue;
+    me.hand.splice(i, 1);
+    me.life -= c.lifeCycle;
+    const drew = draw(me) ? me.hand[me.hand.length - 1] : null;
+    say(
+      log,
+      `${me.name} cicla ${c.name} (paga ${c.lifeCycle} vita)${drew ? ` e pesca ${drew.name}` : ""}`,
+      drew ? [c.name, drew.name] : [c.name],
+    );
+  }
   // Gioca una terra (preferisci una che aggiunge un colore mancante, untapped).
-  const landPlayed = playLand(me, log);
+  const landPlayed = playLand(me, opp, log);
   const { total, src } = mana(me);
   const o = mana(opp);
   if (log.on)
@@ -951,7 +981,7 @@ function mainPhase(
 ) {
   if (second && !tm.landPlayed) {
     // Una pescata può aver portato la terra che mancava.
-    tm.landPlayed = playLand(me, log);
+    tm.landPlayed = playLand(me, opp, log);
     if (tm.landPlayed) {
       const l = me.lands[me.lands.length - 1];
       if (!l.enteredTapped) {
@@ -1124,7 +1154,7 @@ function holdForProwess(c: Profile, me: Player, opp: Player): boolean {
   return !readyAttackers(me).some((x) => x.p.prowess);
 }
 
-function playLand(me: Player, log: Log): boolean {
+function playLand(me: Player, opp: Player, log: Log): boolean {
   const current = new Set<Color>();
   for (const l of me.lands) for (const c of l.colors) current.add(c);
   const needed = new Set<Color>();
@@ -1174,7 +1204,10 @@ function playLand(me: Player, log: Log): boolean {
     const found = me.library.splice(bestFetch, 1)[0];
     shuffleFrom(me);
     me.life -= land.fetch.life;
-    const tapped = land.fetch.tapped || found.entersTapped;
+    const shock = !land.fetch.tapped && shockPays(me, opp, found);
+    const tapped =
+      land.fetch.tapped || found.entersTapped || (found.shockLife > 0 && !shock);
+    if (shock) me.life -= found.shockLife;
     me.lands.push({
       colors: found.producedMana,
       enteredTapped: tapped,
@@ -1182,22 +1215,45 @@ function playLand(me: Player, log: Log): boolean {
     });
     say(
       log,
-      `${me.name} gioca ${land.name} e la sacrifica${land.fetch.life ? ` (paga ${land.fetch.life} vita)` : ""}: cerca ${found.name}${tapped ? " (tappata)" : ""}`,
+      `${me.name} gioca ${land.name} e la sacrifica${land.fetch.life ? ` (paga ${land.fetch.life} vita)` : ""}: cerca ${found.name}${tapped ? " (tappata)" : ""}${shock ? ` (paga ${found.shockLife} vita per averla stappata)` : ""}`,
       [land.name, found.name],
     );
     return true;
   }
+  const shock = shockPays(me, opp, land);
+  const tapped = land.entersTapped || (land.shockLife > 0 && !shock);
+  if (shock) me.life -= land.shockLife;
   me.lands.push({
     colors: land.producedMana,
-    enteredTapped: land.entersTapped,
+    enteredTapped: tapped,
     enteredThisTurn: true,
   });
   say(
     log,
-    `${me.name} gioca ${land.name}${land.entersTapped ? " (tappata)" : ""}`,
+    `${me.name} gioca ${land.name}${tapped ? " (tappata)" : ""}${shock ? ` (paga ${land.shockLife} vita per averla stappata)` : ""}`,
     [land.name],
   );
   return true;
+}
+
+// Shockland: si pagano le vite solo se, stappata, permette di lanciare
+// subito una magia che altrimenti non si potrebbe lanciare.
+function shockPays(me: Player, opp: Player, land: Profile): boolean {
+  if (land.shockLife <= 0 || me.life <= land.shockLife + 3) return false;
+  const { total, src } = mana(me);
+  const src2 = { ...src };
+  for (const c of land.producedMana) src2[c]++;
+  return me.hand.some(
+    (c) =>
+      !c.isLand &&
+      !c.counter &&
+      c.cmc > 0 &&
+      // solo magie che l'IA lancerebbe davvero (non un Ephemerate senza bersagli)
+      (c.flash || spellScore(c, me, opp) > 5) &&
+      !(c.blink && !c.isCreature && !blinkTarget(c, me, opp)) &&
+      !canAfford(c, total, src) &&
+      canAfford(c, total + 1, src2),
+  );
 }
 
 // La terra migliore che una fetch può cercare nel mazzo (indice, o -1).
@@ -1511,6 +1567,12 @@ function effects(
   if (p.lifegain > 0) {
     me.life += p.lifegain;
     say(log, `${me.name} guadagna ${p.lifegain} vita (${p.name})`, [p.name]);
+  }
+  if (p.selfLoss > 0) {
+    me.life -= p.selfLoss;
+    say(log, `${me.name} perde ${p.selfLoss} vita (${p.name}, vita ${me.life})`, [
+      p.name,
+    ]);
   }
   if (self && p.tempExile) tempExile(p, p.tempExile, me, opp, log, self);
   // Creatura con blink all'ingresso (es. Restoration Angel): fa rientrare
