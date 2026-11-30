@@ -185,6 +185,17 @@ interface Profile {
   goyfPlus: number;
   /** La rimozione esilia (non manda al cimitero). */
   exiles: boolean;
+  /** Macina N quando la lanci ("when you cast this spell, mill three"). */
+  castMill: number;
+  /** Macina N quando entra / si risolve. */
+  mill: number;
+  /** Bonus con N+ carte nel tuo cimitero (+2/+0 con sette o più). */
+  gyBonus?: { n: number; p: number; t: number };
+  /** Esilia il cimitero di un giocatore (Boggart Trawler). */
+  exileGy: boolean;
+  /** Emperor of Bones: a inizio combattimento esilia una carta da un
+   * cimitero; adattarsi la rimette in campo (con rapidità, fino a fine turno). */
+  emperor?: { cmc: number; pips: Partial<Record<Color, number>>; n: number };
   /** Si lancia dal cimitero con bestow raccogliendo indizi (Detective's Phoenix). */
   gyBestow?: {
     cmc: number;
@@ -578,6 +589,33 @@ function profileOf(card: CardInfo): Profile {
         : undefined,
     goyfPlus: parseInt(allText.match(/toughness is equal to that number plus (\d+)/)?.[1] ?? "0", 10),
     exiles: /exile (?:up to one )?(?:another |other )?target/.test(text),
+    castMill: wordNum(allText.match(/when you cast this spell, (?:you )?mill (\w+)/)?.[1] ?? "0"),
+    mill: wordNum(text.match(/(?:^|, |\. |then )(?:you )?mill (\w+)/m)?.[1] ?? "0"),
+    gyBonus: (() => {
+      const m = allText.match(
+        /as long as (?:there are )?(\w+) or more cards (?:are )?in your graveyard, this(?: creature)? gets \+(\d+)\/\+(\d+)/,
+      );
+      return m ? { n: wordNum(m[1]), p: parseInt(m[2], 10), t: parseInt(m[3], 10) } : undefined;
+    })(),
+    exileGy: /exile (?:target player's|each opponent's|target opponent's) graveyard/.test(text),
+    emperor: (() => {
+      if (!/at the beginning of combat on your turn, exile up to one target card from a graveyard/.test(allText))
+        return undefined;
+      const m = allText.match(/((?:\{[^}]+\})+): adapt (\d+)/);
+      if (!m || !/counters are put on this, put a creature card exiled with this onto the battlefield/.test(allText))
+        return undefined;
+      const pips: Partial<Record<Color, number>> = {};
+      let cmc = 0;
+      for (const sym of m[1].match(/\{([^}]+)\}/g) ?? []) {
+        const v = sym.slice(1, -1).toUpperCase();
+        if (/^\d+$/.test(v)) cmc += parseInt(v, 10);
+        else {
+          cmc++;
+          if ("WUBRG".includes(v)) pips[v as Color] = (pips[v as Color] ?? 0) + 1;
+        }
+      }
+      return { cmc, pips, n: parseInt(m[2], 10) };
+    })(),
     gyBestow: (() => {
       if (!/from your graveyard using its bestow ability/.test(allText)) return undefined;
       const costM = allText.match(/bestow\W*((?:\{[^}]+\})+)/);
@@ -667,6 +705,9 @@ function tokenProfile(
     shrinkOnGy: false,
     goyfPlus: 0,
     exiles: false,
+    castMill: 0,
+    mill: 0,
+    exileGy: false,
   };
 }
 
@@ -717,6 +758,12 @@ interface Creature {
   owner: Player;
   /** Carta attaccata con bestow (Detective's Phoenix) e i suoi bonus. */
   aura?: Profile;
+  /** Segnalini +1/+1 (adattarsi). */
+  plus: number;
+  /** Carte esiliate da Emperor of Bones. */
+  exiledWith?: Profile[];
+  /** Rianimata da Emperor: sacrificata a fine turno (esiliata: finalità). */
+  leavesAtEnd?: boolean;
 }
 // Forza/costituzione base: i "goyf" contano i tipi di carta nel cimitero.
 const basePw = (c: Creature) =>
@@ -725,10 +772,12 @@ const baseTg = (c: Creature) =>
   c.p.goyf
     ? gyTypes(c.p.goyf === "all" ? [c.owner, c.owner.foe!] : [c.owner]) + c.p.goyfPlus
     : c.p.toughness;
+const gyB = (c: Creature, k: "p" | "t") =>
+  c.p.gyBonus && c.owner.graveyard.length >= c.p.gyBonus.n ? c.p.gyBonus[k] : 0;
 const pw = (c: Creature) =>
-  basePw(c) + c.pump - c.counters + (c.aura?.gyBestow?.power ?? 0);
+  basePw(c) + c.pump - c.counters + c.plus + gyB(c, "p") + (c.aura?.gyBestow?.power ?? 0);
 const tg = (c: Creature) =>
-  baseTg(c) + c.pump - c.counters + (c.aura?.gyBestow?.toughness ?? 0);
+  baseTg(c) + c.pump - c.counters + c.plus + gyB(c, "t") + (c.aura?.gyBestow?.toughness ?? 0);
 const flies = (c: Creature) => c.p.flying || !!c.aura?.gyBestow?.flying;
 function gyTypes(ps: Player[]): number {
   const t = new Set<string>();
@@ -743,6 +792,7 @@ function newCreature(p: Profile, owner: Player, sick: boolean): Creature {
     damage: 0,
     pump: 0,
     counters: p.minusCounters,
+    plus: 0,
     owner,
   };
 }
@@ -796,6 +846,81 @@ function castFromGraveyard(
   }
   void opp;
   return spent;
+}
+
+// Macina: le prime N carte del mazzo vanno nel cimitero.
+function millCards(me: Player, src: Profile, n: number, log: Log) {
+  const milled = me.library.splice(me.top, n);
+  if (milled.length === 0) return;
+  say(
+    log,
+    `${src.name}: ${me.name} macina ${milled.map((c) => c.name).join(", ")} (cimitero: ${me.graveyard.length + milled.length} carte)`,
+    [src.name, ...milled.map((c) => c.name)],
+  );
+  toGraveyard(me, milled, log);
+}
+
+// Emperor of Bones, a inizio combattimento: esilia una carta da un cimitero.
+// Se conviene (e c'è il mana per adattarsi) rimette in campo una creatura
+// esiliata, con rapidità, che se ne va a fine turno: Solitude che esilia un
+// avversario, Boggart Trawler che esilia un cimitero… Altrimenti toglie
+// all'avversario la carta più utile del suo cimitero (Detective's Phoenix, le
+// carte per raccogliere indizi).
+function emperorStep(me: Player, opp: Player, tm: TurnMana, log: Log) {
+  for (const em of [...me.creatures]) {
+    const e = em.p.emperor;
+    if (!e || !me.creatures.includes(em)) continue;
+    em.exiledWith ??= [];
+    const canAdapt =
+      em.plus === 0 &&
+      e.cmc <= tm.left &&
+      COLORS.every((c) => (e.pips[c] ?? 0) <= tm.src[c]);
+    const reanimValue = (c: Profile) =>
+      c.isCreature && !c.isPlaneswalker
+        ? etbValue(c, opp) * 2 + (c.removal && opp.creatures.length > 0 ? 6 : 0) +
+          (c.exileGy && opp.graveyard.length >= 3 ? 4 : 0) + c.power / 2
+        : -1;
+    const denyValue = (c: Profile) =>
+      c.gyBestow ? 8 : c.isCreature ? 1 + Math.max(0, etbValue(c)) : 0.5;
+    type Pick = { card: Profile; from: Player | null; v: number; reanimate: boolean };
+    const picks: Pick[] = [];
+    if (canAdapt) {
+      for (const c of em.exiledWith)
+        picks.push({ card: c, from: null, v: reanimValue(c), reanimate: true });
+      for (const g of [me, opp])
+        for (const c of g.graveyard)
+          picks.push({ card: c, from: g, v: reanimValue(c), reanimate: true });
+    }
+    for (const c of opp.graveyard)
+      picks.push({ card: c, from: opp, v: denyValue(c), reanimate: false });
+    const best = picks.filter((x) => x.v >= (x.reanimate ? 1.5 : 0.5)).sort((a, b) => b.v - a.v)[0];
+    if (!best) continue;
+    if (best.from) {
+      best.from.graveyard.splice(best.from.graveyard.indexOf(best.card), 1);
+      em.exiledWith.push(best.card);
+      say(
+        log,
+        `${em.p.name}: inizio combattimento, esilia ${best.card.name} dal cimitero di ${best.from.name}`,
+        [em.p.name, best.card.name],
+      );
+    }
+    if (!best.reanimate) continue;
+    // Adattarsi: segnalini +1/+1 → la creatura esiliata entra con rapidità.
+    tm.left -= e.cmc;
+    em.plus += e.n;
+    em.exiledWith.splice(em.exiledWith.indexOf(best.card), 1);
+    const back = newCreature(best.card, me, false);
+    back.leavesAtEnd = true;
+    allyEnters(me, opp, best.card, log);
+    me.creatures.push(back);
+    say(
+      log,
+      `${em.p.name} si adatta (${pw(em)}/${tg(em)}): ${best.card.name} entra con rapidità fino a fine turno`,
+      [em.p.name, best.card.name],
+    );
+    effects(best.card, me, opp, log, back);
+  }
+  me.manaLeft = tm.left;
 }
 
 // Creature che lasciano il campo: vanno al cimitero (se non esiliate) e un
@@ -1177,6 +1302,8 @@ function betterInMain2(c: Profile, opp: Player, landPlayed: boolean) {
     return (
       !c.haste &&
       !c.shrinkOnGy && // Moonshadow prima, poi si ciclano Street Wraith e fetch
+      !c.castMill && // macina subito: il cimitero serve già in questo turno
+      !c.emperor && // esilia e rianima già all'inizio di questo combattimento
       !(c.onAllyEnterGain > 0 || c.onAllyEnterDrain > 0)
     );
   if (c.burn > 0) return opp.life > c.burn && bestBurnTarget(opp, c.burn) < 0;
@@ -1768,6 +1895,8 @@ function resolve(
   log: Log,
   fromRebound = false,
 ) {
+  // "Quando lanci questa magia, macina N" (prima che si risolva).
+  if (spell.castMill > 0 && !fromRebound) millCards(me, spell, spell.castMill, log);
   // Effetti di mana (ramp).
   if (spell.manaAbility?.kind === "permanent") {
     me.manaPerms.push({
@@ -1947,6 +2076,12 @@ function effects(
       `${opp.name} perde ${p.drain} vita (${p.name}, vita ${opp.life})`,
       [p.name],
     );
+  }
+  if (p.mill > 0) millCards(me, p, p.mill, log);
+  if (p.exileGy && opp.graveyard.length > 0) {
+    const n = opp.graveyard.length;
+    opp.graveyard = [];
+    say(log, `${p.name}: esilia il cimitero di ${opp.name} (${n} carte)`, [p.name]);
   }
   if (p.lifegain > 0) {
     me.life += p.lifegain;
@@ -2510,6 +2645,7 @@ function playMatch(
     me.manaLeft = tm.left;
     if ((end = over())) return end;
     enterPhase(log, "combat");
+    emperorStep(me, opp, tm, log);
     combat(me, opp, log);
     if ((end = over())) return end;
     enterPhase(log, "main2");
@@ -2522,6 +2658,11 @@ function playMatch(
     MATCH.inEnd = true;
     returnPending(A, B, log);
     phaseTriggers("end", me, opp, log);
+    // Le creature rianimate da Emperor of Bones se ne vanno (finalità: esilio).
+    for (const c of me.creatures.filter((x) => x.leavesAtEnd)) {
+      me.creatures.splice(me.creatures.indexOf(c), 1);
+      say(log, `${c.p.name} viene sacrificata ed esiliata (segnalino finalità)`, [c.p.name]);
+    }
     if ((end = over())) return end;
     flashStep(opp, me, activeIsA ? colorsB : colorsA, log);
     MATCH.inEnd = false;
