@@ -13,6 +13,8 @@ const CHUNK = 75;
 const DOUBLE_FACED = new Set(["transform", "modal_dfc", "double_faced_token", "reversible_card"]);
 
 interface ScryCardFace {
+  name?: string;
+  flavor_name?: string;
   mana_cost?: string;
   type_line?: string;
   oracle_text?: string;
@@ -33,6 +35,7 @@ interface ScryCard {
   id?: string;
   name: string;
   printed_name?: string; // nome stampato nelle carte non inglesi
+  flavor_name?: string; // nome alternativo (Universes Beyond / Secret Lair)
   lang?: string;
   cmc?: number;
   mana_cost?: string;
@@ -326,6 +329,11 @@ export async function resolveCards(names: string[]): Promise<ResolveResult> {
   const unique = [...new Set(names.map((n) => n.trim()).filter(Boolean))];
   const cards = new Map<string, CardInfo>();
   const notFound: string[] = [];
+  // Il nome restituito da Scryfall può essere diverso da quello chiesto
+  // (es. "Wear/Tear" → "Wear // Tear", solo il fronte di una bifronte,
+  // accenti, nomi alternativi): abbiniamo con chiavi normalizzate.
+  const byAlias = new Map<string, CardInfo>();
+  const missing: string[] = [];
 
   for (const group of chunk(unique, CHUNK)) {
     const body = JSON.stringify({
@@ -346,16 +354,64 @@ export async function resolveCards(names: string[]): Promise<ResolveResult> {
     }
     const json = (await res.json()) as CollectionResponse;
     for (const c of json.data) {
-      cards.set(c.name.toLowerCase(), toCardInfo(c));
-    }
-    for (const nf of json.not_found) {
-      if (nf.name) notFound.push(nf.name);
+      const info = toCardInfo(c);
+      cards.set(c.name.toLowerCase(), info);
+      for (const alias of cardAliases(c)) {
+        if (!byAlias.has(alias)) byAlias.set(alias, info);
+      }
     }
     // Piccola pausa di cortesia tra i chunk (Scryfall consiglia ~50-100ms).
     if (unique.length > CHUNK) await sleep(120);
   }
 
+  // Ogni nome chiesto deve trovare la sua carta, anche se Scryfall l'ha
+  // scritta in modo diverso.
+  for (const name of unique) {
+    const key = name.toLowerCase();
+    if (cards.has(key)) continue;
+    const hit = byAlias.get(nameKey(name)) ?? byAlias.get(nameKey(name.split(/\s*\/\/?\s*/)[0]));
+    if (hit) cards.set(key, hit);
+    else missing.push(name);
+  }
+
+  // Ultimo tentativo, uno alla volta, con la ricerca "fuzzy" di Scryfall
+  // (tollera errori di battitura, "/" al posto di "//", nomi parziali).
+  for (const name of missing.slice(0, FUZZY_MAX)) {
+    let hit: CardInfo | null = null;
+    try {
+      hit = await cardByFuzzyName(name);
+    } catch {
+      hit = null;
+    }
+    if (hit) cards.set(name.toLowerCase(), hit);
+    else notFound.push(name);
+    await sleep(100);
+  }
+  notFound.push(...missing.slice(FUZZY_MAX));
+
   return { cards, notFound };
+}
+
+// Quante carte non trovate riproviamo una per una (rispetto del rate limit).
+const FUZZY_MAX = 25;
+
+/** Chiave di confronto dei nomi: minuscolo, senza accenti né punteggiatura. */
+export function nameKey(s: string): string {
+  return s
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+/** Tutti i nomi con cui una carta può comparire in una lista. */
+function cardAliases(c: ScryCard): string[] {
+  const out = [c.name, c.flavor_name, c.printed_name];
+  const faces = c.card_faces ?? [];
+  for (const f of faces) out.push(f.name, f.flavor_name);
+  if (faces.length > 1) out.push(faces.map((f) => f.name ?? "").join(" / "));
+  return [...new Set(out.filter((n): n is string => !!n).map(nameKey).filter(Boolean))];
 }
 
 function sleep(ms: number): Promise<void> {
