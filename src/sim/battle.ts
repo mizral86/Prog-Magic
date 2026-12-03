@@ -144,6 +144,18 @@ interface Profile {
   doubleStrike: boolean;
   /** Ascesa: con 10+ permanenti ottieni la benedizione della città. */
   ascend: boolean;
+  /** Energia ottenuta quando entra / si risolve ("you get {E}{E}"). */
+  energy: number;
+  /** "Paga quanta energia vuoi: infligge altrettanti danni" (Galvanic Discharge). */
+  energyDamage: boolean;
+  /** Energia per ogni altra propria creatura che entra (Guide of Souls). */
+  onAllyEnterEnergy: number;
+  /** "Ogni volta che attacchi, puoi pagare N energia": segnalini +1/+1 e
+   * volare su una creatura attaccante (Guide of Souls). */
+  attackEnergy?: { cost: number; plus: number; flying: boolean };
+  /** "Quando infligge danno da combattimento a un giocatore" (Ragavan):
+   * Tesori, pescate, esilia la prima carta avversaria e puoi lanciarla. */
+  onHit?: { treasure: number; draw: number; exileCast: boolean };
   /** Prospero: +1/+1 a ogni magia non creatura lanciata. */
   prowess: boolean;
   /** Rapidità: attacca il turno in cui entra. */
@@ -466,6 +478,7 @@ function profileOf(card: CardInfo): Profile {
   // Uneaten Feast, Soul Warden…): vita guadagnata / persa dall'avversario.
   let onAllyEnterGain = 0;
   let onAllyEnterDrain = 0;
+  let onAllyEnterEnergy = 0;
   for (const l of all) {
     const m = l.match(
       /^whenever (?:a|another) (?:nontoken )?creature(?: you control)? enters(?: the battlefield)?(?: under your control)?, (.*)$/,
@@ -475,6 +488,9 @@ function profileOf(card: CardInfo): Profile {
     if (g) onAllyEnterGain += parseInt(g[1], 10);
     const d = m[1].match(/each opponent loses (\d+) life/);
     if (d) onAllyEnterDrain += parseInt(d[1], 10);
+    const e = m[1].match(/(?:you )?get ((?:\{e\})+)/);
+    if (e && /^another /.test(l.replace(/^whenever /, "")))
+      onAllyEnterEnergy += e[1].length / 3;
   }
 
   // Planeswalker approssimato: forza 3, costituzione = lealtà (o 4).
@@ -594,6 +610,44 @@ function profileOf(card: CardInfo): Profile {
     firstStrike: isCreature && kw(all, "first strike"),
     doubleStrike: isCreature && kw(all, "double strike"),
     ascend: all.some((l) => /^ascend\b/.test(l)),
+    energy: (text.match(/you get ((?:\{e\})+)/)?.[1].length ?? 0) / 3,
+    onAllyEnterEnergy,
+    energyDamage:
+      /pay any amount of \{e\}[^.]*\.[^.]*deals that much damage/.test(text),
+    attackEnergy: (() => {
+      for (const l of all) {
+        const m = l.match(
+          /^whenever you attack, you may pay ((?:\{e\})+)\. when you do, put (\w+) \+1\/\+1 counters?( and a flying counter)? on target attacking creature/,
+        );
+        if (m)
+          return {
+            cost: m[1].length / 3,
+            plus: wordNum(m[2]),
+            flying: !!m[3],
+          };
+      }
+      return undefined;
+    })(),
+    onHit: (() => {
+      for (const l of all) {
+        const m = l.match(
+          /^whenever this [a-z ]*?deals combat damage to (?:a player|an opponent), (.*)$/,
+        );
+        if (!m) continue;
+        const tr = m[1].match(new RegExp(`create ${NUM} treasure tokens?`));
+        const dr = m[1].match(new RegExp(`(?:^|you |and )draw ${NUM} cards?`));
+        const r = {
+          treasure: tr ? wordNum(tr[1]) : 0,
+          draw: dr ? wordNum(dr[1]) : 0,
+          exileCast:
+            /exile the top card of (?:that player's|their) library\. (?:until end of turn|until the end of your next turn|this turn),? you may (?:cast|play) (?:that card|it)/.test(
+              m[1],
+            ),
+        };
+        if (r.treasure || r.draw || r.exileCast) return r;
+      }
+      return undefined;
+    })(),
     phaseTrig: all
       .map(parsePhaseTrigger)
       .filter((x): x is PhaseTrigger => x !== null),
@@ -785,6 +839,9 @@ function tokenProfile(
     firstStrike: false,
     doubleStrike: false,
     ascend: false,
+    energy: 0,
+    energyDamage: false,
+    onAllyEnterEnergy: 0,
     prowess: false,
     haste: false,
     flash: false,
@@ -869,6 +926,8 @@ interface Creature {
   leavesAtEnd?: boolean;
   /** Mezzo-turno in cui è entrata (MATCH.turn). */
   born: number;
+  /** Segnalino volare (Guide of Souls). */
+  flyCounter?: boolean;
 }
 // Forza/costituzione base: i "goyf" contano i tipi di carta nel cimitero.
 const basePw = (c: Creature) =>
@@ -896,7 +955,8 @@ const tg = (c: Creature) =>
   c.plus +
   gyB(c, "t") +
   (c.aura?.gyBestow?.toughness ?? 0);
-const flies = (c: Creature) => c.p.flying || !!c.aura?.gyBestow?.flying;
+const flies = (c: Creature) =>
+  c.p.flying || !!c.flyCounter || !!c.aura?.gyBestow?.flying;
 function gyTypes(ps: Player[]): number {
   const t = new Set<string>();
   for (const p of ps)
@@ -1230,6 +1290,12 @@ interface Player {
   gainedTurn: number;
   /** Benedizione della città (Ascesa): resta per tutta la partita. */
   blessing: boolean;
+  /** Segnalini energia. */
+  energy: number;
+  /** Pedine Tesoro (si sacrificano per un mana di qualsiasi colore). */
+  treasures: number;
+  /** Carte avversarie esiliate che si possono lanciare in questo turno (Ragavan). */
+  exiled: Profile[];
   foe?: Player;
 }
 
@@ -1317,6 +1383,9 @@ function newPlayer(
     graveyard: [],
     gainedTurn: -1,
     blessing: false,
+    energy: 0,
+    treasures: 0,
+    exiled: [],
   };
 }
 
@@ -1334,7 +1403,8 @@ function permanents(p: Player): number {
     p.creatures.length +
     p.statics.length +
     p.manaPerms.length +
-    p.baubles.length
+    p.baubles.length +
+    p.treasures
   );
 }
 
@@ -1668,6 +1738,13 @@ function mainPhase(
   }
   const src = tm.src;
   let manaLeft = tm.left;
+  // Fonti di colore contando i Tesori (qualsiasi colore).
+  const withTreasures = () => {
+    if (me.treasures === 0) return src;
+    const s2 = { ...src };
+    for (const c of COLORS) s2[c] += me.treasures;
+    return s2;
+  };
   const oppMana = { src: tm.oppSrc };
   let oppManaLeft = tm.oppLeft;
 
@@ -1699,7 +1776,8 @@ function mainPhase(
       if (c.blink && c.isInstant && !c.isCreature) continue;
       // Rimozione istantanea (Fatal Push): si usa nel turno avversario.
       if (instantRemoval(c)) continue;
-      if (!canAfford(c, manaLeft - reserved, src)) continue;
+      if (!canAfford(c, manaLeft - reserved + me.treasures, withTreasures()))
+        continue;
       if (holdForProwess(c, me, opp)) continue;
       const s = spellScore(c, me, opp);
       if (s > bestScore) {
@@ -1764,6 +1842,24 @@ function mainPhase(
     if (!second && betterInMain2(me.hand[best], opp, tm.landPlayed)) break;
 
     const spell = me.hand.splice(best, 1)[0];
+    // Mana che manca (o colore che manca): si sacrificano Tesori.
+    let sac = Math.max(0, spell.cmc - (manaLeft - reserved));
+    if (sac === 0 && !canAfford(spell, manaLeft - reserved, src)) sac = 1;
+    if (sac > 0) {
+      me.treasures -= sac;
+      manaLeft += sac;
+      say(
+        log,
+        `${me.name} sacrifica ${sac === 1 ? "un Tesoro" : `${sac} Tesori`} per lanciare ${spell.name}`,
+      );
+    }
+    const fromExile = me.exiled.indexOf(spell);
+    if (fromExile >= 0) {
+      me.exiled.splice(fromExile, 1);
+      say(log, `${me.name} lancia ${spell.name} esiliata dall'avversario`, [
+        spell.name,
+      ]);
+    }
     manaLeft -= spell.cmc;
 
     // Prospero: si attiva al lancio, anche se poi la magia viene neutralizzata.
@@ -1805,14 +1901,23 @@ function mainPhase(
 function allyEnters(me: Player, opp: Player, entering: Profile, log: Log) {
   const sources = [...me.statics, ...me.creatures.map((c) => c.p)];
   for (const src of sources) {
+    const got: string[] = [];
     if (src.onAllyEnterGain > 0) {
       gainLife(me, src.onAllyEnterGain);
-      say(
-        log,
-        `${me.name} guadagna ${src.onAllyEnterGain} vita (${src.name}: entra ${entering.name})`,
-        [src.name],
+      got.push(`guadagna ${src.onAllyEnterGain} vita`);
+    }
+    if (src.onAllyEnterEnergy > 0) {
+      me.energy += src.onAllyEnterEnergy;
+      got.push(
+        `ottiene ${src.onAllyEnterEnergy} energia (totale ${me.energy})`,
       );
     }
+    if (got.length > 0)
+      say(
+        log,
+        `${me.name} ${got.join(" e ")} (${src.name}: entra ${entering.name})`,
+        [src.name],
+      );
     if (src.onAllyEnterDrain > 0) {
       opp.life -= src.onAllyEnterDrain;
       say(
@@ -2113,17 +2218,35 @@ function shockPays(me: Player, opp: Player, land: Profile): boolean {
   const { total, src } = mana(me);
   const src2 = { ...src };
   for (const c of land.producedMana) src2[c]++;
-  return me.hand.some(
+  // solo magie che l'IA lancerebbe davvero (non un Ephemerate senza bersagli)
+  const useful = me.hand.filter(
     (c) =>
       !c.isLand &&
       !c.counter &&
       c.cmc > 0 &&
-      // solo magie che l'IA lancerebbe davvero (non un Ephemerate senza bersagli)
       (c.flash || spellScore(c, me, opp) > 5) &&
-      !(c.blink && !c.isCreature && !blinkTarget(c, me, opp)) &&
-      !canAfford(c, total, src) &&
-      canAfford(c, total + 1, src2),
+      !(c.blink && !c.isCreature && !blinkTarget(c, me, opp)),
   );
+  // Con un mana in più si lancia di più? (anche due magie da 1 invece di una:
+  // Guide of Souls + Ocelot Pride al turno 2)
+  return castValue(useful, total + 1, src2) > castValue(useful, total, src);
+}
+
+// Quanto mana si riesce a spendere bene con `total` mana (scelta golosa dalle
+// magie più costose).
+function castValue(
+  cards: Profile[],
+  total: number,
+  src: Record<Color, number>,
+): number {
+  let left = total;
+  let used = 0;
+  for (const c of [...cards].sort((a, b) => b.cmc - a.cmc))
+    if (canAfford(c, left, src)) {
+      left -= c.cmc;
+      used += c.cmc;
+    }
+  return used;
 }
 
 // La terra migliore che una fetch può cercare nel mazzo (indice, o -1).
@@ -2378,7 +2501,34 @@ function effects(
   const who = self
     ? `${me.name}: ${p.name} entra e`
     : `${me.name} lancia ${p.name}:`;
-  if (p.removal && opp.creatures.length > 0) {
+  if (p.energy > 0) {
+    me.energy += p.energy;
+    say(log, `${who} ottiene ${p.energy} energia (totale ${me.energy})`, [
+      p.name,
+    ]);
+  }
+  if (p.energyDamage && opp.creatures.length > 0) {
+    // Paga solo l'energia che serve per uccidere la creatura migliore.
+    const need = (c: Creature) => tg(c) - c.damage;
+    const ok = opp.creatures
+      .filter((c) => need(c) <= me.energy)
+      .sort((a, b) => pw(b) + tg(b) - (pw(a) + tg(a)));
+    const target =
+      MATCH.prefer && ok.includes(MATCH.prefer) ? MATCH.prefer : ok[0];
+    if (target) {
+      const n = Math.max(1, tg(target) - target.damage);
+      me.energy -= n;
+      if (!saveWithBlink(opp, me, target, p, log)) {
+        opp.creatures.splice(opp.creatures.indexOf(target), 1);
+        say(
+          log,
+          `${who} paga ${n} energia, ${n} danni uccidono ${target.p.name} (energia ${me.energy})`,
+          [p.name, target.p.name],
+        );
+        creaturesLeave(opp, [target], log);
+      }
+    }
+  } else if (p.removal && opp.creatures.length > 0) {
     // colpisci la miglior creatura avversaria
     // (o quella scelta da chi risponde, es. l'attaccante)
     let bi = MATCH.prefer ? opp.creatures.indexOf(MATCH.prefer) : -1;
@@ -2871,6 +3021,27 @@ function combat(att: Player, def: Player, log: Log) {
     return;
   }
   for (const a of attackers) if (!a.p.vigilance) a.tapped = true;
+  // "Ogni volta che attacchi, puoi pagare energia" (Guide of Souls):
+  // segnalini +1/+1 e volare sull'attaccante che ne guadagna di più.
+  for (const src of att.creatures.map((c) => c.p)) {
+    const ae = src.attackEnergy;
+    if (!ae || att.energy < ae.cost) continue;
+    const t = [...attackers].sort(
+      (x, y) =>
+        (ae.flying && !flies(y) ? 2 : 0) +
+        pw(y) -
+        ((ae.flying && !flies(x) ? 2 : 0) + pw(x)),
+    )[0];
+    if (!t) break;
+    att.energy -= ae.cost;
+    t.plus += ae.plus;
+    if (ae.flying) t.flyCounter = true;
+    say(
+      log,
+      `${att.name} paga ${ae.cost} energia (${src.name}): ${t.p.name} prende ${ae.plus} segnalini +1/+1${ae.flying ? " e volare" : ""} (${pw(t)}/${tg(t)}, energia ${att.energy})`,
+      [src.name, t.p.name],
+    );
+  }
   // Trigger "quando attacca" (Phelia): esilio temporaneo prima dei blocchi.
   const attSet = new Set(attackers);
   for (const a of attackers)
@@ -2949,6 +3120,10 @@ function combat(att: Player, def: Player, log: Log) {
     }
   }
   if (faceDamage > 0) def.life -= faceDamage;
+  // "Quando infligge danno da combattimento a un giocatore" (Ragavan).
+  const hitters = attackers.filter(
+    (a) => !blockOf.has(a) && a.p.onHit && pw(a) > 0,
+  );
   gainLife(att, attLink);
   gainLife(def, defLink);
   att.creatures = att.creatures.filter((c) => !dead.includes(c));
@@ -2985,6 +3160,34 @@ function combat(att: Player, def: Player, log: Log) {
         log,
         `${def.name} guadagna ${defLink} vita (legame vitale, vita ${def.life})`,
       );
+  }
+  for (const a of hitters) {
+    const h = a.p.onHit!;
+    const got: string[] = [];
+    if (h.treasure > 0) {
+      att.treasures += h.treasure;
+      got.push(
+        h.treasure === 1 ? "crea un Tesoro" : `crea ${h.treasure} Tesori`,
+      );
+    }
+    if (h.draw > 0) {
+      let k = 0;
+      for (; k < h.draw && draw(att); k++);
+      if (k > 0) got.push(k === 1 ? "pesca una carta" : `pesca ${k} carte`);
+    }
+    const cards = [a.p.name];
+    if (h.exileCast && def.top < def.library.length) {
+      const c = def.library[def.top++];
+      cards.push(c.name);
+      if (c.isLand) got.push(`esilia ${c.name} (terra: non si può lanciare)`);
+      else {
+        att.exiled.push(c);
+        att.hand.push(c);
+        got.push(`esilia ${c.name} dal grimorio di ${def.name} (può lanciarla in questo turno)`);
+      }
+    }
+    if (got.length > 0)
+      say(log, `${a.p.name} colpisce: ${att.name} ${got.join(", ")}`, cards);
   }
   creaturesLeave(
     att,
@@ -3206,6 +3409,11 @@ function playMatch(
     for (const c of all) {
       c.pump = 0;
       c.damage = 0;
+    }
+    // Le carte esiliate da Ragavan non lanciate restano in esilio.
+    for (const c of me.exiled.splice(0)) {
+      const i = me.hand.indexOf(c);
+      if (i >= 0) me.hand.splice(i, 1);
     }
     if (me.hand.length > 7) {
       const n = me.hand.length - 7;
