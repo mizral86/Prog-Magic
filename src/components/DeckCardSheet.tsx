@@ -10,6 +10,7 @@ import { bestPrice, formatMoney, formatPrice } from "../prices";
 import { findSimilar, SimilarResult } from "../similar";
 import { ManaCost } from "./ManaSymbol";
 import { CardDetail } from "./CardDetail";
+import { faceSrc, FlipButton, flipClass, useCardFaces } from "./CardFaces";
 
 export function DeckCardSheet({
   deckId,
@@ -37,6 +38,10 @@ export function DeckCardSheet({
   const deck = decks.get(deckId);
   const entry = deck?.cards.find((c) => c.id === cardId && c.board === board);
   const [full, setFull] = useState<CardInfo | null>(null);
+  // Retro delle bifronti / carta flip girata (dai dati completi della stampa).
+  const faces = useCardFaces(full);
+  const [flipped, setFlipped] = useState(false);
+  useEffect(() => setFlipped(false), [cardId]);
   const [printings, setPrintings] = useState<CardInfo[] | null>(null);
   const [similar, setSimilar] = useState<SimilarResult | null>(null);
   const [simBusy, setSimBusy] = useState(false);
@@ -209,7 +214,15 @@ export function DeckCardSheet({
         >
           <div className="detail-img">
             {entry.imageUrl ? (
-              <img src={entry.imageUrl} alt={entry.name} />
+              <div className="card-face-wrap">
+                <img
+                  key={flipped ? "back" : "front"}
+                  className={`card-face-img ${flipClass(faces, flipped)}`}
+                  src={faceSrc(entry, faces, flipped)}
+                  alt={flipped && faces.backName ? faces.backName : entry.name}
+                />
+                <FlipButton faces={faces} flipped={flipped} onFlip={() => setFlipped((f) => !f)} />
+              </div>
             ) : (
               <div className="no-img">{entry.name}</div>
             )}

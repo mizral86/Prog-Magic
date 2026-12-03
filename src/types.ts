@@ -67,6 +67,12 @@ export interface CardInfo {
   imageLargeUrl?: string;
   /** Solo l'illustrazione (senza cornice), per le copertine. */
   artCropUrl?: string;
+  /** Forma della carta su Scryfall ("normal", "transform", "modal_dfc", "flip"…). */
+  layout?: string;
+  /** Carte bifronti: immagine del retro (normale e grande) e suo nome. */
+  backImageUrl?: string;
+  backImageLargeUrl?: string;
+  backName?: string;
   /** Pedine (e emblemi) che la carta può creare, da Scryfall all_parts. */
   tokens?: TokenRef[];
   /** ID Scryfall della stampa (utile come chiave). */

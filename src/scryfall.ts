@@ -242,6 +242,10 @@ function toCardInfo(card: ScryCard): CardInfo {
     card.image_uris?.small ?? front?.image_uris?.small ?? undefined;
   const artCropUrl =
     card.image_uris?.art_crop ?? front?.image_uris?.art_crop ?? undefined;
+  // Retro delle bifronti: solo quando ogni faccia ha la sua immagine.
+  const back = !card.image_uris ? card.card_faces?.[1] : undefined;
+  const backImageUrl = back?.image_uris?.normal ?? back?.image_uris?.large;
+  const backImageLargeUrl = back?.image_uris?.large ?? back?.image_uris?.png ?? backImageUrl;
   // Pedine ed emblemi che la carta crea (escluse le altre parti, es. meld/combo).
   const tokens: TokenRef[] = (card.all_parts ?? [])
     .filter((p) => p.component === "token" && p.id !== card.id)
@@ -287,6 +291,10 @@ function toCardInfo(card: ScryCard): CardInfo {
     imageSmallUrl,
     imageLargeUrl,
     artCropUrl,
+    layout: card.layout ?? "normal",
+    backImageUrl,
+    backImageLargeUrl,
+    backName: backImageUrl ? back?.name : undefined,
     tokens,
     scryfallId: card.id,
     rarity: card.rarity,
