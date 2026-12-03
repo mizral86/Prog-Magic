@@ -293,6 +293,8 @@ interface Profile {
   tempExile?: TempExile;
   /** Lo stesso quando attacca (Phelia). */
   attackTempExile?: TempExile;
+  /** Meccaniche dei mazzi meta (lette dal testo, vedi addMetaAbilities). */
+  meta?: MetaAbilities;
 }
 
 interface TokenSpec {
@@ -556,7 +558,7 @@ const kw = (all: string[], k: string) =>
 
 // Bifronti modali con retro terra (Witch Enchanter // Witch-Blessed Meadow):
 // in mano sono una terra che si può anche lanciare come magia.
-function profileOf(card: CardInfo): Profile {
+export function profileOf(card: CardInfo): Profile {
   const faces = card.typeLine.split(" // ");
   if (
     card.layout === "modal_dfc" &&
@@ -973,6 +975,7 @@ function profileOfCard(card: CardInfo): Profile {
     })(),
   };
   addAbilities(prof, card, text, all);
+  addMetaAbilities(prof, card, text, all);
   if (card.name.includes(" // ")) prof.backName = card.name.split(" // ")[1];
   return prof;
 }
@@ -1192,6 +1195,8 @@ interface ManaPerm {
   colors: Color[];
   amount: number;
   sick: boolean;
+  /** È un artefatto (conta per affinità e Costrutti). */
+  art?: boolean;
 }
 interface Creature {
   p: Profile;
@@ -1219,6 +1224,10 @@ interface Creature {
   dashed?: boolean;
   /** Va sacrificata a inizio della prossima sottofase finale (mobilitare). */
   sacAtEnd?: boolean;
+  /** Bonus di sola forza fino a fine turno (Slickshot Show-Off). */
+  pumpP?: number;
+  /** Equipaggiamenti attaccati. */
+  gear?: Profile[];
 }
 // Forza/costituzione base: i "goyf" contano i tipi di carta nel cimitero.
 const basePw = (c: Creature) =>
@@ -1233,6 +1242,7 @@ const baseTg = (c: Creature) =>
 const gyB = (c: Creature, k: "p" | "t") =>
   c.p.gyBonus && c.owner.graveyard.length >= c.p.gyBonus.n ? c.p.gyBonus[k] : 0;
 const pw = (c: Creature) =>
+  metaP(c) +
   basePw(c) +
   c.pump -
   c.counters +
@@ -1240,6 +1250,7 @@ const pw = (c: Creature) =>
   gyB(c, "p") +
   (c.aura?.gyBestow?.power ?? 0);
 const tg = (c: Creature) =>
+  metaT(c) +
   baseTg(c) +
   c.pump -
   c.counters +
@@ -1247,7 +1258,8 @@ const tg = (c: Creature) =>
   gyB(c, "t") +
   (c.aura?.gyBestow?.toughness ?? 0);
 const flies = (c: Creature) =>
-  c.p.flying || !!c.flyCounter || !!c.aura?.gyBestow?.flying;
+  c.p.flying ||
+  (!!c.p.meta?.delirium?.flying && gyTypes([c.owner]) >= 4) || !!c.flyCounter || !!c.aura?.gyBestow?.flying;
 function gyTypes(ps: Player[]): number {
   const t = new Set<string>();
   for (const p of ps)
@@ -1619,6 +1631,17 @@ interface Player {
   /** Guerrieri da creare quando attacca in questo mezzo-turno (Dalkovan). */
   attackTokens: { turn: number; n: number };
   foe?: Player;
+  /** Meccaniche dei mazzi meta. */
+  spellsTurn?: number;
+  spellsN?: number;
+  silencedTurn?: number;
+  noAttackTurn?: number;
+  munitions?: number;
+  imprinted?: Profile;
+  flashback?: Set<Profile>;
+  sagas?: Map<Land, number>;
+  /** Turno in cui il mazzo tempesta va "all in". */
+  goOff?: number;
 }
 
 function countLands(hand: Profile[]): number {
@@ -1777,6 +1800,7 @@ function mana(p: Player): { total: number; src: Record<Color, number> } {
     total += mp.amount;
     for (const c of mp.colors) src[c] += mp.amount;
   }
+  total += tronBonus(p);
   return { total, src };
 }
 
@@ -2018,8 +2042,10 @@ function sacBaubles(me: Player, log: Log) {
 
 function startTurnMana(me: Player, opp: Player, log: Log): TurnMana {
   // Gioca una terra (preferisci una che aggiunge un colore mancante, untapped).
+  const paid = landSearch(me, log);
   const landPlayed = playLand(me, opp, log);
-  const { total, src } = mana(me);
+  const { total: t0, src } = mana(me);
+  const total = t0 - paid;
   const o = mana(opp);
   if (log.on)
     detail(
@@ -2114,6 +2140,12 @@ function mainPhase(
   };
   const oppMana = { src: tm.oppSrc };
   let oppManaLeft = tm.oppLeft;
+  if (me.silencedTurn === MATCH.turn) {
+    me.manaLeft = manaLeft;
+    me.srcLeft = src;
+    return;
+  }
+  stormPlan(me, opp, manaLeft + me.treasures, log);
 
   // Creature con lampo per cui si tiene il mana aperto (fine turno avversario).
   const held = new Set<Profile>();
@@ -2139,6 +2171,7 @@ function mainPhase(
       const c = me.hand[i].spellSide ?? me.hand[i];
       if (c.isLand || c.counter || held.has(c)) continue; // i counter si tengono
       if (c.bauble) continue; // si lancia dopo, con il ciclo
+      if (c.meta?.noCast || c.meta?.chant) continue; // Living End; Orim's Chant nel turno avversario
       if (c.emptiness) continue; // evocata o lanciata in evokeStep
       // Blink istantaneo: si tiene per rispondere a una rimozione o per la
       // fine del turno avversario.
@@ -2150,8 +2183,9 @@ function mainPhase(
       // Leggendaria già in campo: la seconda copia non si lancia.
       if (c.legendary && me.creatures.some((x) => x.p.name === c.name)) continue;
       const avail = manaLeft - reserved + me.treasures;
+      MATCH.manaNow = avail;
       let mode = "normal" as "normal" | "dash" | "impending";
-      if (!canAfford(c, avail, withTreasures())) {
+      if (!canAfford(effCost(c, me), avail, withTreasures())) {
         // Imminente (Overlord): costo ridotto, entra senza essere creatura.
         if (c.impending && canAfford(c.impending, avail, withTreasures()))
           mode = "impending";
@@ -2244,7 +2278,12 @@ function mainPhase(
         ? spell.dash!
         : bestMode === "impending"
           ? spell.impending!
-          : spell;
+          : effCost(spell, me);
+    const lifePay = bestMode === "normal" ? effCost(spell, me).life : 0;
+    if (lifePay > 0) {
+      me.life -= lifePay;
+      detail(log, `${me.name} paga ${lifePay} vita per il mana phyrexiano di ${spell.name}`);
+    }
     // Mana che manca (o colore che manca): si sacrificano Tesori.
     let sac = Math.max(0, cost.cmc - (manaLeft - reserved));
     if (sac === 0 && !canAfford(cost, manaLeft - reserved, src)) sac = 1;
@@ -2266,6 +2305,7 @@ function mainPhase(
     }
     manaLeft -= cost.cmc;
 
+    onCast(spell, me, opp, myColors, log);
     // Prospero: si attiva al lancio, anche se poi la magia viene neutralizzata.
     if (!spell.isCreature) {
       const pumped = me.creatures.filter((c) => c.p.prowess);
@@ -2303,6 +2343,11 @@ function mainPhase(
     }
     const before = new Set(me.creatures);
     resolve(spell, me, opp, myColors, log);
+    if (spell.meta?.ritual) {
+      me.bonusMana += spell.meta.ritual;
+      src.R += spell.meta.ritual;
+      say(log, `${me.name} lancia ${spell.name}: +${spell.meta.ritual} mana (tempesta ${stormCount(me)})`, [spell.name]);
+    }
     const born = me.creatures.find((c) => c.p === spell && !before.has(c));
     if (born && bestMode === "dash") {
       born.sick = false;
@@ -2529,7 +2574,11 @@ function playLand(me: Player, opp: Player, log: Log): boolean {
         ? -20
         : -2.5
       : 0;
-    return add * 3 + (tapped ? 0 : 1) + c.producedMana.length * 0.1 + mdfc;
+    const tron =
+      c.meta?.tron && !me.lands.some((l) => (l.card?.subtypes ?? []).join() === (c.subtypes ?? []).join())
+        ? 4
+        : 0;
+    return add * 3 + (tapped ? 0 : 1) + c.producedMana.length * 0.1 + mdfc + tron;
   };
 
   let best = -1;
@@ -2775,6 +2824,8 @@ function emperorBonus(opp: Player): number {
 }
 
 function spellScore(c: Profile, me: Player, opp: Player): number {
+  const ms = metaScore(c, me, opp);
+  if (ms !== undefined) return ms;
   if (c.blink && !c.isCreature) {
     // Solo sulle proprie creature con un "quando entra" che vale la pena.
     const t = blinkTarget(c, me, opp);
@@ -2891,12 +2942,18 @@ function resolve(
   // "Quando lanci questa magia, macina N" (prima che si risolva).
   if (spell.castMill > 0 && !fromRebound)
     millCards(me, spell, spell.castMill, log);
+  if (spell.types.includes("artifact")) artifactEnters(me, spell, log);
+  if (spell.meta?.livingEnd) return livingEnd(me, opp, spell, log);
+  if (spell.meta?.wish) return wishFor(me, spell, log);
+  if (spell.meta?.pastInFlames) pastInFlames(me, spell, log);
+  if (spell.meta?.imprint) imprint(me, spell, log);
   // Effetti di mana (ramp).
   if (spell.manaAbility?.kind === "permanent") {
     me.manaPerms.push({
       colors: spell.manaAbility.colors,
       amount: spell.manaAbility.amount,
       sick: spell.manaAbility.isCreature,
+      art: spell.types.includes("artifact"),
     });
     say(log, `${me.name} lancia ${spell.name} (mana)`, [spell.name]);
     return;
@@ -3197,6 +3254,7 @@ function effects(
     );
   }
   if (self && p.tempExile) tempExile(p, p.tempExile, me, opp, log, self);
+  metaEffects(p, me, opp, log, self);
   // Creatura con blink all'ingresso (es. Restoration Angel): fa rientrare
   // un'altra propria creatura.
   if (self && p.blink) {
@@ -3326,6 +3384,8 @@ interface Pending {
 }
 // Stato della partita in corso (le partite si giocano una alla volta).
 const MATCH = {
+  /** Mana ancora disponibile nella fase principale in corso (per i rituali). */
+  manaNow: 0,
   turn: 0,
   inEnd: false,
   pending: [] as Pending[],
@@ -3348,9 +3408,10 @@ const landTypes = (l: Land): string[] =>
 // magie durante il tuo turno" (Voice of Victory), Ranger-Captain sacrificato.
 function canCastNow(p: Player, creatureSpell = false): boolean {
   if (!creatureSpell && p.noncreatureLock === MATCH.turn) return false;
+  if (p.silencedTurn === MATCH.turn) return false;
   const a = MATCH.active;
   if (!a || a === p) return true;
-  return !a.creatures.some((c) => c.p.silenceOpp);
+  return !a.creatures.some((c) => c.p.silenceOpp || c.p.meta?.sorceryOpp);
 }
 
 // La terra entra tappata? (anche "unless you control a Mountain")
@@ -3457,6 +3518,8 @@ function canRemove(spell: Profile, caster: Player, t: Creature): boolean {
   if (spell.scaledDamage && left > spell.scaledDamage * caster.creatures.length)
     return false;
   if (spell.energyDamage && left > caster.energy + spell.energy) return false;
+  const dr = spell.meta?.dmgRemoval;
+  if (dr && left > (gyTypes([caster]) >= 4 ? dr.delirium : dr.n)) return false;
   const r = spell.removalMv;
   if (!r) return true;
   const max = caster.leftTurn === MATCH.turn ? r.revolt : r.mv;
@@ -3790,6 +3853,7 @@ function selfFlip(me: Player, opp: Player, tm: TurnMana, log: Log) {
 }
 
 function preCombat(me: Player, opp: Player, tm: TurnMana, log: Log) {
+  metaPreCombat(me, opp, tm, log);
   selfFlip(me, opp, tm, log);
   walkersStep(me, opp, log);
   const ready = readyAttackers(me);
@@ -4099,7 +4163,11 @@ function saveWithBlink(
 // Decide se una creatura debba attaccare, evitando attacchi suicidi.
 // Può `b` bloccare `a`? (volare: solo creature con volare o raggiungere)
 const canBlock = (b: Creature, a: Creature) =>
-  !flies(a) || flies(b) || b.p.reach;
+  !a.p.meta?.unblockable &&
+  !a.p.meta?.artGrow &&
+  (!flies(a) || flies(b) || b.p.reach) &&
+  // Pedine Drone: possono bloccare solo creature con volare.
+  (!b.p.meta?.blockFlyersOnly || flies(a));
 // Danno di un attaccante non bloccato (doppio attacco: due volte).
 const hits = (a: Creature) => pw(a) * (a.p.doubleStrike ? 2 : 1);
 
@@ -4169,6 +4237,10 @@ function shouldAttack(
 }
 
 function combat(att: Player, def: Player, log: Log) {
+  if (att.noAttackTurn === MATCH.turn) {
+    say(log, `${att.name} non può attaccare in questo turno (Orim's Chant)`);
+    return;
+  }
   // Le creature senza forza (Wall of Omens) e con difensore non attaccano.
   const potential = att.creatures.filter(
     (c) => !c.sick && !c.tapped && pw(c) > 0 && !c.p.defender,
@@ -4496,6 +4568,7 @@ function playMatch(
     // Mantenimento
     enterPhase(log, "upkeep");
     phaseTriggers("upkeep", me, opp, log);
+    metaUpkeep(me, opp, log);
     // Pescate ritardate di Mishra's Bauble (di chiunque l'abbia sacrificata).
     for (const p of [me, opp])
       for (; p.delayedDraw > 0; p.delayedDraw--)
@@ -4593,6 +4666,7 @@ function playMatch(
     enterPhase(log, "main2");
     mainPhase(me, opp, myColors, log, tm, true);
     postMain(me, opp, tm, log);
+    cycleStep(me, tm, log);
     checkAscend(me, log);
     if ((end = over())) return end;
 
@@ -4652,8 +4726,10 @@ function playMatch(
       detail(log, "Finiscono i bonus fino a fine turno");
     for (const c of all) {
       c.pump = 0;
+      c.pumpP = 0;
       c.damage = 0;
     }
+    metaEndTurn(me, log);
     // Le carte esiliate da Ragavan non lanciate restano in esilio.
     for (const c of me.exiled.splice(0)) {
       const i = me.hand.indexOf(c);
@@ -4815,4 +4891,830 @@ function pickScenarios(
     out.push(s);
   }
   return out;
+}
+
+// ---------------------------------------------------------------------------
+// Meccaniche dei mazzi meta (Modern): lette dal testo Oracle, quindi valgono
+// per tutte le carte con lo stesso testo.
+// ---------------------------------------------------------------------------
+interface MetaAbilities {
+  /** Danni a una creatura (Unholy Heat), con delirio di più. */
+  dmgRemoval?: { n: number; delirium: number };
+  /** "Ogni volta che lanci una magia non creatura, +X/+Y" diverso da +1/+1. */
+  spellPump?: { p: number; t: number };
+  /** Delirio: con 4+ tipi di carta nel proprio cimitero (Dragon's Rage Channeler). */
+  delirium?: { p: number; t: number; flying: boolean };
+  /** Ciclo a mana; `land` = tipo di terra cercata (swampcycling). */
+  cycling?: { cmc: number; pips: Partial<Record<Color, number>>; land?: string };
+  /** Senza costo di mana: non si lancia dalla mano (Living End). */
+  noCast?: boolean;
+  cascade?: boolean;
+  livingEnd?: boolean;
+  /** "Target player can't cast spells this turn" (Orim's Chant, Silence). */
+  chant?: { kicker: boolean };
+  /** Isochron Scepter: imprime un istantaneo da 2 o meno e lo copia. */
+  imprint?: boolean;
+  /** Rituale: mana aggiunto. */
+  ritual?: number;
+  /** Riduzioni di costo: magie rosse / istantanei e stregonerie / non creatura. */
+  costLess?: { red: number; instSorc: number; noncreature: number };
+  /** Affinità per artefatti / improvvisare. */
+  affinity?: boolean;
+  /** Simboli phyrexiani pagabili con 2 vita. */
+  lifePips?: number;
+  /** Raffica: alla seconda magia del turno crea una pedina. */
+  flurry?: TokenSpec;
+  /** "Ogni volta che lanci una magia artefatto, crea…" (Pinnacle Emissary). */
+  onArtifactCast?: TokenSpec;
+  /** Weapons Manufacturing: un artefatto non pedina entra → pedina Munizioni. */
+  munitions?: boolean;
+  /** Kappa Cannoneer: +1/+1 per ogni artefatto che entra. */
+  artGrow?: boolean;
+  unblockable?: boolean;
+  /** Pedina Costrutto: forza/costituzione = artefatti controllati. */
+  construct?: boolean;
+  /** Urza's Saga. */
+  saga?: boolean;
+  /** Terre di Urza: mana extra con le altre due. */
+  tron?: { add: number; needs: string[] };
+  /** Expedition Map: costo di attivazione per cercare una terra. */
+  landTutor?: number;
+  /** "Quando lanci questa magia, esilia N permanenti (colorati)". */
+  castExile?: { n: number; colored: boolean };
+  /** Ugin: ogni magia incolore lanciata esilia un permanente colorato. */
+  colorlessExile?: boolean;
+  /** "Deals N damage to each creature". */
+  dmgWipe?: number;
+  /** Planeswalker: abilità + ogni turno, abilità − all'ingresso. */
+  pwPlus?: { n: number; draw: number; gain: number };
+  pwMinus?: { cost: number; bounce: boolean; draw: number; dmg: number };
+  /** Opponents can cast spells only at sorcery speed (Teferi). */
+  sorceryOpp?: boolean;
+  /** Nexus of Becoming. */
+  nexus?: boolean;
+  /** Mette N terre dal grimorio in campo (U.S.S. Voyager). */
+  rampLands?: number;
+  /** Deep Space 9: mette in campo i permanenti tra le prime N carte. */
+  topPermanents?: number;
+  /** Artefatto da sacrificare per esiliare un cimitero (Tormod's Crypt). */
+  gyHate?: boolean;
+  /** Equipaggiamento. */
+  equip?: { p: number; t: number; haste: boolean; cost: number };
+  /** Tempesta: copie per ogni magia lanciata prima (Grapeshot). */
+  storm?: boolean;
+  /** Wish: gioca una carta da fuori partita (approssimato: Grapeshot). */
+  wish?: boolean;
+  /** Past in Flames: istantanei e stregonerie del cimitero con flashback. */
+  pastInFlames?: boolean;
+  /** Esilia le prime N e si possono giocare (approssimato: pesca N). */
+  impulse?: number;
+  /** Ral: lancio di istantanei/stregonerie → moneta, se vince si trasforma. */
+  coinFlip?: boolean;
+  /** Prismatic Ending e simili: esilia un permanente non terra di valore ≤ N. */
+  exileMv?: number;
+  /** Pedina che può bloccare solo creature con volare (Drone). */
+  blockFlyersOnly?: boolean;
+}
+
+function addMetaAbilities(prof: Profile, card: CardInfo, text: string, all: string[]) {
+  const allText = all.join("\n");
+  const m: MetaAbilities = {};
+  const isSpell = prof.isSpell;
+  // Unholy Heat: "deals 2 damage to target creature or planeswalker".
+  const dr = text.match(/deals (\d+) damage to target creature(?: or planeswalker)?(?:\.|$|\n)/m);
+  if (dr && !prof.burn && !prof.scaledDamage) {
+    const dl = allText.match(/delirium — [^.]*deals (\d+) damage instead/);
+    m.dmgRemoval = { n: parseInt(dr[1], 10), delirium: dl ? parseInt(dl[1], 10) : parseInt(dr[1], 10) };
+    prof.removal = true;
+  }
+  // Fatal Push: rivolta con il testo vero.
+  const rv = allText.match(/mana value (\d+) or less instead if a permanent left the battlefield under your control this turn/);
+  if (prof.removalMv && rv) prof.removalMv.revolt = parseInt(rv[1], 10);
+  for (const l of all) {
+    const sp = l.match(/^whenever you cast a noncreature spell, this(?: creature)? gets \+(\d+)\/\+(\d+) until end of turn/);
+    if (sp && !(sp[1] === "1" && sp[2] === "1")) m.spellPump = { p: +sp[1], t: +sp[2] };
+    const de = l.match(/^delirium — as long as there are four or more card types among cards in your graveyard, this(?: creature)? gets \+(\d+)\/\+(\d+)(?:,| and)? (?:has )?([a-z ,]*)/);
+    if (de) m.delirium = { p: +de[1], t: +de[2], flying: /flying/.test(de[3]) };
+    const cy = l.match(/^(?:(plains|island|swamp|mountain|forest))?cycling ((?:\{[^}]+\})+)/);
+    if (cy) m.cycling = { ...pipsOf(cy[2]), land: cy[1] };
+  }
+  if (!card.isLand && !card.manaCost && !prof.isToken) m.noCast = true;
+  if (all.some((l) => /^cascade\b/.test(l))) m.cascade = true;
+  if (/each player exiles all creature cards from their graveyard, then sacrifices all creatures they control, then puts all cards they exiled this way onto the battlefield/.test(allText))
+    m.livingEnd = true;
+  if (isSpell && /(?:target player|your opponents) can't cast spells this turn/.test(text))
+    m.chant = { kicker: /if this spell was kicked, creatures can't attack this turn/.test(allText) };
+  if (/imprint — when this [a-z]+ enters, you may exile an instant card with mana value (\w+) or less from your hand/.test(allText) && /you may cast the copy without paying its mana cost/.test(allText))
+    m.imprint = true;
+  const rit = text.match(/^add ((?:\{[wubrgc]\})+)\.?$/m);
+  if (isSpell && rit) m.ritual = rit[1].length / 3;
+  if (isSpell && /^add two mana in any combination of colors/m.test(text)) m.ritual = 2;
+  const cl = { red: 0, instSorc: 0, noncreature: 0 };
+  if (/(?:^|\n)red spells you cast cost \{1\} less to cast/.test(allText)) cl.red = 1;
+  if (/(?:^|\n)instant and sorcery spells you cast cost \{1\} less to cast/.test(allText)) cl.instSorc = 1;
+  if (cl.red || cl.instSorc) m.costLess = cl;
+  if (all.some((l) => /^(affinity for artifacts|improvise)\b/.test(l))) m.affinity = true;
+  const lp = (card.manaCost.match(/\/P\}/gi) ?? []).length;
+  if (lp) m.lifePips = lp;
+  const fl = allText.match(/flurry — whenever you cast your second spell each turn, (create [^.]*)/);
+  if (fl) {
+    const t = parseToken(fl[1]);
+    if (t) m.flurry = t;
+  }
+  const ac = allText.match(/whenever you cast an artifact spell, (create [^.]*)/);
+  if (ac) {
+    const t = parseToken(ac[1]);
+    if (t) m.onArtifactCast = t;
+  }
+  if (/whenever a nontoken artifact you control enters, create a colorless artifact token named munitions/.test(allText)) m.munitions = true;
+  if (/whenever this creature or another artifact you control enters, put a \+1\/\+1 counter on this creature\. it can't be blocked this turn/.test(allText)) m.artGrow = true;
+  if (card.isLand && /\bsaga\b/.test(card.typeLine.toLowerCase()) && /create a 0\/0 colorless construct artifact creature token/.test(allText))
+    m.saga = true;
+  const tr = allText.match(/\{t\}: add \{c\}\. if you control an urza's ([a-z-]+) and an urza's ([a-z-]+), add ((?:\{c\})+) instead/);
+  if (tr && card.isLand) m.tron = { add: tr[3].length / 3 - 1, needs: [tr[1], tr[2]] };
+  const lt = allText.match(/\{(\d+)\}, \{t\}, sacrifice this artifact: search your library for a land card, reveal it, put it into your hand/);
+  if (lt) m.landTutor = parseInt(lt[1], 10);
+  const ce = allText.match(/when you cast this spell, exile (up to one |two )?target (permanent|permanents)( that's one or more colors)?/);
+  if (ce) m.castExile = { n: ce[1] === "two " ? 2 : 1, colored: !!ce[3] };
+  if (/whenever you cast a colorless spell, exile up to one target permanent that's one or more colors/.test(allText)) m.colorlessExile = true;
+  const dw = allText.match(/deals (\d+) damage to each creature(?!\s*(?:you don't control|your opponents control))/);
+  if (dw && !prof.isCreature) {
+    m.dmgWipe = parseInt(dw[1], 10);
+    prof.boardwipe = false;
+  }
+  if (prof.isPlaneswalker) {
+    for (const l of all) {
+      const p = l.match(/^\+(\d+): (.*)$/);
+      if (p) {
+        const g = p[2].match(/you gain (\d+) life/);
+        const d = /draw a card/.test(p[2]);
+        if ((g || d) && !m.pwPlus) m.pwPlus = { n: +p[1], draw: d ? 1 : 0, gain: g ? +g[1] : 0 };
+      }
+      const mi = l.match(/^[−-](\d+): (.*)$/);
+      if (mi && +mi[1] < (card.loyalty ?? 0) && !m.pwMinus) {
+        const t = mi[2];
+        const bounce = /return up to one target [a-z, ]*creature[a-z, ]* to its owner's hand/.test(t);
+        const draw = /draw a card|put (?:it|that card) into your hand|reveal a noncreature, nonland card from among them and put it into your hand/.test(t) ? 1 : 0;
+        const dmg = parseInt(t.match(/deals (\d+) damage divided/)?.[1] ?? "0", 10);
+        if (bounce || draw || dmg) m.pwMinus = { cost: +mi[1], bounce, draw, dmg };
+      }
+    }
+    if (/each opponent can cast spells only any time they could cast a sorcery/.test(allText)) m.sorceryOpp = true;
+  }
+  if (/at the beginning of combat on your turn, draw a card\. then you may exile an artifact or creature card from your hand\. if you do, create a token that's a copy of the exiled card, except it's a 3\/3 golem/.test(allText))
+    m.nexus = true;
+  if (/reveal cards from the top of your library until you reveal two land cards\. put those land cards onto the battlefield tapped/.test(allText)) m.rampLands = 2;
+  const tp = allText.match(/exile the top (\w+) cards of your library\. put all permanent cards exiled this way onto the battlefield/);
+  if (tp) m.topPermanents = wordNum(tp[1]);
+  if (/\{t\}, sacrifice this artifact: exile target player's graveyard/.test(allText)) m.gyHate = true;
+  const eq = allText.match(/equipped creature gets \+(\d+)\/\+(\d+)(?: and has ([a-z, ]+))?/);
+  const ec = allText.match(/(?:^|\n)equip (?:—)?\{(\d+)\}/) ?? allText.match(/(?:^|\n)equip ((?:\{[^}]+\})+)/);
+  if (eq && /equipment/.test(card.typeLine.toLowerCase()))
+    m.equip = { p: +eq[1], t: +eq[2], haste: /haste/.test(eq[3] ?? ""), cost: ec ? pipsOf(ec[1].startsWith("{") ? ec[1] : `{${ec[1]}}`).cmc : 2 };
+  if (all.some((l) => /^storm\b/.test(l))) m.storm = true;
+  if (isSpell && /^you may play a card you own from outside the game this turn/m.test(text)) m.wish = true;
+  if (isSpell && /each instant and sorcery card in your graveyard gains flashback until end of turn/.test(text)) m.pastInFlames = true;
+  const im = text.match(/exile the top (\w+) cards of your library\. until the end of your next turn, you may play those cards/);
+  if (im) {
+    m.impulse = wordNum(im[1]);
+    prof.draw = Math.max(prof.draw, m.impulse);
+  }
+  if (isSpell && /look at the top three cards of your library\. put one of them into your hand[^.]*and exile one of them\. you may play the exiled card this turn/.test(text))
+    prof.draw = Math.max(prof.draw, 2);
+  if (/whenever you cast an instant or sorcery spell during your turn, flip a coin/.test(allText)) m.coinFlip = true;
+  const pe = text.match(/exile target nonland permanent if its mana value is less than or equal to the number of colors of mana spent/);
+  if (pe) {
+    m.exileMv = 2;
+    prof.removal = true;
+    prof.exiles = true;
+    prof.removalMv = { mv: 2, revolt: 2 };
+  }
+  if (/destroy each artifact, creature, and enchantment with mana value less than or equal to the amount of \{e\} paid/.test(text))
+    prof.boardwipe = true;
+  if (/(?:^|\n)this creature can't be blocked except by three or more creatures/.test(allText)) m.unblockable = true;
+  if (Object.keys(m).length > 0) prof.meta = m;
+}
+
+// Artefatti controllati (affinità, Costrutti).
+function artCount(p: Player): number {
+  let n = p.treasures + p.baubles.length + (p.munitions ?? 0);
+  for (const c of p.creatures) if (c.p.types.includes("artifact")) n++;
+  for (const s of p.statics) if (s.types.includes("artifact")) n++;
+  for (const mp of p.manaPerms) if (mp.art) n++;
+  return n;
+}
+
+function metaP(c: Creature): number {
+  let v = c.pumpP ?? 0;
+  for (const g of c.gear ?? []) v += g.meta?.equip?.p ?? 0;
+  const m = c.p.meta;
+  if (!m) return v;
+  if (m.construct) v += artCount(c.owner);
+  if (m.delirium && gyTypes([c.owner]) >= 4) v += m.delirium.p;
+  return v;
+}
+function metaT(c: Creature): number {
+  let v = 0;
+  for (const g of c.gear ?? []) v += g.meta?.equip?.t ?? 0;
+  const m = c.p.meta;
+  if (!m) return v;
+  if (m.construct) v += artCount(c.owner);
+  if (m.delirium && gyTypes([c.owner]) >= 4) v += m.delirium.t;
+  return v;
+}
+
+// Costo effettivo: riduzioni (Ruby Medallion, Ral, affinità) e mana phyrexiano
+// pagato con la vita.
+function effCost(
+  c: Profile,
+  me: Player,
+): { cmc: number; pips: Partial<Record<Color, number>>; life: number } {
+  let cmc = c.cmc;
+  let pips = c.pips;
+  let life = 0;
+  const colored = COLORS.reduce((a, k) => a + (c.pips[k] ?? 0), 0);
+  let cut = 0;
+  for (const s of [...me.statics, ...me.creatures.map((x) => x.p)]) {
+    const cl = s.meta?.costLess;
+    if (!cl) continue;
+    if (cl.red && (c.colors ?? []).includes("R")) cut += cl.red;
+    if (cl.instSorc && c.isSpell) cut += cl.instSorc;
+  }
+  if (c.meta?.affinity) cut += artCount(me);
+  cmc -= Math.min(Math.max(0, cmc - colored), cut);
+  const lp = c.meta?.lifePips ?? 0;
+  if (lp > 0 && me.life > 8) {
+    pips = {};
+    cmc = Math.max(0, cmc - lp);
+    life = 2 * lp;
+  }
+  return { cmc, pips, life };
+}
+
+function stormCount(me: Player): number {
+  return me.spellsTurn === MATCH.turn ? (me.spellsN ?? 0) : 0;
+}
+
+// Un artefatto entra: Munizioni (Weapons Manufacturing), Kappa Cannoneer.
+function artifactEnters(me: Player, art: Profile, log: Log) {
+  if (!art.isToken)
+    for (const s of me.statics)
+      if (s.meta?.munitions) {
+        me.munitions = (me.munitions ?? 0) + 1;
+        detail(log, `${s.name}: ${me.name} crea una pedina Munizioni (artefatti ${artCount(me)})`);
+      }
+  for (const c of me.creatures)
+    if (c.p.meta?.artGrow && c.p !== art) {
+      c.plus++;
+      detail(log, `${c.p.name}: segnalino +1/+1 (${pw(c)}/${tg(c)}), non può essere bloccata`);
+    }
+}
+
+// Pedina artefatto creatura (Costrutto, Drone).
+function artifactToken(me: Player, opp: Player, t: TokenSpec, log: Log, src: string, meta?: MetaAbilities) {
+  const made = makeTokens(me, opp, t, log, src);
+  for (const c of made) {
+    c.p.types = ["artifact", "creature"];
+    if (meta) c.p.meta = { ...(c.p.meta ?? {}), ...meta };
+    artifactEnters(me, c.p, log);
+  }
+  return made;
+}
+
+// Esilia il miglior permanente avversario (colorato se richiesto).
+function exileBestPermanent(opp: Player, colored: boolean, log: Log, src: string): boolean {
+  const ok = (p: Profile) => !colored || (p.colors ?? []).length > 0;
+  const t = opp.creatures
+    .filter((c) => ok(c.p))
+    .sort((a, b) => threatOf(b.p, opp) + pw(b) - (threatOf(a.p, opp) + pw(a)))[0];
+  if (t) {
+    opp.creatures.splice(opp.creatures.indexOf(t), 1);
+    say(log, `${src}: esilia ${t.p.name} di ${opp.name}`, [src, t.p.name]);
+    creaturesLeave(opp, [t], log, true);
+    return true;
+  }
+  const st = opp.statics.filter(ok).sort((a, b) => b.cmc - a.cmc)[0];
+  if (st) {
+    opp.statics.splice(opp.statics.indexOf(st), 1);
+    say(log, `${src}: esilia ${st.name} di ${opp.name}`, [src, st.name]);
+    return true;
+  }
+  if (!colored && opp.lands.length > 0) {
+    const l = opp.lands.pop()!;
+    say(log, `${src}: esilia una terra di ${opp.name}${l.card ? ` (${l.card.name})` : ""}`, [src]);
+    return true;
+  }
+  return false;
+}
+
+// Abilità che si attivano al lancio (prima di un eventuale counter).
+function onCast(spell: Profile, me: Player, opp: Player, myColors: Color[], log: Log) {
+  if (me.spellsTurn !== MATCH.turn) {
+    me.spellsTurn = MATCH.turn;
+    me.spellsN = 0;
+  }
+  me.spellsN = (me.spellsN ?? 0) + 1;
+  if (!spell.isCreature)
+    for (const c of me.creatures) {
+      const sp = c.p.meta?.spellPump;
+      if (!sp) continue;
+      c.pumpP = (c.pumpP ?? 0) + sp.p - sp.t;
+      c.pump += sp.t;
+      detail(log, `${c.p.name}: +${sp.p}/+${sp.t} (magia non creatura)`);
+    }
+  if (me.spellsN === 2)
+    for (const s of me.statics)
+      if (s.meta?.flurry) makeTokens(me, opp, s.meta.flurry, log, s.name);
+  if (spell.types.includes("artifact"))
+    for (const c of me.creatures.slice())
+      if (c.p.meta?.onArtifactCast)
+        artifactToken(me, opp, c.p.meta.onArtifactCast, log, c.p.name, { blockFlyersOnly: true });
+  const ce = spell.meta?.castExile;
+  if (ce) for (let k = 0; k < ce.n; k++) exileBestPermanent(opp, ce.colored, log, spell.name);
+  if ((spell.colors ?? []).length === 0 && !spell.isLand)
+    for (const c of me.creatures)
+      if (c.p.meta?.colorlessExile && c.p !== spell) exileBestPermanent(opp, true, log, c.p.name);
+  if (spell.isSpell && MATCH.active === me)
+    for (const c of me.creatures)
+      if (c.p.meta?.coinFlip && me.rng() < 0.5) {
+        me.life -= 1;
+        detail(log, `${c.p.name}: moneta persa, 1 danno a ${me.name}`);
+      }
+  if (spell.meta?.storm && spell.burn > 0) {
+    const copies = me.spellsN - 1;
+    if (copies > 0) {
+      opp.life -= copies * spell.burn;
+      say(log, `${spell.name}: tempesta ${copies}, ${copies} copie fanno ${copies * spell.burn} danni (${opp.name} a ${opp.life})`, [spell.name]);
+    }
+  }
+  if (spell.meta?.cascade) cascade(spell, me, opp, myColors, log);
+}
+
+// Cascata: rivela finché trova una magia non terra di costo minore, la lancia gratis.
+function cascade(spell: Profile, me: Player, opp: Player, myColors: Color[], log: Log) {
+  const seen: Profile[] = [];
+  for (let i = me.top; i < me.library.length; i++) {
+    const c = me.library[i];
+    if (c.isLand || c.cmc >= spell.cmc) {
+      seen.push(c);
+      continue;
+    }
+    me.library.splice(i, 1);
+    // Le altre carte rivelate in fondo al grimorio.
+    for (const x of seen) me.library.splice(me.library.indexOf(x), 1);
+    me.library.push(...seen);
+    say(log, `${spell.name}: cascata, ${me.name} rivela ${seen.length + 1} carte e lancia gratis ${c.name}`, [spell.name, c.name]);
+    onCast(c, me, opp, myColors, log);
+    resolve(c, me, opp, myColors, log);
+    return;
+  }
+}
+
+// Living End: ognuno esilia le creature dal cimitero, sacrifica quelle in campo,
+// poi rimette in campo quelle esiliate.
+function livingEnd(me: Player, opp: Player, spell: Profile, log: Log) {
+  // In risposta l'avversario esilia il nostro cimitero (Tormod's Crypt, Nihil Spellbomb).
+  const hate = opp.statics.find((s) => s.meta?.gyHate);
+  if (hate && me.graveyard.some((c) => c.isCreature)) {
+    opp.statics.splice(opp.statics.indexOf(hate), 1);
+    toGraveyard(opp, [hate], log);
+    say(log, `${opp.name} sacrifica ${hate.name} in risposta: esilia il cimitero di ${me.name} (${me.graveyard.length} carte)`, [hate.name]);
+    me.graveyard = [];
+  }
+  const back = new Map<Player, Profile[]>();
+  for (const p of [me, opp]) {
+    const cs = p.graveyard.filter((c) => c.isCreature && !c.isPlaneswalker);
+    back.set(p, cs);
+    p.graveyard = p.graveyard.filter((c) => !cs.includes(c));
+  }
+  const died = me.creatures.length + opp.creatures.length;
+  for (const p of [me, opp]) {
+    const cs = p.creatures.filter((c) => !c.p.isPlaneswalker);
+    p.creatures = p.creatures.filter((c) => c.p.isPlaneswalker);
+    creaturesLeave(p, cs, log);
+  }
+  for (const p of [me, opp])
+    for (const c of back.get(p)!) p.creatures.push(newCreature(c, p, true));
+  toGraveyard(me, [spell], log);
+  say(
+    log,
+    `${me.name} risolve ${spell.name}: ${died} creature sacrificate, tornano in campo ${back.get(me)!.length} creature di ${me.name} e ${back.get(opp)!.length} di ${opp.name}`,
+    [spell.name, ...back.get(me)!.map((c) => c.name)],
+  );
+}
+
+// Wish: approssimato come Grapeshot preso dalla sideboard.
+function wishFor(me: Player, spell: Profile, log: Log) {
+  const g: Profile = {
+    ...tokenProfile("Grapeshot", 0, 0, false),
+    isCreature: false,
+    isToken: false,
+    isSpell: true,
+    cmc: 2,
+    pips: { R: 1 },
+    colors: ["R"],
+    burn: 1,
+    types: ["sorcery"],
+    subtypes: [],
+    meta: { storm: true },
+  };
+  me.hand.push(g);
+  toGraveyard(me, [spell], log);
+  say(log, `${me.name} lancia ${spell.name}: prende Grapeshot da fuori partita`, [spell.name]);
+}
+
+// Past in Flames: istantanei e stregonerie del cimitero si possono rilanciare.
+function pastInFlames(me: Player, spell: Profile, log: Log) {
+  const fb = me.graveyard.filter((c) => c.isSpell && c !== spell && !c.meta?.pastInFlames);
+  if (fb.length === 0) return;
+  me.graveyard = me.graveyard.filter((c) => !fb.includes(c));
+  me.flashback = new Set(fb);
+  me.hand.push(...fb);
+  say(log, `${spell.name}: ${me.name} può rilanciare dal cimitero ${fb.map((c) => c.name).join(", ")}`, [spell.name]);
+}
+
+// Isochron Scepter: imprime un istantaneo da 2 o meno (meglio Orim's Chant).
+function imprint(me: Player, spell: Profile, log: Log) {
+  const ok = me.hand
+    .filter((c) => c.isInstant && !c.isCreature && c.cmc <= 2 && !c.isLand)
+    .sort((a, b) => Number(!!b.meta?.chant) - Number(!!a.meta?.chant) || Number(b.removal) - Number(a.removal))[0];
+  if (!ok) return;
+  me.hand.splice(me.hand.indexOf(ok), 1);
+  me.imprinted = ok;
+  say(log, `${spell.name}: ${me.name} imprime ${ok.name}`, [spell.name, ok.name]);
+}
+
+// Orim's Chant / Silence nel mantenimento avversario (o con Isochron Scepter).
+function chantStep(caster: Player, active: Player, log: Log) {
+  if (caster.silencedTurn === MATCH.turn) return;
+  const spells = active.hand.some((c) => !c.isLand && c.cmc <= mana(active).total + 1);
+  const attackers = active.creatures.some((c) => !c.p.isPlaneswalker && pw(c) > 0);
+  if (!spells && !attackers) return;
+  const sc = caster.statics.find((s) => s.meta?.imprint);
+  if (sc && caster.imprinted?.meta?.chant && caster.manaLeft >= 2) {
+    caster.manaLeft -= 2;
+    applyChant(caster, active, caster.imprinted, caster.manaLeft >= 1 && !!caster.imprinted.meta.chant.kicker, log, sc.name);
+    return;
+  }
+  const i = caster.hand.findIndex(
+    (c) => c.meta?.chant && c.cmc <= caster.manaLeft && (spells || (c.meta.chant.kicker && caster.manaLeft >= c.cmc + 1)),
+  );
+  if (i < 0) return;
+  // Si usa quando l'avversario ha qualcosa da lanciare o attaccanti pericolosi.
+  const c = caster.hand.splice(i, 1)[0];
+  caster.manaLeft -= c.cmc;
+  const kick = !!c.meta!.chant!.kicker && caster.manaLeft >= 1 && active.creatures.some((x) => pw(x) > 0);
+  if (kick) caster.manaLeft -= 1;
+  applyChant(caster, active, c, kick, log);
+  toGraveyard(caster, [c], log);
+}
+function applyChant(caster: Player, active: Player, c: Profile, kick: boolean, log: Log, via?: string) {
+  active.silencedTurn = MATCH.turn;
+  if (kick) active.noAttackTurn = MATCH.turn;
+  say(
+    log,
+    `${caster.name} ${via ? `copia ${c.name} con ${via}` : `lancia ${c.name}`} nel mantenimento di ${active.name}: non può lanciare magie${kick ? " né attaccare" : ""} in questo turno`,
+    via ? [via, c.name] : [c.name],
+  );
+}
+
+// Ciclo con le terre (swampcycling) quando manca la terra da giocare, Expedition Map.
+function landSearch(me: Player, log: Log): number {
+  if (me.hand.some((c) => c.isLand) && !tronMissingInHand(me)) return 0;
+  const avail = mana(me);
+  const map = me.statics.find((s) => s.meta?.landTutor);
+  if (map && avail.total >= map.meta!.landTutor!) {
+    const i = pickLand(me);
+    if (i >= 0) {
+      const l = me.library.splice(i, 1)[0];
+      shuffleFrom(me);
+      me.hand.push(l);
+      me.statics.splice(me.statics.indexOf(map), 1);
+      toGraveyard(me, [map], log);
+      say(log, `${me.name} sacrifica ${map.name}: cerca ${l.name}`, [map.name, l.name]);
+      return map.meta!.landTutor!;
+    }
+  }
+  if (me.hand.some((c) => c.isLand)) return 0;
+  const cy = me.hand.find((c) => c.meta?.cycling?.land && canAfford(c.meta.cycling, avail.total, avail.src));
+  if (!cy) return 0;
+  const t = cy.meta!.cycling!.land!;
+  const i = me.library.findIndex((c, k) => k >= me.top && c.isLand && c.landTypes.includes(t));
+  me.hand.splice(me.hand.indexOf(cy), 1);
+  toGraveyard(me, [cy], log);
+  if (i >= 0) {
+    const l = me.library.splice(i, 1)[0];
+    shuffleFrom(me);
+    me.hand.push(l);
+    say(log, `${me.name} cicla ${cy.name}: cerca ${l.name}`, [cy.name, l.name]);
+  }
+  return cy.meta!.cycling!.cmc;
+}
+// Le terre di Urza che mancano (né in campo né in mano).
+function tronMissing(me: Player, withHand: boolean): string[] {
+  const have = new Set<string>();
+  for (const l of me.lands) for (const t of l.card?.subtypes ?? []) have.add(t);
+  if (withHand) for (const c of me.hand) if (c.isLand) for (const t of c.subtypes ?? []) have.add(t);
+  const deck = [...me.library.slice(me.top), ...me.hand, ...me.lands.map((l) => l.card!).filter(Boolean)];
+  if (!deck.some((c) => c.meta?.tron)) return [];
+  return ["mine", "power-plant", "tower"].filter((t) => !have.has(t));
+}
+function tronMissingInHand(me: Player): boolean {
+  return tronMissing(me, true).length > 0;
+}
+function pickLand(me: Player): number {
+  const miss = tronMissing(me, true);
+  let first = -1;
+  for (let i = me.top; i < me.library.length; i++) {
+    const c = me.library[i];
+    if (!c.isLand) continue;
+    if (miss.some((t) => (c.subtypes ?? []).includes(t))) return i;
+    if (first < 0) first = i;
+  }
+  return first;
+}
+// Mana extra delle terre di Urza con le altre due in campo.
+function tronBonus(p: Player): number {
+  if (moon()) return 0;
+  const have = new Set<string>();
+  for (const l of p.lands) for (const t of l.card?.subtypes ?? []) have.add(t);
+  let n = 0;
+  for (const l of p.lands) {
+    const tr = l.card?.meta?.tron;
+    if (!tr || (l.enteredTapped && l.enteredThisTurn)) continue;
+    if (tr.needs.every((x) => have.has(x))) n += tr.add;
+  }
+  return n;
+}
+
+// Cicli a mana (Living End: si riempie il cimitero di creature).
+function cycleStep(me: Player, tm: TurnMana, log: Log) {
+  const lend = [...me.hand, ...me.library.slice(me.top)].some((c) => c.meta?.livingEnd);
+  for (let i = me.hand.length - 1; i >= 0; i--) {
+    const c = me.hand[i];
+    const cy = c.meta?.cycling;
+    if (!cy || cy.land) continue;
+    const worth = lend ? c.isCreature : c.cmc > me.lands.length + 2;
+    if (!worth || !canAfford(cy, tm.left, tm.src)) continue;
+    tm.left -= cy.cmc;
+    me.hand.splice(i, 1);
+    const drew = draw(me) ? me.hand[me.hand.length - 1] : null;
+    toGraveyard(me, [c], log);
+    say(log, `${me.name} cicla ${c.name}${drew ? ` e pesca ${drew.name}` : ""}`, drew ? [c.name, drew.name] : [c.name]);
+  }
+  me.manaLeft = tm.left;
+}
+
+// Valore di una cascata (in Living End): creature nel nostro cimitero contro
+// quelle in campo.
+function cascadeValue(c: Profile, me: Player, opp: Player): number {
+  const lib = me.library.slice(me.top);
+  if (!lib.some((x) => x.meta?.livingEnd)) return 0;
+  const gy = (p: Player) => p.graveyard.filter((x) => x.isCreature && !x.isPlaneswalker);
+  const sum = (cs: Profile[]) => cs.reduce((s, x) => s + x.power + x.toughness, 0);
+  const v =
+    sum(gy(me)) - sum(gy(opp)) - me.creatures.reduce((s, x) => s + pw(x) + tg(x), 0) +
+    opp.creatures.reduce((s, x) => s + pw(x) + tg(x), 0);
+  void c;
+  return gy(me).length >= 2 || v > 0 ? v : 0;
+}
+
+// Prima del combattimento: planeswalker (+), Nexus of Becoming, equipaggiamenti, Saga.
+function metaPreCombat(me: Player, opp: Player, tm: TurnMana, log: Log) {
+  for (const c of me.creatures) {
+    const pp = c.p.meta?.pwPlus;
+    if (!pp || c.born === MATCH.turn) continue;
+    c.plus += pp.n;
+    if (pp.gain) gainLife(me, pp.gain);
+    for (let k = 0; k < pp.draw; k++) draw(me);
+    say(log, `${c.p.name} +${pp.n}:${pp.gain ? ` ${me.name} guadagna ${pp.gain} vita` : ""}${pp.draw ? " e pesca una carta" : ""}`, [c.p.name]);
+  }
+  for (const s of me.statics.filter((x) => x.meta?.nexus)) {
+    draw(me);
+    const pick = me.hand
+      .filter((c) => !c.isLand && (c.isCreature || c.types.includes("artifact")) && !c.isPlaneswalker)
+      .sort((a, b) => b.cmc - a.cmc)[0];
+    let made = "";
+    if (pick && pick.cmc >= 3) {
+      me.hand.splice(me.hand.indexOf(pick), 1);
+      const tp: Profile = { ...pick, power: 3, toughness: 3, isCreature: true, isToken: true, types: [...new Set([...pick.types, "artifact", "creature"])] };
+      allyEnters(me, opp, tp, log);
+      me.creatures.push(newCreature(tp, me, true));
+      made = `, esilia ${pick.name} e crea una sua copia 3/3`;
+    }
+    say(log, `${s.name}: ${me.name} pesca una carta${made}`, pick && made ? [s.name, pick.name] : [s.name]);
+  }
+  for (const s of me.statics) {
+    const eq = s.meta?.equip;
+    if (!eq || me.creatures.some((c) => c.gear?.includes(s))) continue;
+    if (tm.left < eq.cost) continue;
+    const t = me.creatures
+      .filter((c) => !c.p.isPlaneswalker && !c.p.defender)
+      .sort((a, b) => Number(!a.sick) - Number(!b.sick) || pw(a) - pw(b))
+      .pop();
+    if (!t || (t.sick && !eq.haste)) continue;
+    tm.left -= eq.cost;
+    me.manaLeft = tm.left;
+    t.gear = [...(t.gear ?? []), s];
+    if (eq.haste) t.sick = false;
+    say(log, `${me.name} equipaggia ${s.name} a ${t.p.name} (${pw(t)}/${tg(t)})`, [s.name, t.p.name]);
+  }
+}
+
+// Mantenimento: Saga di Urza, Deep Space 9, Orim's Chant dell'avversario.
+function metaUpkeep(me: Player, opp: Player, log: Log) {
+  chantStep(opp, me, log);
+  for (const l of me.lands.slice()) {
+    if (!l.card?.meta?.saga) continue;
+    me.sagas ??= new Map();
+    const ch = (me.sagas.get(l) ?? 1) + 1;
+    me.sagas.set(l, ch);
+    const tok: TokenSpec = { n: 1, power: 0, toughness: 0, name: "Pedina Construct", subtypes: ["construct"], flying: false, lifelink: false, colors: [] };
+    artifactToken(me, opp, tok, log, l.card.name, { construct: true });
+    if (ch >= 3) {
+      const i = me.library.findIndex((c, k) => k >= me.top && c.types.includes("artifact") && !c.isLand && c.cmc <= 1);
+      if (i >= 0) {
+        const a = me.library.splice(i, 1)[0];
+        shuffleFrom(me);
+        say(log, `${l.card.name} capitolo III: cerca ${a.name} e lo mette in campo`, [l.card.name, a.name]);
+        resolve(a, me, opp, [], log);
+      }
+      me.lands.splice(me.lands.indexOf(l), 1);
+      me.sagas.delete(l);
+      toGraveyard(me, [l.card], log);
+      say(log, `${me.name} sacrifica ${l.card.name} (ultimo capitolo)`, [l.card.name]);
+    }
+  }
+  for (const s of me.statics) if (s.meta?.topPermanents) topPermanents(me, opp, s, log);
+}
+
+function topPermanents(me: Player, opp: Player, src: Profile, log: Log) {
+  const n = src.meta!.topPermanents!;
+  const got: string[] = [];
+  for (let k = 0; k < n && me.top < me.library.length; k++) {
+    const c = me.library[me.top++];
+    if (c.isLand) {
+      me.lands.push({ colors: c.producedMana, enteredTapped: false, enteredThisTurn: true, basic: c.basic, types: c.landTypes, card: c });
+      got.push(c.name);
+    } else if (c.types.some((t) => PERMANENT_TYPES.has(t))) {
+      resolve(c, me, opp, [], log);
+      got.push(c.name);
+    }
+  }
+  say(log, `${src.name}: ${me.name} esilia le prime ${n} carte e mette in campo ${got.length ? got.join(", ") : "nessun permanente"}`, [src.name, ...got]);
+}
+
+// Effetti "quando entra" delle meccaniche meta (planeswalker −, danni a tutte
+// le creature, terre dal grimorio).
+function metaEffects(p: Profile, me: Player, opp: Player, log: Log, self?: Creature) {
+  const m = p.meta;
+  if (!m) return;
+  if (m.dmgWipe) {
+    for (const pl of [me, opp]) {
+      const dead = pl.creatures.filter((c) => !c.p.isPlaneswalker && tg(c) - c.damage <= m.dmgWipe!);
+      if (!dead.length) continue;
+      pl.creatures = pl.creatures.filter((c) => !dead.includes(c));
+      say(log, `${p.name}: ${m.dmgWipe} danni a ogni creatura, muoiono ${dead.map((c) => c.p.name).join(", ")}`, [p.name]);
+      creaturesLeave(pl, dead, log);
+    }
+    const st = opp.statics.sort((a, b) => b.cmc - a.cmc)[0];
+    if (st && /destroy target noncreature permanent/.test("")) void st;
+  }
+  if (m.rampLands) {
+    let k = 0;
+    for (let i = me.top; i < me.library.length && k < m.rampLands; i++) {
+      const c = me.library[i];
+      if (!c.isLand) continue;
+      me.library.splice(i--, 1);
+      me.lands.push({ colors: c.producedMana, enteredTapped: true, enteredThisTurn: true, basic: c.basic, types: c.landTypes, card: c });
+      k++;
+    }
+    if (k) say(log, `${p.name}: ${me.name} mette in campo ${k} terre dal grimorio`, [p.name]);
+  }
+  if (m.topPermanents && !self) topPermanents(me, opp, p, log);
+  if (self && m.pwMinus) {
+    const pm = m.pwMinus;
+    const parts: string[] = [];
+    if (pm.bounce) {
+      const t = opp.creatures.filter((c) => !c.p.isPlaneswalker).sort((a, b) => threatOf(b.p, opp) + pw(b) - (threatOf(a.p, opp) + pw(a)))[0];
+      if (t) {
+        opp.creatures.splice(opp.creatures.indexOf(t), 1);
+        if (!t.p.isToken) opp.hand.push(t.p);
+        parts.push(`fa tornare in mano ${t.p.name}`);
+      }
+    }
+    if (pm.dmg) {
+      const t = opp.creatures.find((c) => tg(c) - c.damage <= pm.dmg);
+      if (t) {
+        opp.creatures.splice(opp.creatures.indexOf(t), 1);
+        creaturesLeave(opp, [t], log);
+        parts.push(`${pm.dmg} danni uccidono ${t.p.name}`);
+      } else {
+        opp.life -= pm.dmg;
+        parts.push(`${pm.dmg} danni a ${opp.name}`);
+      }
+    }
+    for (let k = 0; k < pm.draw; k++) draw(me);
+    if (pm.draw) parts.push("pesca una carta");
+    if (parts.length) {
+      self.counters += pm.cost;
+      say(log, `${p.name} −${pm.cost}: ${parts.join(", ")}`, [p.name]);
+    }
+  }
+}
+
+// Fine turno: le carte con flashback di Past in Flames non lanciate tornano
+// nel cimitero.
+function metaEndTurn(me: Player, log: Log) {
+  if (!me.flashback?.size) return;
+  const back = me.hand.filter((c) => me.flashback!.has(c));
+  me.hand = me.hand.filter((c) => !me.flashback!.has(c));
+  me.graveyard.push(...back);
+  me.flashback = undefined;
+  if (back.length) detail(log, `${back.length} carte con flashback restano nel cimitero`);
+}
+
+// Punteggio delle magie con meccaniche meta (undefined = valutazione normale).
+function metaScore(c: Profile, me: Player, opp: Player): number | undefined {
+  const m = c.meta;
+  if (!m) return undefined;
+  const storm = stormDeck(me);
+  if (storm && (m.ritual || m.impulse || (c.isSpell && c.draw > 0 && !m.storm)))
+    return me.goOff === MATCH.turn ? (m.ritual ? 52 : 48) : 0;
+  if (m.ritual) {
+    // Rituale: solo se dopo si può lanciare qualcos'altro.
+    const after = MATCH.manaNow - effCost(c, me).cmc + m.ritual;
+    const enables = me.hand.some(
+      (x) => x !== c && !x.isLand && !x.meta?.ritual && effCost(x, me).cmc > MATCH.manaNow && effCost(x, me).cmc <= after,
+    );
+    if (c.draw > 0 && m.ritual >= effCost(c, me).cmc) return 48;
+    return enables ? 52 : 0;
+  }
+  if (m.wish) return me.goOff === MATCH.turn ? 2 : 0;
+  if (m.storm) return c.burn * (stormCount(me) + 1) >= opp.life ? 1000 : me.goOff === MATCH.turn ? 1 : 0;
+  if (m.pastInFlames) return me.graveyard.filter((x) => x.isSpell).length >= 3 ? 50 : 0;
+  if (m.costLess && !c.isCreature) return me.hand.filter((x) => !x.isLand && x !== c).length >= 2 ? 58 : 25;
+  if (m.imprint) return me.hand.some((x) => x.isInstant && !x.isCreature && x.cmc <= 2) ? 55 : 0;
+  if (m.landTutor) return tronMissing(me, true).length > 0 ? 55 : 20;
+  if (m.flurry || m.munitions) return 45;
+  if (m.gyHate && !c.isCreature) return 8;
+  if (m.equip && !c.isCreature) return me.creatures.length > 0 ? 30 : 15;
+  if (m.dmgWipe) {
+    const k = (p: Player) => p.creatures.filter((x) => !x.p.isPlaneswalker && tg(x) - x.damage <= m.dmgWipe!).length;
+    return 30 + (k(opp) - k(me)) * 15;
+  }
+  if (m.rampLands || m.topPermanents || m.nexus) return 70;
+  if (m.cascade) {
+    const v = cascadeValue(c, me, opp);
+    if (v > 0) return 80 + v;
+    // Con Living End nel grimorio la cascata si tiene per quando il cimitero è pieno.
+    if (me.library.slice(me.top).some((x) => x.meta?.livingEnd))
+      return MATCH.turn >= 16 && v >= 0 && c.isCreature ? undefined : 0;
+    return c.isCreature ? undefined : 0;
+  }
+  return undefined;
+}
+
+// Mazzo tempesta: ha un finale con tempesta (Grapeshot) o Wish.
+function stormDeck(me: Player): boolean {
+  return [...me.hand, ...me.library.slice(me.top), ...me.graveyard].some((c) => c.meta?.storm || c.meta?.wish);
+}
+
+// Tempesta: si parte solo se la catena di magie in mano basta per uccidere
+// (rituali per primi, poi le magie più economiche, poi Wish → Grapeshot).
+function stormPlan(me: Player, opp: Player, avail: number, log: Log) {
+  if (!stormDeck(me) || me.goOff === MATCH.turn) return;
+  let m = avail;
+  let storm = stormCount(me);
+  const hand = me.hand.filter((c) => !c.isLand && !c.meta?.storm && !c.meta?.wish && !c.isCreature && !c.meta?.costLess);
+  hand.sort((a, b) => (b.meta?.ritual ?? 0) - effCost(b, me).cmc - ((a.meta?.ritual ?? 0) - effCost(a, me).cmc));
+  let pif = false;
+  for (const c of hand) {
+    const k = effCost(c, me).cmc;
+    if (k > m) continue;
+    if (c.meta?.pastInFlames) {
+      pif = true;
+      continue;
+    }
+    m += (c.meta?.ritual ?? 0) - k;
+    storm++;
+    // Le carte pescate o esiliate (Wrenn's Resolve) allungano la catena.
+    if (c.draw > 0) {
+      storm += c.draw * 0.6;
+      m += c.draw * 0.3;
+    }
+  }
+  if (pif && m >= 4) {
+    storm += 1 + me.graveyard.filter((c) => c.isSpell).length + Math.floor(storm / 2);
+    m -= 4;
+  }
+  const grape = me.hand.find((c) => c.meta?.storm);
+  const wish = me.hand.find((c) => c.meta?.wish);
+  let dmg = 0;
+  if (grape && m >= effCost(grape, me).cmc) dmg = storm + 1;
+  else if (wish && m >= effCost(wish, me).cmc + 1) dmg = storm + 2;
+  if (dmg >= opp.life || (dmg >= opp.life * 0.6 && MATCH.turn >= 16)) {
+    me.goOff = MATCH.turn;
+    say(log, `${me.name} parte con la tempesta: ${Math.floor(dmg)} danni previsti`);
+  }
 }
