@@ -2193,11 +2193,12 @@ function mainPhase(
       // fine del turno avversario.
       if (c.blink && c.isInstant && !c.isCreature) continue;
       // Rimozione istantanea (Fatal Push): si usa nel turno avversario.
-      if (instantRemoval(c)) continue;
+      // (Un "scegli uno" senza bersagli validi si usa per un altro modo.)
+      if (instantRemoval(c) && !(c.meta?.chooseOne && opp.creatures.length > 0 && !opp.creatures.some((t) => canRemove(c, me, t)))) continue;
       // Solitude: meglio tenerla per il lampo / l'evocazione.
       if (c.pitch && c.flash) continue;
       // Leggendaria già in campo: la seconda copia non si lancia.
-      if (c.legendary && me.creatures.some((x) => x.p.name === c.name)) continue;
+      if (c.legendary && (me.creatures.some((x) => x.p.name === c.name) || me.statics.some((x) => x.name === c.name))) continue;
       const avail = manaLeft - reserved + me.treasures;
       MATCH.manaNow = avail;
       let mode = "normal" as "normal" | "dash" | "impending";
@@ -2358,8 +2359,13 @@ function mainPhase(
       checkAscend(me, log);
       continue;
     }
+    if (spell.meta?.xCounters || spell.meta?.xBurn) {
+      MATCH.xPay = Math.max(0, manaLeft - reserved);
+      manaLeft -= MATCH.xPay;
+    }
     const before = new Set(me.creatures);
     resolve(spell, me, opp, myColors, log);
+    MATCH.xPay = 0;
     if (spell.meta?.ritual) {
       me.bonusMana += spell.meta.ritual;
       src.R += spell.meta.ritual;
@@ -2528,6 +2534,7 @@ function flashStep(me: Player, opp: Player, myColors: Color[], log: Log) {
       (c) =>
         c.flash &&
         canAfford(effCost(c, me), me.manaLeft, me.srcLeft) &&
+        !(c.meta?.xCounters && me.manaLeft - effCost(c, me).cmc < 2) &&
         !(c.legendary && me.creatures.some((x) => x.p.name === c.name)),
     );
     if (i === -1)
@@ -2542,8 +2549,13 @@ function flashStep(me: Player, opp: Player, myColors: Color[], log: Log) {
     if (i === -1) return;
     const spell = me.hand.splice(i, 1)[0];
     me.manaLeft -= effCost(spell, me).cmc;
+    if (spell.meta?.xCounters) {
+      MATCH.xPay = Math.max(0, me.manaLeft);
+      me.manaLeft -= MATCH.xPay;
+    }
     say(log, `Fine turno di ${opp.name}, ${me.name} ha mana stappato:`);
     resolve(spell, me, opp, myColors, log);
+    MATCH.xPay = 0;
     me.manaLeft += me.bonusMana;
     me.bonusMana = 0;
   }
@@ -3067,6 +3079,7 @@ function effects(
   log: Log,
   self?: Creature,
 ) {
+  if (p.meta?.chooseOne && !p.meta.modeChosen) return effects(pickMode(p, me, opp), me, opp, log, self);
   const who = self
     ? `${me.name}: ${p.name} entra e`
     : `${me.name} lancia ${p.name}:`;
@@ -3414,6 +3427,8 @@ interface Pending {
 const MATCH = {
   /** Mana ancora disponibile nella fase principale in corso (per i rituali). */
   manaNow: 0,
+  /** Mana speso per X (Wan Shi Tong, Guiding Hydra, Traumatic Critique). */
+  xPay: 0,
   turn: 0,
   inEnd: false,
   pending: [] as Pending[],
@@ -3549,6 +3564,11 @@ function canRemove(spell: Profile, caster: Player, t: Creature): boolean {
   const dr = spell.meta?.dmgRemoval;
   if (dr && left > (gyTypes([caster]) >= 4 || caster.graveyard.filter((x) => x.isSpell).length >= 2 ? dr.delirium : dr.n)) return false;
   if (spell.meta?.monoOnly && (t.p.colors ?? []).length !== 1) return false;
+  if (spell.meta?.nonOutlaw && (t.p.subtypes ?? []).some((x) => OUTLAWS.has(x))) return false;
+  if (spell.meta?.fight) {
+    const f = spell.meta.fight === "self" ? spell.power : Math.max(0, ...caster.creatures.map((c) => pw(c)));
+    if (left > f) return false;
+  }
   const r = spell.removalMv;
   if (!r) return true;
   const max = caster.leftTurn === MATCH.turn ? r.revolt : r.mv;
@@ -4272,14 +4292,15 @@ function combat(att: Player, def: Player, log: Log) {
   }
   // Le creature senza forza (Wall of Omens) e con difensore non attaccano.
   const potential = att.creatures.filter(
-    (c) => !c.sick && !c.tapped && pw(c) > 0 && !c.p.defender,
+    (c) => !c.sick && !c.tapped && pw(c) > 0 && !c.p.defender && (!c.p.isPlaneswalker || !!c.p.meta?.pwCreature),
   );
   if (potential.length === 0) {
     if (att.creatures.length > 0)
       detail(log, `${att.name} non ha creature pronte ad attaccare`);
     return;
   }
-  let blockers = def.creatures.filter((c) => !c.tapped);
+  // I planeswalker non bloccano (Kaito è una creatura solo nel suo turno).
+  let blockers = def.creatures.filter((c) => !c.tapped && !c.p.isPlaneswalker);
   const teamPower = potential.reduce((s, c) => s + hits(c), 0);
   let attackers = potential.filter((a) =>
     shouldAttack(a, blockers, def, potential.length, teamPower),
@@ -4493,6 +4514,14 @@ function combat(att: Player, def: Player, log: Log) {
     if (got.length > 0)
       say(log, `${a.p.name} colpisce: ${att.name} ${got.join(", ")}`, cards);
   }
+  const conn = attackers.filter((a) => !blockOf.has(a) && pw(a) > 0 && !dead.includes(a)).length;
+  if (conn > 0)
+    for (const c of [...att.creatures, ...att.statics.map((x) => ({ p: x }))])
+      if (c.p.meta?.teamHitDraw) {
+        let k = 0;
+        for (; k < conn && draw(att); k++);
+        if (k) say(log, `${c.p.name}: ${att.name} pesca ${k === 1 ? "una carta" : `${k} carte`}`, [c.p.name]);
+      }
   creaturesLeave(
     att,
     dead.filter((c) => c.owner === att),
@@ -5072,6 +5101,53 @@ interface MetaAbilities {
   optLoot?: boolean;
   /** Rianima una creatura di valore ≤ N dal proprio cimitero (Yathan Roadwatcher). */
   reanimMv?: number;
+  // --- Standard ---
+  /** Mana in più da pagare (modo "tiered" scelto, Fire Magic). */
+  extraCost?: number;
+  /** Convergenza (Together as One): pesca, danni e vita = colori. */
+  converge?: boolean;
+  /** Mantenimento: perdi 1 vita e crei un Indizio (Obsessive Pursuit). */
+  upkeepClue?: boolean;
+  /** Mantenimento: crea un Tesoro (Smaug). */
+  upkeepTreasure?: boolean;
+  /** Quando attacca: danni pari ai Tesori (Smaug). */
+  attackTreasureDmg?: boolean;
+  /** "Scegli uno —": si usa un solo modo. */
+  chooseOne?: boolean;
+  modeChosen?: boolean;
+  /** Combatte una creatura (Wolverine, Meltstrider's Resolve). */
+  fight?: "self" | "aura";
+  /** Entra con X segnalini +1/+1 (Wan Shi Tong, Guiding Hydra). */
+  xCounters?: boolean;
+  xDrawHalf?: boolean;
+  /** Un segnalino +1/+1 in più ogni volta (Michelangelo). */
+  counterPlus?: boolean;
+  /** Ouroboroid: a inizio combattimento X segnalini a ogni creatura. */
+  ouro?: boolean;
+  /** Un segnalino +1/+1 a ogni propria creatura (Practiced Offense). */
+  teamCounters?: number;
+  /** Planeswalker +1: crea una pedina. */
+  pwToken?: TokenSpec;
+  /** "Quando una tua creatura fa danno da combattimento a un giocatore, pesca". */
+  teamHitDraw?: boolean;
+  /** Distrugge solo creature non fuorilegge (Shoot the Sheriff). */
+  nonOutlaw?: boolean;
+  /** L'avversario esilia/sacrifica una creatura a sua scelta. */
+  edict?: boolean;
+  /** Crea N Mutageni (segnalino +1/+1 su una creatura). */
+  mutagen?: number;
+  /** The Ooze: {T} crea un Mutageno ogni turno. */
+  oozeTap?: boolean;
+  /** Danni pari a X a qualsiasi bersaglio. */
+  xBurn?: boolean;
+  /** Uldaros Theorix: rilancia gratis una magia dal cimitero. */
+  uldaros?: boolean;
+  /** Superior Spider-Man: entra come copia 4/4 di una creatura in un cimitero. */
+  mindSwap?: boolean;
+  /** Flashback (la carta): un istantaneo o stregoneria del cimitero si rilancia. */
+  flashbackOne?: boolean;
+  /** Planeswalker che nel proprio turno è una creatura (Kaito): può attaccare. */
+  pwCreature?: boolean;
 }
 
 function addMetaAbilities(prof: Profile, card: CardInfo, text: string, all: string[]) {
@@ -5191,6 +5267,7 @@ function addMetaAbilities(prof: Profile, card: CardInfo, text: string, all: stri
     prof.boardwipe = true;
   if (/(?:^|\n)this creature can't be blocked except by three or more creatures/.test(allText)) m.unblockable = true;
   addPioneerAbilities(prof, card, text, all, m);
+  addStandardAbilities(prof, card, text, all, m);
   if (Object.keys(m).length > 0) prof.meta = m;
 }
 
@@ -5249,6 +5326,7 @@ function effCost(
   // X da pagare: Indomitable Creativity (X=1), Lively Dirge (tutti i modi).
   if (c.meta?.creativity) cmc += 1;
   if (c.meta?.dirge) cmc += 3;
+  if (c.meta?.extraCost) cmc += c.meta.extraCost;
   const lp = c.meta?.lifePips ?? 0;
   if (lp > 0 && me.life > 8) {
     pips = {};
@@ -5591,6 +5669,7 @@ function cascadeValue(c: Profile, me: Player, opp: Player): number {
 // Prima del combattimento: planeswalker (+), Nexus of Becoming, equipaggiamenti, Saga.
 function metaPreCombat(me: Player, opp: Player, tm: TurnMana, log: Log) {
   pioneerPreCombat(me, opp, log);
+  standardPreCombat(me, opp, tm, log);
   for (const c of me.creatures) {
     const pp = c.p.meta?.pwPlus;
     if (!pp || c.born === MATCH.turn) continue;
@@ -5657,6 +5736,7 @@ function metaUpkeep(me: Player, opp: Player, log: Log) {
     }
   }
   for (const s of me.statics) if (s.meta?.topPermanents) topPermanents(me, opp, s, log);
+  standardUpkeep(me, log);
 }
 
 function topPermanents(me: Player, opp: Player, src: Profile, log: Log) {
@@ -5681,6 +5761,7 @@ function metaEffects(p: Profile, me: Player, opp: Player, log: Log, self?: Creat
   const m = p.meta;
   if (!m) return;
   pioneerEffects(p, me, opp, log, self);
+  standardEffects(p, me, opp, log, self);
   if (m.dmgWipe) {
     for (const pl of [me, opp]) {
       const dead = pl.creatures.filter((c) => !c.p.isPlaneswalker && tg(c) - c.damage <= m.dmgWipe!);
@@ -5753,6 +5834,8 @@ function metaScore(c: Profile, me: Player, opp: Player): number | undefined {
   if (!m) return undefined;
   const ps = pioneerScore(c, me, opp);
   if (ps !== undefined) return ps;
+  const ss = standardScore(c, me, opp);
+  if (ss !== undefined) return ss;
   const storm = stormDeck(me);
   if (storm && (m.ritual || m.impulse || (c.isSpell && c.draw > 0 && !m.storm)))
     return me.goOff === MATCH.turn ? (m.ritual ? 52 : 48) : 0;
@@ -6186,6 +6269,18 @@ function metaAttack(a: Creature, att: Player, def: Player, log: Log, attackers: 
     att.treasures++;
     detail(log, `${a.p.name}: ${att.name} crea un Tesoro`);
   }
+  if (m.attackTreasureDmg && att.treasures > 0) {
+    const n = att.treasures;
+    const ti = bestBurnTarget(def, n);
+    if (def.life > n && ti >= 0) {
+      const dead = def.creatures.splice(ti, 1)[0];
+      creaturesLeave(def, [dead], log);
+      say(log, `${a.p.name}: ${n} danni uccidono ${dead.p.name}`, [a.p.name, dead.p.name]);
+    } else {
+      def.life -= n;
+      say(log, `${a.p.name}: ${n} danni a ${def.name} (vita ${def.life})`, [a.p.name]);
+    }
+  }
   if (m.attackMill) {
     const n = Math.min(m.attackMill, def.library.length - def.top);
     def.top += n;
@@ -6403,5 +6498,322 @@ function pioneerScore(c: Profile, me: Player, opp: Player): number | undefined {
   if (m.vehicle && !c.isCreature) return 40 + c.power;
   if (m.enchSaga) return 55;
   if (m.untappedLands) return 45;
+  return undefined;
+}
+
+// ---------------------------------------------------------------------------
+// Meccaniche dei mazzi meta (Standard).
+// ---------------------------------------------------------------------------
+const OUTLAWS = new Set(["assassin", "mercenary", "pirate", "rogue", "warlock"]);
+
+function addStandardAbilities(prof: Profile, card: CardInfo, text: string, all: string[], m: MetaAbilities) {
+  const allText = all.join("\n");
+  // Tiered (Fire Magic): si sceglie il modo di mezzo (2 danni, {2} in più).
+  if (/^tiered/m.test(allText)) {
+    const tiers = [...allText.matchAll(/^• \w+ — \{(\d+)\} — [^\n]*deals (\d+) damage to each creature/gm)];
+    const mid = tiers[Math.min(1, tiers.length - 1)];
+    if (mid) {
+      m.dmgWipe = parseInt(mid[2], 10);
+      m.extraCost = parseInt(mid[1], 10) || undefined;
+    }
+  }
+  if (/^converge — target player draws x cards, this deals x damage to any target, and you gain x life/m.test(allText)) {
+    m.converge = true;
+    prof.draw = 3;
+  }
+  const lk = text.match(/look at the top (\w+) cards of your library\. put (\w+) of them into your hand/);
+  if (lk) prof.draw = Math.max(prof.draw, wordNum(lk[2]));
+  const tpd = text.match(/target player draws (\w+) cards/);
+  if (tpd && !m.converge) prof.draw = Math.max(prof.draw, wordNum(tpd[1]));
+  if (/when this enchantment enters and at the beginning of your upkeep, you lose 1 life and create a clue token/.test(allText)) m.upkeepClue = true;
+  if (/(?:^|\n)at the beginning of your upkeep, create a treasure token/.test(allText)) m.upkeepTreasure = true;
+  if (/whenever [a-z ]+ attacks, (?:he|she|it|this creature) deals damage equal to the number of treasures you control to any target/.test(allText)) m.attackTreasureDmg = true;
+  // "Scegli uno —": un solo modo (rimozione se c'è un bersaglio, poi danni, pesca, vita).
+  if (/(?:^|\n)choose one —\n•/.test(allText) && prof.isSpell) m.chooseOne = true;
+  if (/when [a-z ]+ enters, (?:he|she|it|this creature) fights up to one other target creature/.test(allText)) {
+    m.fight = "self";
+    prof.removal = true;
+  }
+  if (/enchanted creature fights up to one target creature an opponent controls/.test(allText)) {
+    m.fight = "aura";
+    prof.removal = true;
+  }
+  const mv = text.match(/(?:destroy|exile) target (?:nonland permanent|creature)(?: an opponent controls)? with mana value (\d+) or less/);
+  if (mv && !prof.removalMv) {
+    prof.removalMv = { mv: parseInt(mv[1], 10), revolt: parseInt(mv[1], 10) };
+    prof.removal = true;
+    if (/additional cost was paid, you gain/.test(text)) prof.lifegain = 0;
+  }
+  if (/when this enters, put x \+1\/\+1 counters on|this creature enters with x \+1\/\+1 counters on it/.test(allText)) {
+    m.xCounters = true;
+    if (/then draw half x cards/.test(allText)) m.xDrawHalf = true;
+  }
+  if (/search your library for up to two artifact, creature, and\/or enchantment cards with mana value 1 or less/.test(allText)) prof.draw = Math.max(prof.draw, 2);
+  if (/if one or more \+1\/\+1 counters would be put on a creature you control, that many plus one/.test(allText)) {
+    m.counterPlus = true;
+    prof.removal = false;
+  }
+  if (/when [a-z ]+ enters, create a mutagen token/.test(allText)) m.mutagen = 1;
+  if (/\{t\}: exile target card from a graveyard\. create a mutagen token/.test(allText)) m.oozeTap = true;
+  if (/at the beginning of combat on your turn, put x \+1\/\+1 counters on each creature you control, where x is this creature's power/.test(allText)) m.ouro = true;
+  if (/^put a \+1\/\+1 counter on each creature target player controls/m.test(text)) {
+    m.teamCounters = 1;
+    prof.removal = false;
+  }
+  if (/deals x damage to any target/.test(text) && prof.isSpell) {
+    m.xBurn = true;
+    prof.burn = 0;
+    if (/draw two cards, then discard a card/.test(text)) {
+      prof.draw = 2;
+      prof.rummage = 1;
+    }
+  }
+  const up = text.match(/deals (\d+) damage to up to one target creature(?: or planeswalker)?/);
+  if (up && !m.dmgRemoval) {
+    m.dmgRemoval = { n: parseInt(up[1], 10), delirium: parseInt(up[1], 10) };
+    prof.removal = true;
+  }
+  const mm = text.match(/target creature gets -(\d+)\/-(\d+) until end of turn/);
+  if (mm && prof.isSpell && !m.dmgRemoval) {
+    m.dmgRemoval = { n: parseInt(mm[2], 10), delirium: parseInt(mm[2], 10) };
+    prof.removal = true;
+  }
+  // Dono a un avversario: la pedina è sua, non nostra.
+  if (/^gift an? /m.test(allText)) prof.makeToken = undefined;
+  if (/^counter target creature spell/m.test(allText) && prof.removal) {
+    prof.removal = false;
+    prof.counter = true;
+  }
+  if (prof.isPlaneswalker && /during your turn, as long as [a-z ,']+ has one or more loyalty counters on (?:him|her|it), (?:he's|she's|it's) a \d+\/\d+/.test(allText)) m.pwCreature = true;
+  if (prof.isPlaneswalker) {
+    const pt = allText.match(/(?:^|\n)\+1: (create [^.]*)/);
+    const t = pt ? parseToken(pt[1]) : undefined;
+    if (t) m.pwToken = t;
+  }
+  if (/whenever a creature you control deals combat damage to a player, draw a card/.test(allText)) m.teamHitDraw = true;
+  if (/destroy target non-outlaw creature/.test(text)) {
+    m.nonOutlaw = true;
+    prof.removal = true;
+  }
+  if (/target opponent exiles a creature they control and their graveyard/.test(text)) {
+    m.edict = true;
+    prof.removal = false;
+  }
+  // Empower Jace N (pedina Jace con −3: pesca): circa una carta ogni 3 fedeltà.
+  const ej = text.match(/empower jace (\d+)/);
+  if (ej) prof.draw = Math.max(prof.draw, Math.floor(parseInt(ej[1], 10) / 3));
+  if (/whenever this creature deals combat damage to a player, choose one —[^]*create a treasure token/.test(allText) && !prof.onHit)
+    prof.onHit = { treasure: 1, draw: 0, exileCast: false };
+  // Creatura "preparata" con il retro istantaneo (Emeritus of Ideation //
+  // Ancestral Recall): conta la creatura e la pescata del retro.
+  if ((card.layout === "prepare" || /enters prepared/.test(allText)) && prof.power > 0) {
+    prof.isCreature = true;
+    prof.isSpell = false;
+    prof.isInstant = false;
+    prof.draw = 3;
+  }
+  if (/^target instant or sorcery card in your graveyard gains flashback until end of turn/m.test(text)) m.flashbackOne = true;
+  if (prof.isPlaneswalker && !m.pwPlus && /(?:^|\n)\+1: surveil 1\. if you put a noncreature, nonland card into your graveyard this way, put that card into your hand/.test(allText))
+    m.pwPlus = { n: 1, draw: 1, gain: 0 };
+  if (/you may have [a-z ]+ enter as a copy of any creature card in a graveyard, except (?:his|her|its) name is [^.]* and (?:he's|she's|it's) a 4\/4/.test(allText)) m.mindSwap = true;
+  if (/if you cast (?:him|her|it), exile up to one target nonland card of each card type from your graveyard\. copy those cards/.test(allText)) {
+    m.uldaros = true;
+    prof.exiles = false;
+  }
+}
+
+// Michelangelo: un segnalino +1/+1 in più.
+const plusBonus = (me: Player) => (me.creatures.some((c) => c.p.meta?.counterPlus) ? 1 : 0);
+
+function addCounters(me: Player, c: Creature, n: number) {
+  if (n > 0) c.plus += n + plusBonus(me);
+}
+
+// "Scegli uno": tiene solo il modo migliore in questo momento.
+function pickMode(p: Profile, me: Player, opp: Player): Profile {
+  const base: Profile = { ...p, meta: { ...p.meta, modeChosen: true } };
+  if (p.removal && opp.creatures.some((t) => canRemove(p, me, t)))
+    return { ...base, burn: 0, draw: 0, lifegain: 0, rummage: 0 };
+  const off = { ...base, removal: false, removalMv: undefined };
+  if (p.burn > 0) return { ...off, draw: 0, lifegain: 0 };
+  if (p.draw > 0 && !(p.lifegain > 0 && me.life < 8)) return { ...off, burn: 0, lifegain: 0 };
+  return { ...off, burn: 0, draw: 0 };
+}
+
+function standardEffects(p: Profile, me: Player, opp: Player, log: Log, self?: Creature) {
+  const m = p.meta!;
+  if (m.converge) {
+    const cols = new Set<Color>();
+    for (const l of me.lands) for (const x of l.colors) cols.add(x);
+    const x = Math.min(5, cols.size + (me.treasures > 0 ? 1 : 0), p.cmc);
+    let k = 0;
+    for (; k < x && draw(me); k++);
+    gainLife(me, x);
+    const ti = bestBurnTarget(opp, x);
+    let hit = `${x} danni a ${opp.name}`;
+    if (opp.life > x && ti >= 0) {
+      const dead = opp.creatures.splice(ti, 1)[0];
+      creaturesLeave(opp, [dead], log);
+      hit = `${x} danni uccidono ${dead.p.name}`;
+    } else opp.life -= x;
+    say(log, `${p.name} (convergenza ${x}): ${me.name} pesca ${k} carte, ${hit}, guadagna ${x} vita`, [p.name]);
+  }
+  if (m.upkeepClue && !self) {
+    me.life -= 1;
+    me.trinkets = (me.trinkets ?? 0) + 1;
+    detail(log, `${p.name}: ${me.name} perde 1 vita e crea un Indizio`);
+  }
+  if (m.xCounters && self) {
+    const x = MATCH.xPay;
+    addCounters(me, self, x);
+    let k = 0;
+    if (m.xDrawHalf) for (; k < Math.floor(x / 2) && draw(me); k++);
+    say(log, `${p.name} entra con ${x} segnalini +1/+1${k ? ` e ${me.name} pesca ${k} carte` : ""}`, [p.name]);
+  }
+  if (m.xBurn && MATCH.xPay > 0) {
+    const x = MATCH.xPay;
+    const ti = bestBurnTarget(opp, x);
+    if (opp.life > x && ti >= 0) {
+      const dead = opp.creatures.splice(ti, 1)[0];
+      creaturesLeave(opp, [dead], log);
+      say(log, `${p.name}: ${x} danni uccidono ${dead.p.name}`, [p.name, dead.p.name]);
+    } else {
+      opp.life -= x;
+      say(log, `${p.name}: ${x} danni a ${opp.name} (vita ${opp.life})`, [p.name]);
+    }
+  }
+  if (m.teamCounters) {
+    const team = me.creatures.filter((c) => !c.p.isPlaneswalker);
+    for (const c of team) addCounters(me, c, m.teamCounters);
+    if (team.length) say(log, `${p.name}: un segnalino +1/+1 su ${team.length} creature di ${me.name}`, [p.name]);
+  }
+  if (m.mutagen && self) {
+    const t = me.creatures.filter((c) => !c.p.isPlaneswalker).sort((a, b) => pw(b) - pw(a))[0];
+    if (t) {
+      addCounters(me, t, m.mutagen);
+      detail(log, `${p.name}: Mutageno, segnalini +1/+1 su ${t.p.name}`);
+    }
+  }
+  if (m.edict && opp.creatures.length > 0) {
+    const t = [...opp.creatures].sort((a, b) => pw(a) + tg(a) - (pw(b) + tg(b)))[0];
+    opp.creatures.splice(opp.creatures.indexOf(t), 1);
+    creaturesLeave(opp, [t], log, true);
+    const g = opp.graveyard.length;
+    opp.graveyard = [];
+    say(log, `${p.name}: ${opp.name} esilia ${t.p.name} e il cimitero (${g} carte)`, [p.name, t.p.name]);
+  }
+  if (m.flashbackOne && !self) {
+    const c = flashbackPick(p, me, opp, 99);
+    if (c) {
+      me.graveyard.splice(me.graveyard.indexOf(c), 1);
+      (me.flashback ??= new Set()).add(c);
+      me.hand.push(c);
+      say(log, `${p.name}: ${me.name} può rilanciare ${c.name} dal cimitero`, [p.name, c.name]);
+    }
+  }
+  if (m.mindSwap && self) {
+    const gy = [...me.graveyard, ...opp.graveyard].filter((c) => c.isCreature && !c.isPlaneswalker && !c.meta?.mindSwap);
+    const best = gy.sort((a, b) => threatOf(b, opp) + b.power + b.toughness - (threatOf(a, opp) + a.power + a.toughness))[0];
+    if (best && threatOf(best, opp) + best.power + best.toughness > 8) {
+      for (const pl of [me, opp]) {
+        const i = pl.graveyard.indexOf(best);
+        if (i >= 0) pl.graveyard.splice(i, 1);
+      }
+      const cp: Profile = { ...best, name: p.name, power: 4, toughness: 4, legendary: true, isToken: false };
+      self.p = cp;
+      say(log, `${p.name} entra come copia di ${best.name} (4/4)`, [p.name, best.name]);
+      if (best.meta && !best.meta.mindSwap) metaEffects(cp, me, opp, log, self);
+    }
+  }
+  if (m.uldaros && self) {
+    const spells = me.graveyard.filter((c) => c.isSpell && !c.isCreature && !c.isLand && c.cmc <= 6);
+    const pick = spells
+      .map((c) => ({ c, s: spellScore(c, me, opp) }))
+      .sort((a, b) => b.s - a.s)[0];
+    if (pick && pick.s > 10) {
+      say(log, `${p.name}: ${me.name} copia ${pick.c.name} dal cimitero e la lancia gratis`, [p.name, pick.c.name]);
+      me.graveyard.splice(me.graveyard.indexOf(pick.c), 1);
+      effects(pick.c, me, opp, log);
+    }
+  }
+}
+
+function flashbackPick(p: Profile, me: Player, opp: Player, mana: number): Profile | undefined {
+  return me.graveyard
+    .filter((c) => c.isSpell && !c.isCreature && c !== p && !c.meta?.flashbackOne && c.cmc <= mana)
+    .map((c) => ({ c, s: spellScore(c, me, opp) }))
+    .filter((x) => x.s > 10)
+    .sort((a, b) => b.s - a.s)[0]?.c;
+}
+
+function standardUpkeep(me: Player, log: Log) {
+  for (const s of [...me.statics, ...me.creatures.map((c) => c.p)]) {
+    const m = s.meta;
+    if (!m) continue;
+    if (m.upkeepClue) {
+      me.life -= 1;
+      me.trinkets = (me.trinkets ?? 0) + 1;
+      detail(log, `${s.name}: ${me.name} perde 1 vita e crea un Indizio`);
+    }
+    if (m.upkeepTreasure) {
+      me.treasures++;
+      detail(log, `${s.name}: ${me.name} crea un Tesoro`);
+    }
+  }
+}
+
+function standardPreCombat(me: Player, opp: Player, tm: TurnMana, log: Log) {
+  // Planeswalker +1 che crea una pedina (Ral).
+  for (const c of me.creatures) {
+    const t = c.p.meta?.pwToken;
+    if (!t || c.born === MATCH.turn) continue;
+    c.plus += 1;
+    makeTokens(me, opp, t, log, `${c.p.name} +1`);
+  }
+  // The Ooze: un Mutageno al turno (serve {1} per usarlo).
+  for (const s of me.statics) {
+    if (!s.meta?.oozeTap || tm.left < 1) continue;
+    const t = me.creatures.filter((c) => !c.p.isPlaneswalker).sort((a, b) => pw(b) - pw(a))[0];
+    if (!t) continue;
+    tm.left -= 1;
+    me.manaLeft = tm.left;
+    addCounters(me, t, 1);
+    detail(log, `${s.name}: Mutageno, segnalini +1/+1 su ${t.p.name}`);
+  }
+  // Ouroboroid: X segnalini a ogni propria creatura (X = sua forza).
+  for (const o of me.creatures.filter((c) => c.p.meta?.ouro)) {
+    const x = pw(o);
+    const team = me.creatures.filter((c) => !c.p.isPlaneswalker);
+    for (const c of team) addCounters(me, c, x);
+    say(log, `${o.p.name}: ${x} segnalini +1/+1 su ogni creatura di ${me.name}`, [o.p.name]);
+  }
+}
+
+function standardScore(c: Profile, me: Player, opp: Player): number | undefined {
+  const m = c.meta!;
+  if (m.chooseOne && !m.modeChosen) return spellScore(pickMode(c, me, opp), me, opp);
+  if (m.xCounters) {
+    const x = MATCH.manaNow - effCost(c, me).cmc;
+    if (x < 2) return 0;
+    return 40 + c.power + c.toughness + 2 * x + (m.xDrawHalf ? 4 * Math.floor(x / 2) : 0) + (c.flash ? 6 : 0);
+  }
+  if (m.xBurn) {
+    const x = MATCH.manaNow - effCost(c, me).cmc;
+    if (x >= opp.life) return 1000;
+    if (x >= 2 && bestBurnTarget(opp, x) >= 0) return 50 + x;
+    return x >= 1 ? 18 + x : 0;
+  }
+  if (m.converge) return 60;
+  if (m.flashbackOne) {
+    const fb = flashbackPick(c, me, opp, MATCH.manaNow - effCost(c, me).cmc);
+    return fb ? Math.max(0, spellScore(fb, me, opp) - 5) : 0;
+  }
+  if (m.edict) return opp.creatures.length > 0 ? 60 + biggest(opp) : 0;
+  if (m.teamCounters && !c.isCreature) {
+    const n = me.creatures.filter((x) => !x.p.isPlaneswalker).length;
+    return n >= 2 ? 30 + 8 * n : 0;
+  }
+  if (m.upkeepClue) return 45;
+  if (m.oozeTap) return me.creatures.length > 0 ? 40 : 20;
   return undefined;
 }
