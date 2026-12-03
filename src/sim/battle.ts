@@ -139,6 +139,11 @@ interface Profile {
   lifelink: boolean;
   deathtouch: boolean;
   vigilance: boolean;
+  /** Attacco improvviso / doppio attacco: infligge danno prima. */
+  firstStrike: boolean;
+  doubleStrike: boolean;
+  /** Ascesa: con 10+ permanenti ottieni la benedizione della città. */
+  ascend: boolean;
   /** Prospero: +1/+1 a ogni magia non creatura lanciata. */
   prowess: boolean;
   /** Rapidità: attacca il turno in cui entra. */
@@ -257,9 +262,15 @@ interface PhaseTrigger {
     toughness: number;
     name: string;
     flying: boolean;
+    lifelink: boolean;
   };
   /** Rivela la prima carta e la metti in mano, perdi vita pari al suo costo (Bob). */
   revealToHand: boolean;
+  /** Solo "se hai guadagnato vita in questo turno" (Ocelot Pride). */
+  ifGained?: boolean;
+  /** "Poi se hai la benedizione della città, per ogni pedina che controlli
+   * entrata in questo turno, crea una pedina copia di essa." */
+  blessingCopy?: boolean;
   loseRevealedCmc: boolean;
 }
 
@@ -271,8 +282,11 @@ function parsePhaseTrigger(line: string): PhaseTrigger | null {
     /^at the beginning of (your|each|each player's|each opponent's|the|that player's) (upkeep|draw step|end step)(?: of [^,]+)?, (.*)$/,
   );
   if (!m) return null;
-  const body = m[3];
-  // Condizioni ("if you control…"): non sappiamo valutarle, meglio non inventare.
+  let body = m[3];
+  // "Se hai guadagnato vita in questo turno": la simulazione lo sa.
+  const gained = body.match(/^if you(?:'ve)? gained (?:life|\d+ or more life) this turn, (.*)$/);
+  if (gained) body = gained[1];
+  // Altre condizioni ("if you control…"): non sappiamo valutarle, meglio non inventare.
   if (/^if /.test(body)) return null;
   const whose: PhaseTrigger["whose"] =
     m[1] === "your" ? "you" : m[1] === "each opponent's" ? "opp" : "each";
@@ -312,6 +326,11 @@ function parsePhaseTrigger(line: string): PhaseTrigger | null {
       ),
     loseRevealedCmc:
       /lose life equal to its (?:mana value|converted mana cost)/.test(body),
+    ifGained: !!gained,
+    blessingCopy:
+      /if you have the city's blessing, for each token you control that entered(?: the battlefield)? this turn, create a token that's a copy of it/.test(
+        body,
+      ),
   };
   const tk = body.match(
     new RegExp(
@@ -331,6 +350,7 @@ function parsePhaseTrigger(line: string): PhaseTrigger | null {
       toughness: parseInt(tk[3], 10),
       name: `Pedina ${kind || "creatura"}`,
       flying: /^ with [^.]*flying/.test(tk[5]),
+      lifelink: /^ with [^.]*lifelink/.test(tk[5]),
     };
   }
   const any =
@@ -571,6 +591,9 @@ function profileOf(card: CardInfo): Profile {
     lifelink: isCreature && kw(all, "lifelink"),
     deathtouch: isCreature && kw(all, "deathtouch"),
     vigilance: isCreature && kw(all, "vigilance"),
+    firstStrike: isCreature && kw(all, "first strike"),
+    doubleStrike: isCreature && kw(all, "double strike"),
+    ascend: all.some((l) => /^ascend\b/.test(l)),
     phaseTrig: all
       .map(parsePhaseTrigger)
       .filter((x): x is PhaseTrigger => x !== null),
@@ -729,6 +752,7 @@ function tokenProfile(
   power: number,
   toughness: number,
   flying: boolean,
+  lifelink = false,
 ): Profile {
   return {
     name,
@@ -755,9 +779,12 @@ function tokenProfile(
     onAllyEnterDrain: 0,
     flying,
     reach: false,
-    lifelink: false,
+    lifelink,
     deathtouch: false,
     vigilance: false,
+    firstStrike: false,
+    doubleStrike: false,
+    ascend: false,
     prowess: false,
     haste: false,
     flash: false,
@@ -840,6 +867,8 @@ interface Creature {
   exiledWith?: Profile[];
   /** Rianimata da Emperor: sacrificata a fine turno (esiliata: finalità). */
   leavesAtEnd?: boolean;
+  /** Mezzo-turno in cui è entrata (MATCH.turn). */
+  born: number;
 }
 // Forza/costituzione base: i "goyf" contano i tipi di carta nel cimitero.
 const basePw = (c: Creature) =>
@@ -884,6 +913,7 @@ function newCreature(p: Profile, owner: Player, sick: boolean): Creature {
     counters: p.minusCounters,
     plus: 0,
     owner,
+    born: MATCH.turn,
   };
 }
 
@@ -1196,6 +1226,10 @@ interface Player {
   /** Mana extra di questo momento (una terra stappata da Flickerwisp). */
   bonusMana: number;
   graveyard: Profile[];
+  /** Ultimo mezzo-turno in cui ha guadagnato vita (MATCH.turn). */
+  gainedTurn: number;
+  /** Benedizione della città (Ascesa): resta per tutta la partita. */
+  blessing: boolean;
   foe?: Player;
 }
 
@@ -1281,7 +1315,43 @@ function newPlayer(
     rng,
     bonusMana: 0,
     graveyard: [],
+    gainedTurn: -1,
+    blessing: false,
   };
+}
+
+// Guadagna vita (e ricorda il turno: "se hai guadagnato vita in questo turno").
+function gainLife(p: Player, n: number) {
+  if (n <= 0) return;
+  p.life += n;
+  p.gainedTurn = MATCH.turn;
+}
+
+// Permanenti controllati (terre, creature, artefatti/incantesimi in campo).
+function permanents(p: Player): number {
+  return (
+    p.lands.length +
+    p.creatures.length +
+    p.statics.length +
+    p.manaPerms.length +
+    p.baubles.length
+  );
+}
+
+// Ascesa: con un permanente con ascesa e 10+ permanenti si ottiene la
+// benedizione della città, per il resto della partita.
+function checkAscend(p: Player, log: Log) {
+  if (p.blessing || permanents(p) < 10) return;
+  const src = [...p.statics, ...p.creatures.map((c) => c.p)].find(
+    (x) => x.ascend,
+  );
+  if (!src) return;
+  p.blessing = true;
+  say(
+    log,
+    `${p.name} ottiene la benedizione della città (${permanents(p)} permanenti, ${src.name})`,
+    [src.name],
+  );
 }
 
 // Pesca; ritorna false se il mazzo è finito (deck out).
@@ -1384,12 +1454,20 @@ function phaseTriggers(
 ) {
   for (const owner of [active, other]) {
     const foe = owner === active ? other : active;
+    checkAscend(owner, log);
     const sources = [...owner.statics, ...owner.creatures.map((c) => c.p)];
     for (const src of sources)
       for (const t of src.phaseTrig) {
         if (t.when !== when) continue;
         if (t.whose === "you" && owner !== active) continue;
         if (t.whose === "opp" && owner === active) continue;
+        if (t.ifGained && owner.gainedTurn !== MATCH.turn) {
+          detail(
+            log,
+            `${src.name}: ${owner.name} non ha guadagnato vita in questo turno, niente effetto`,
+          );
+          continue;
+        }
         const mine: string[] = []; // effetti su chi controlla la carta
         const others: string[] = []; // effetti sull'altro giocatore
         const on = (p: Player, txt: string) =>
@@ -1415,7 +1493,7 @@ function phaseTriggers(
             on(active, `pesca ${k === 1 ? "una carta" : `${k} carte`}`);
         }
         if (t.gain > 0) {
-          owner.life += t.gain;
+          gainLife(owner, t.gain);
           on(owner, `guadagna ${t.gain} vita`);
         }
         if (t.loseSelf > 0) {
@@ -1436,6 +1514,7 @@ function phaseTriggers(
             t.token.power,
             t.token.toughness,
             t.token.flying,
+            t.token.lifelink,
           );
           for (let k = 0; k < t.token.n; k++) {
             allyEnters(owner, foe, tp, log);
@@ -1445,6 +1524,24 @@ function phaseTriggers(
             owner,
             `crea ${t.token.n > 1 ? `${t.token.n} ` : ""}${t.token.name} ${t.token.power}/${t.token.toughness}`,
           );
+        }
+        if (t.blessingCopy) {
+          checkAscend(owner, log);
+          if (owner.blessing) {
+            // Le pedine entrate in questo turno (copie create ora escluse).
+            const fresh = owner.creatures.filter(
+              (c) => c.p.isToken && c.born === MATCH.turn,
+            );
+            for (const c of fresh) {
+              allyEnters(owner, foe, c.p, log);
+              owner.creatures.push(newCreature(c.p, owner, true));
+            }
+            if (fresh.length > 0)
+              on(
+                owner,
+                `copia ${fresh.length === 1 ? "la pedina entrata" : `le ${fresh.length} pedine entrate`} in questo turno (benedizione della città)`,
+              );
+          }
         }
         if (mine.length + others.length > 0) {
           const parts = [
@@ -1709,7 +1806,7 @@ function allyEnters(me: Player, opp: Player, entering: Profile, log: Log) {
   const sources = [...me.statics, ...me.creatures.map((c) => c.p)];
   for (const src of sources) {
     if (src.onAllyEnterGain > 0) {
-      me.life += src.onAllyEnterGain;
+      gainLife(me, src.onAllyEnterGain);
       say(
         log,
         `${me.name} guadagna ${src.onAllyEnterGain} vita (${src.name}: entra ${entering.name})`,
@@ -2255,14 +2352,15 @@ function resolve(
     say(log, `${me.name} rilancia ${spell.name} (rimbalzo)`, [spell.name]);
   }
   effects(spell, me, opp, log);
-  if (
-    !spell.isSpell &&
-    (spell.onAllyEnterGain > 0 ||
-      spell.onAllyEnterDrain > 0 ||
-      spell.phaseTrig.length > 0)
-  ) {
+  if (!spell.isSpell) {
+    // Resta in campo (conta per l'ascesa); con trigger li attiva poi.
     me.statics.push(spell);
-    say(log, `${me.name} lancia ${spell.name}`, [spell.name]);
+    if (
+      spell.onAllyEnterGain > 0 ||
+      spell.onAllyEnterDrain > 0 ||
+      spell.phaseTrig.length > 0
+    )
+      say(log, `${me.name} lancia ${spell.name}`, [spell.name]);
   }
   if (spell.rebound && !fromRebound) me.rebound.push(spell);
   else if (spell.isSpell) toGraveyard(me, [spell], log);
@@ -2399,7 +2497,7 @@ function effects(
     ]);
   }
   if (p.lifegain > 0) {
-    me.life += p.lifegain;
+    gainLife(me, p.lifegain);
     say(log, `${me.name} guadagna ${p.lifegain} vita (${p.name})`, [p.name]);
   }
   if (p.selfLoss > 0) {
@@ -2682,9 +2780,52 @@ function saveWithBlink(
 // Può `b` bloccare `a`? (volare: solo creature con volare o raggiungere)
 const canBlock = (b: Creature, a: Creature) =>
   !flies(a) || flies(b) || b.p.reach;
-// `x` uccide `y` in combattimento? (tocco letale: basta 1 danno)
-const kills = (x: Creature, y: Creature) =>
-  pw(x) > 0 && (x.p.deathtouch || pw(x) >= tg(y) - y.damage);
+// Danno di un attaccante non bloccato (doppio attacco: due volte).
+const hits = (a: Creature) => pw(a) * (a.p.doubleStrike ? 2 : 1);
+
+// Scontro tra attaccante e bloccante con attacco improvviso / doppio attacco:
+// chi colpisce per primo e uccide non subisce danni.
+function duel(a: Creature, b: Creature) {
+  const first = (c: Creature) => c.p.firstStrike || c.p.doubleStrike;
+  const regular = (c: Creature) => !first(c) || c.p.doubleStrike;
+  const taken = new Map<Creature, number>([
+    [a, 0],
+    [b, 0],
+  ]);
+  const dealt = new Map<Creature, number>([
+    [a, 0],
+    [b, 0],
+  ]);
+  const deadly = new Map<Creature, boolean>([
+    [a, false],
+    [b, false],
+  ]);
+  const dies = (c: Creature) =>
+    deadly.get(c)! || taken.get(c)! >= tg(c) - c.damage;
+  const strike = (x: Creature, y: Creature) => {
+    const n = Math.max(0, pw(x));
+    if (n === 0) return;
+    taken.set(y, taken.get(y)! + n);
+    dealt.set(x, dealt.get(x)! + n);
+    if (x.p.deathtouch) deadly.set(y, true);
+  };
+  // Primo passo: solo chi ha attacco improvviso o doppio attacco.
+  if (first(a)) strike(a, b);
+  if (first(b)) strike(b, a);
+  const aDeadFirst = dies(a);
+  const bDeadFirst = dies(b);
+  // Secondo passo: i sopravvissuti senza attacco improvviso (o con doppio).
+  if (!aDeadFirst && regular(a)) strike(a, b);
+  if (!bDeadFirst && regular(b)) strike(b, a);
+  return {
+    aDies: dies(a),
+    bDies: dies(b),
+    aDealt: dealt.get(a)!,
+    bDealt: dealt.get(b)!,
+    aTaken: taken.get(a)!,
+    bTaken: taken.get(b)!,
+  };
+}
 
 function shouldAttack(
   a: Creature,
@@ -2698,7 +2839,10 @@ function shouldAttack(
   // un bloccante uccide A e sopravvive? allora è un attacco svantaggioso
   const able = blockers.filter((b) => canBlock(b, a));
   if (able.length === 0) return true; // nessuno può bloccarla (es. volare)
-  const badBlock = able.some((b) => kills(b, a) && !kills(a, b));
+  const badBlock = able.some((b) => {
+    const d = duel(a, b);
+    return d.aDies && !d.bDies;
+  });
   if (!badBlock) return true; // attacco sicuro
   // rischioso: attacca solo se possiamo sommergere i bloccanti (più attaccanti)
   return teamCount > blockers.length;
@@ -2715,7 +2859,7 @@ function combat(att: Player, def: Player, log: Log) {
     return;
   }
   let blockers = def.creatures.filter((c) => !c.tapped);
-  const teamPower = potential.reduce((s, c) => s + pw(c), 0);
+  const teamPower = potential.reduce((s, c) => s + hits(c), 0);
   let attackers = potential.filter((a) =>
     shouldAttack(a, blockers, def, potential.length, teamPower),
   );
@@ -2755,10 +2899,11 @@ function combat(att: Player, def: Player, log: Log) {
 
   // 1) blocchi favorevoli: uccidi l'attaccante e sopravvivi
   for (const a of sorted) {
-    const b = blockers.find(
-      (x) =>
-        !usedBlocker.has(x) && canBlock(x, a) && kills(x, a) && !kills(a, x),
-    );
+    const b = blockers.find((x) => {
+      if (usedBlocker.has(x) || !canBlock(x, a)) return false;
+      const d = duel(a, x);
+      return d.aDies && !d.bDies;
+    });
     if (b) {
       usedBlocker.add(b);
       blockOf.set(a, b);
@@ -2766,12 +2911,12 @@ function combat(att: Player, def: Player, log: Log) {
   }
   // 2) chump se il danno non bloccato è letale
   let unblocked = sorted.filter((a) => !blockOf.has(a));
-  let dmg = unblocked.reduce((s, a) => s + pw(a), 0);
+  let dmg = unblocked.reduce((s, a) => s + hits(a), 0);
   if (dmg >= def.life) {
     const avail = blockers
       .filter((b) => !usedBlocker.has(b))
       .sort((a, b) => pw(a) + tg(a) - (pw(b) + tg(b)));
-    const bigFirst = [...unblocked].sort((a, b) => pw(b) - pw(a));
+    const bigFirst = [...unblocked].sort((a, b) => hits(b) - hits(a));
     for (const a of bigFirst) {
       if (dmg < def.life) break;
       const bi = avail.findIndex((x) => canBlock(x, a));
@@ -2779,7 +2924,7 @@ function combat(att: Player, def: Player, log: Log) {
       const b = avail.splice(bi, 1)[0];
       usedBlocker.add(b);
       blockOf.set(a, b);
-      dmg -= pw(a);
+      dmg -= hits(a);
     }
   }
 
@@ -2791,20 +2936,21 @@ function combat(att: Player, def: Player, log: Log) {
   for (const a of attackers) {
     const b = blockOf.get(a);
     if (b) {
-      if (kills(a, b)) dead.push(b);
-      if (kills(b, a)) dead.push(a);
-      b.damage += pw(a);
-      a.damage += pw(b);
-      if (a.p.lifelink) attLink += pw(a);
-      if (b.p.lifelink) defLink += pw(b);
+      const d = duel(a, b);
+      if (d.bDies) dead.push(b);
+      if (d.aDies) dead.push(a);
+      b.damage += d.bTaken;
+      a.damage += d.aTaken;
+      if (a.p.lifelink) attLink += d.aDealt;
+      if (b.p.lifelink) defLink += d.bDealt;
     } else {
-      faceDamage += pw(a);
-      if (a.p.lifelink) attLink += pw(a);
+      faceDamage += hits(a);
+      if (a.p.lifelink) attLink += hits(a);
     }
   }
   if (faceDamage > 0) def.life -= faceDamage;
-  att.life += attLink;
-  def.life += defLink;
+  gainLife(att, attLink);
+  gainLife(def, defLink);
   att.creatures = att.creatures.filter((c) => !dead.includes(c));
   def.creatures = def.creatures.filter((c) => !dead.includes(c));
   if (log.on) {
@@ -2993,6 +3139,7 @@ function playMatch(
     const tm = startTurnMana(me, opp, log);
     evokeStep(me, opp, tm, log);
     mainPhase(me, opp, myColors, log, tm, false);
+    checkAscend(me, log);
     if ((end = over())) return end;
     cycleForLife(me, log);
     // Con Moonshadow in campo la fetch si sacrifica subito: un'altra carta
@@ -3032,6 +3179,7 @@ function playMatch(
     }
     enterPhase(log, "main2");
     mainPhase(me, opp, myColors, log, tm, true);
+    checkAscend(me, log);
     if ((end = over())) return end;
 
     // Sottofase finale: trigger, lampo dell'avversario, poi finiscono i
