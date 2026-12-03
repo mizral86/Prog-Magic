@@ -7789,3 +7789,53 @@ button.primary.danger {
     animation: none;
   }
 }
+
+/* Tasto "Gira": retro delle bifronti e carte flip ruotate. */
+.card-face-wrap {
+  position: relative;
+}
+.card-face-img {
+  transition: transform 0.35s ease;
+  animation: card-face-in 0.3s ease;
+}
+.card-face-img.card-rotated {
+  transform: rotate(180deg);
+  animation: none;
+}
+@keyframes card-face-in {
+  from {
+    transform: perspective(800px) rotateY(80deg);
+    opacity: 0.4;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+.card-flip-btn {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.68);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  z-index: 2;
+}
+.card-flip-btn:hover {
+  background: rgba(0, 0, 0, 0.82);
+}
+.card-zoom-flip {
+  left: 50%;
+  bottom: calc(max(14px, env(safe-area-inset-bottom)) + 30px);
+  transform: translateX(-50%);
+  padding: 8px 16px;
+  font-size: 15px;
+}

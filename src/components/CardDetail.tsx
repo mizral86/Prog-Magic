@@ -10,6 +10,7 @@ import { ManaCost } from "./ManaSymbol";
 import { findSimilar, SimilarResult } from "../similar";
 import { AddToDeckBox } from "./AddToDeckBox";
 import { CardRulings } from "./CardRulings";
+import { CardFaces, faceSrc, FlipButton, flipClass, useCardFaces } from "./CardFaces";
 
 interface CardDetailProps {
   card: CardInfo;
@@ -87,6 +88,10 @@ function CardDetailView({
   const [printings, setPrintings] = useState<CardInfo[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [zoomOpen, setZoomOpen] = useState(false);
+  // Retro delle bifronti / carta flip girata.
+  const faces = useCardFaces(shown);
+  const [flipped, setFlipped] = useState(false);
+  useEffect(() => setFlipped(false), [shown]);
   const [similarLoading, setSimilarLoading] = useState(false);
   const [similarError, setSimilarError] = useState<string | null>(null);
   const similarRef = useRef<HTMLDivElement>(null);
@@ -175,16 +180,24 @@ function CardDetailView({
         <div className="detail">
           <div className="detail-img">
             {shown.imageUrl ? (
-              <button
-                type="button"
-                className="detail-zoom-btn"
-                onClick={() => setZoomOpen(true)}
-                aria-label="Ingrandisci la carta"
-                title="Tocca per ingrandire"
-              >
-                <img src={shown.imageUrl} alt={shown.name} />
-                <span className="zoom-hint" aria-hidden="true">⤢ Ingrandisci</span>
-              </button>
+              <div className="card-face-wrap">
+                <button
+                  type="button"
+                  className="detail-zoom-btn"
+                  onClick={() => setZoomOpen(true)}
+                  aria-label="Ingrandisci la carta"
+                  title="Tocca per ingrandire"
+                >
+                  <img
+                    key={flipped ? "back" : "front"}
+                    className={`card-face-img ${flipClass(faces, flipped)}`}
+                    src={faceSrc(shown, faces, flipped)}
+                    alt={flipped && faces.backName ? faces.backName : shown.name}
+                  />
+                  <span className="zoom-hint" aria-hidden="true">⤢ Ingrandisci</span>
+                </button>
+                <FlipButton faces={faces} flipped={flipped} onFlip={() => setFlipped((f) => !f)} />
+              </div>
             ) : (
               <div className="no-img">{shown.name}</div>
             )}
@@ -448,8 +461,11 @@ function CardDetailView({
       </div>
       {zoomOpen && shown.imageUrl && (
         <CardZoom
-          src={shown.imageLargeUrl ?? shown.imageUrl}
-          alt={shown.name}
+          src={faceSrc(shown, faces, flipped, true) ?? shown.imageUrl}
+          alt={flipped && faces.backName ? faces.backName : shown.name}
+          faces={faces}
+          flipped={flipped}
+          onFlip={() => setFlipped((f) => !f)}
           onClose={() => setZoomOpen(false)}
         />
       )}
@@ -475,10 +491,16 @@ function PriceTag({ label, card }: { label: string; card: CardInfo }) {
 function CardZoom({
   src,
   alt,
+  faces,
+  flipped,
+  onFlip,
   onClose,
 }: {
   src: string;
   alt: string;
+  faces: CardFaces;
+  flipped: boolean;
+  onFlip: () => void;
   onClose: () => void;
 }) {
   const [zoomed, setZoomed] = useState(false);
@@ -520,8 +542,16 @@ function CardZoom({
       aria-label={`${alt} ingrandita`}
     >
       <div className={`card-zoom-box${zoomed ? " zoomed" : ""}`}>
-        <img src={src} alt={alt} onClick={toggle} draggable={false} />
+        <img
+          key={flipped ? "back" : "front"}
+          className={`card-face-img ${flipClass(faces, flipped)}`}
+          src={src}
+          alt={alt}
+          onClick={toggle}
+          draggable={false}
+        />
       </div>
+      <FlipButton faces={faces} flipped={flipped} onFlip={onFlip} className="card-zoom-flip" />
       <button
         type="button"
         className="card-zoom-close"

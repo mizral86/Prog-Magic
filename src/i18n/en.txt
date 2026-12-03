@@ -1598,3 +1598,9 @@ Nascondi dettagli ⇒ Hide details
 Esegui supabase/feedback.sql per attivare le segnalazioni. ⇒ Run supabase/feedback.sql to turn on reports.
 Invio non disponibile su questa installazione. ⇒ Sending isn't available on this installation.
 La raccolta delle segnalazioni non è ancora attiva (manca feedback.sql). ⇒ Report collection isn't active yet (feedback.sql is missing).
+Ruota la carta ⇒ Rotate the card
+Mostra il fronte ⇒ Show the front
+Mostra il retro ⇒ Show the back
+Ruota ⇒ Rotate
+Fronte ⇒ Front
+Retro ⇒ Back
