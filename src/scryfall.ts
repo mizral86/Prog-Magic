@@ -223,7 +223,7 @@ function fetchColors(
   );
 }
 
-function toCardInfo(card: ScryCard): CardInfo {
+export function toCardInfo(card: ScryCard): CardInfo {
   const front = card.card_faces?.[0];
   const typeLine = card.type_line ?? front?.type_line ?? "";
   const manaCost = card.mana_cost ?? front?.mana_cost ?? "";
