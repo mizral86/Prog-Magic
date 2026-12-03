@@ -77,7 +77,42 @@ export function DeckEditor({ deckId, onBack }: { deckId: string; onBack: () => v
       /* ignora */
     }
   };
+  const [sort, setSortState] = useState<SortBy>(() => {
+    try {
+      const s = localStorage.getItem(SORT_KEY);
+      return s === "cmc" || s === "name" ? s : "type";
+    } catch {
+      return "type";
+    }
+  });
+  const setSort = (s: SortBy) => {
+    setSortState(s);
+    try {
+      localStorage.setItem(SORT_KEY, s);
+    } catch {
+      /* ignora */
+    }
+  };
   const [coverOpen, setCoverOpen] = useState(false);
+  // Ordine delle carte come nella lista (main, side, maybe; gruppi e
+  // ordinamento scelti): serve per passare alla carta precedente/successiva.
+  const order = useMemo(
+    () =>
+      deck
+        ? BOARDS.flatMap((b) =>
+            groupCards(
+              deck.cards.filter((c) => c.board === b),
+              sort,
+            ).flatMap((g) => g.cards),
+          )
+        : [],
+    [deck, sort],
+  );
+  const sheetIdx = sheet ? order.findIndex((c) => c.id === sheet.id && c.board === sheet.board) : -1;
+  const goTo = (i: number) => {
+    const c = order[i];
+    if (c) setSheet({ id: c.id, board: c.board });
+  };
   const stats = useMemo(() => (deck ? deckStats(deck) : null), [deck]);
 
   // Mazzi creati con versioni precedenti: si scaricano una volta da Scryfall
@@ -195,7 +230,7 @@ export function DeckEditor({ deckId, onBack }: { deckId: string; onBack: () => v
         ))}
       </nav>
 
-      {tab === "cards" && <CardsTab deck={deck} onOpen={(c) => setSheet({ id: c.id, board: c.board })} />}
+      {tab === "cards" && <CardsTab deck={deck} sort={sort} setSort={setSort} onOpen={(c) => setSheet({ id: c.id, board: c.board })} />}
       {tab === "stats" && <DeckStatsTab deck={deck} enrichBusy={enrichBusy} />}
       {tab === "games" && <DeckMatchesTab deck={deck} />}
       {tab === "info" && (
@@ -209,6 +244,9 @@ export function DeckEditor({ deckId, onBack }: { deckId: string; onBack: () => v
           board={sheet.board}
           onMoved={(id, board) => setSheet({ id, board })}
           onClose={() => setSheet(null)}
+          pos={sheetIdx >= 0 ? { index: sheetIdx, total: order.length } : undefined}
+          onPrev={sheetIdx > 0 ? () => goTo(sheetIdx - 1) : undefined}
+          onNext={sheetIdx >= 0 && sheetIdx < order.length - 1 ? () => goTo(sheetIdx + 1) : undefined}
         />
       )}
       {coverOpen && <CoverPicker deck={deck} onClose={() => setCoverOpen(false)} />}
@@ -244,24 +282,18 @@ async function refreshDeckPrices(deck: SavedDeck): Promise<Map<string, DeckCard[
 type SortBy = "type" | "cmc" | "name";
 const SORT_KEY = "pm.deckSort";
 
-function CardsTab({ deck, onOpen }: { deck: SavedDeck; onOpen: (c: DeckCard) => void }) {
+function CardsTab({
+  deck,
+  sort,
+  setSort,
+  onOpen,
+}: {
+  deck: SavedDeck;
+  sort: SortBy;
+  setSort: (s: SortBy) => void;
+  onOpen: (c: DeckCard) => void;
+}) {
   const [searchOpen, setSearchOpen] = useState(deck.cards.length === 0);
-  const [sort, setSortState] = useState<SortBy>(() => {
-    try {
-      const s = localStorage.getItem(SORT_KEY);
-      return s === "cmc" || s === "name" ? s : "type";
-    } catch {
-      return "type";
-    }
-  });
-  const setSort = (s: SortBy) => {
-    setSortState(s);
-    try {
-      localStorage.setItem(SORT_KEY, s);
-    } catch {
-      /* ignora */
-    }
-  };
   const collection = useCollection();
   const owned = useMemo(() => ownedByName(collection.entries), [collection.entries]);
   const need = useMemo(() => neededByName(deck), [deck]);
