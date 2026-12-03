@@ -153,6 +153,61 @@ interface Profile {
   /** "Ogni volta che attacchi, puoi pagare N energia": segnalini +1/+1 e
    * volare su una creatura attaccante (Guide of Souls). */
   attackEnergy?: { cost: number; plus: number; flying: boolean };
+  /** Sottotipi (Cat, Warrior, Avatar…), dal tipo della carta. */
+  subtypes?: string[];
+  /** Colori della carta (per "permanente rosso", "carta bianca"). */
+  colors?: Color[];
+  /** "Quando entra" / alla risoluzione crea pedine creatura. */
+  makeToken?: TokenSpec;
+  /** Bifronte modale con retro terra: la faccia magia (Witch Enchanter). */
+  spellSide?: Profile;
+  /** Terra che entra tappata salvo condizioni (Arena of Glory, Courtyard). */
+  tappedUnless?: { types: string[]; maxOtherLands: number };
+  /** Scatto (Ragavan): costo alternativo, rapidità, torna in mano. */
+  dash?: { cmc: number; pips: Partial<Record<Color, number>> };
+  /** Mobilitare N: quando attacca crea N guerrieri 1/1 tappati e attaccanti. */
+  mobilize?: number;
+  /** "I tuoi avversari non possono lanciare magie durante il tuo turno". */
+  silenceOpp?: boolean;
+  /** Sacrificalo: gli avversari non lanciano magie non creatura (Ranger-Captain). */
+  sacSilence?: boolean;
+  /** "Sacrifica una creatura: 1 danno a qualsiasi bersaglio" (Goblin Bombardment). */
+  sacDamage?: number;
+  /** Quando altri Gatti muoiono si trasforma in planeswalker (Ajani). */
+  catFlip?: { loyalty: number };
+  /** "Quando entra o attacca, scegli uno" (Captain Kirk). */
+  modal?: {
+    loot: boolean;
+    token?: TokenSpec;
+    teamPump: number;
+    allIfEmpty: boolean;
+  };
+  /** Pedine per ogni carta non terra scartata (Seasoned Pyromancer). */
+  rummageTokens?: TokenSpec;
+  /** Dal cimitero: paga ed esilia per creare pedine (Seasoned Pyromancer). */
+  gyTokens?: { cmc: number; pips: Partial<Record<Color, number>>; token: TokenSpec };
+  /** Danni a una creatura = N × creature che controlli (Thraben Charm). */
+  scaledDamage?: number;
+  /** Distrugge un incantesimo / artefatto avversario. */
+  destroyEnch?: { artifacts: boolean };
+  /** Terre non base diventano Montagne (Blood Moon). */
+  bloodMoon?: boolean;
+  /** Attiva {2}{W},{T}: guerrieri 1/1 quando attacchi (Dalkovan Encampment). */
+  encamp?: { cmc: number; n: number };
+  /** {R},{T}, stremare: la creatura lanciata ha rapidità (Arena of Glory). */
+  arena?: boolean;
+  /** Evocare esiliando una carta del colore dalla mano (Solitude). */
+  pitch?: Color;
+  /** La rimozione fa guadagnare vita al controllore pari alla forza (Solitude). */
+  removalLife?: boolean;
+  /** Rimozione limitata per valore di mana (Fatal Push: 2, con rivolta 4). */
+  removalMv?: { mv: number; revolt: number };
+  /** Imminente: costo ridotto, entra con N segnalini tempo (Overlord). */
+  impending?: { n: number; cmc: number; pips: Partial<Record<Color, number>> };
+  /** Quando entra o attacca: macina N e riprendi una creatura dal cimitero. */
+  millReturn?: number;
+  /** Il nome usato nel testo per sé stessa (planeswalker trasformato). */
+  backName?: string;
   /** "Quando infligge danno da combattimento a un giocatore" (Ragavan):
    * Tesori, pescate, esilia la prima carta avversaria e puoi lanciarla. */
   onHit?: { treasure: number; draw: number; exileCast: boolean };
@@ -237,6 +292,64 @@ interface Profile {
   /** Lo stesso quando attacca (Phelia). */
   attackTempExile?: TempExile;
 }
+
+interface TokenSpec {
+  n: number;
+  power: number;
+  toughness: number;
+  name: string;
+  subtypes: string[];
+  flying: boolean;
+  lifelink: boolean;
+  colors: Color[];
+  /** Entrano tappate e attaccanti. */
+  attacking?: boolean;
+}
+
+const COLOR_OF: Record<string, Color> = {
+  white: "W",
+  blue: "U",
+  black: "B",
+  red: "R",
+  green: "G",
+};
+// "create two 1/1 red Warrior creature tokens…" → pedine.
+function parseToken(text: string): TokenSpec | undefined {
+  const tk = text.match(
+    new RegExp(
+      `(?<!for each [^.]*)create ${NUM} (tapped )?(\\d+)/(\\d+) ([a-z ]+?) (?:artifact )?creature tokens?([^.]*)`,
+    ),
+  );
+  if (!tk) return undefined;
+  const words = tk[5].trim().split(/\s+/);
+  const colors = words.filter((w) => COLOR_OF[w]).map((w) => COLOR_OF[w]);
+  const kinds = words.filter((w) => !COLOR_OF[w] && w !== "and" && w !== "colorless");
+  return {
+    n: wordNum(tk[1]),
+    power: parseInt(tk[3], 10),
+    toughness: parseInt(tk[4], 10),
+    name: `Pedina ${kinds.map(cap).join(" ") || "creatura"}`,
+    subtypes: kinds,
+    flying: /^ with [^.]*flying/.test(tk[6]),
+    lifelink: /^ with [^.]*lifelink/.test(tk[6]),
+    colors,
+    attacking: /attacking/.test(tk[6]),
+  };
+}
+const pipsOf = (cost: string) => {
+  const pips: Partial<Record<Color, number>> = {};
+  let cmc = 0;
+  for (const m of cost.matchAll(/\{([^}]+)\}/g)) {
+    const x = m[1];
+    if (/^\d+$/.test(x)) cmc += parseInt(x, 10);
+    else {
+      cmc++;
+      const c = x.toUpperCase().split("/")[0] as Color;
+      if ((COLORS as string[]).includes(c)) pips[c] = (pips[c] ?? 0) + 1;
+    }
+  }
+  return { cmc, pips };
+};
 
 interface TempExile {
   /** Può colpire le terre ("target permanent"). */
@@ -398,11 +511,20 @@ function wordNum(w: string): number {
 // entra" dei permanenti. Le abilità innescate ("ogni volta che…", "all'inizio
 // di…") e quelle attivate ("{T}: …") NON si risolvono al lancio.
 function splitAbilities(card: CardInfo): { now: string; all: string[] } {
-  const name = card.name.toLowerCase();
+  // Nomi con cui la carta parla di sé: intero, per faccia, abbreviato
+  // ("Ajani" per "Ajani, Nacatl Pariah", "Captain Kirk" per "Captain James T. Kirk").
+  const names = new Set<string>();
+  for (const face of card.name.toLowerCase().split(" // ")) {
+    names.add(face);
+    if (face.includes(",")) names.add(face.split(",")[0]);
+    const w = face.split(" ");
+    if (w.length > 2 && !face.includes(",")) names.add(`${w[0]} ${w[w.length - 1]}`);
+  }
+  const byLength = [...names].sort((a, b) => b.length - a.length);
   const lines = (card.oracleText || "")
     .toLowerCase()
     .split(/\n+/)
-    .map((l) => l.split(name).join("this").trim())
+    .map((l) => byLength.reduce((x, n) => x.split(n).join("this"), l).trim())
     .filter(Boolean);
   const isSpell =
     card.categories.includes("instant") || card.categories.includes("sorcery");
@@ -426,11 +548,55 @@ const NUM = "(\\d+|a|an|one|two|three|four)";
 const kw = (all: string[], k: string) =>
   all.some((l) => new RegExp(`^(?:[a-z ]+, )*${k}(?:,|$| \\()`).test(l));
 
+// Bifronti modali con retro terra (Witch Enchanter // Witch-Blessed Meadow):
+// in mano sono una terra che si può anche lanciare come magia.
 function profileOf(card: CardInfo): Profile {
+  const faces = card.typeLine.split(" // ");
+  if (
+    card.layout === "modal_dfc" &&
+    card.frontText !== undefined &&
+    faces.length === 2 &&
+    !/\bland\b/i.test(faces[0]) &&
+    /\bland\b/i.test(faces[1])
+  ) {
+    const backText = (card.oracleText || "").slice(card.frontText.length).trim();
+    const spell = profileOfCard({
+      ...card,
+      name: card.name.split(" // ")[0],
+      typeLine: faces[0],
+      categories: card.categories.filter((c) => c !== "land"),
+      isLand: false,
+      producedMana: [],
+      manaAbility: undefined,
+      oracleText: card.frontText,
+      entersTapped: false,
+    });
+    const land = profileOfCard({
+      ...card,
+      typeLine: faces[1],
+      categories: ["land"],
+      isLand: true,
+      oracleText: backText,
+      entersTapped:
+        /enters (the battlefield )?tapped/.test(backText.toLowerCase()) &&
+        !/you may pay|unless/.test(backText.toLowerCase()),
+    });
+    land.cmc = 0;
+    land.pips = {};
+    land.spellSide = spell;
+    return land;
+  }
+  return profileOfCard(card);
+}
+
+function profileOfCard(card: CardInfo): Profile {
   const { now: text, all } = splitAbilities(card);
   const roles = rolesOf({ ...card, oracleText: text });
-  const isCreature = card.categories.includes("creature");
-  const isPlaneswalker = card.categories.includes("planeswalker");
+  // Bifronti trasformabili (Ajani): conta il fronte.
+  const front = card.typeLine.split(" // ")[0].toLowerCase();
+  const isCreature = card.categories.includes("creature") && front.includes("creature");
+  const isPlaneswalker =
+    card.categories.includes("planeswalker") && front.includes("planeswalker");
 
   const burnM = text.match(
     /deals? (\d+) damage to (any target|target player|target opponent|each opponent|target creature or player|target planeswalker or player)/,
@@ -561,7 +727,7 @@ function profileOf(card: CardInfo): Profile {
     if (m) attackTempExile = tempOf(m[1]) ?? attackTempExile;
   }
 
-  return {
+  const prof: Profile = {
     tempExile,
     attackTempExile,
     name: card.name,
@@ -798,6 +964,110 @@ function profileOf(card: CardInfo): Profile {
       };
     })(),
   };
+  addAbilities(prof, card, text, all);
+  if (card.name.includes(" // ")) prof.backName = card.name.split(" // ")[1];
+  return prof;
+}
+
+// Abilità aggiunte per le carte di Boros Energy e Orzhov Blink (ma lette dal
+// testo Oracle, quindi valgono per tutte le carte con lo stesso testo).
+function addAbilities(
+  prof: Profile,
+  card: CardInfo,
+  text: string,
+  all: string[],
+) {
+  const allText = all.join("\n");
+  const tl = card.typeLine.split(" // ")[0].toLowerCase();
+  prof.subtypes = tl.includes("—")
+    ? tl.split("—")[1].trim().split(/\s+/)
+    : [];
+  prof.colors = card.colors;
+  if (!/for each [^.]*create/.test(text)) prof.makeToken = parseToken(text);
+  // Terre: "enters tapped unless you control a Mountain" / "two or fewer other lands".
+  if (card.isLand) {
+    const u = allText.match(
+      /enters (?:the battlefield )?tapped unless you control (?:a|an) ([a-z]+)(?: or (?:a|an) ([a-z]+))?/,
+    );
+    const few = allText.match(
+      /enters (?:the battlefield )?tapped unless you control (\w+) or fewer other lands/,
+    );
+    if (u)
+      prof.tappedUnless = {
+        types: [u[1], u[2]].filter(Boolean).map((x) => x.toLowerCase()),
+        maxOtherLands: -1,
+      };
+    else if (few)
+      prof.tappedUnless = { types: [], maxOtherLands: wordNum(few[1]) };
+    if (/\{r\}, \{t\}, exert this[^:]*: add \{r\}\{r\}/.test(allText) && /gains haste/.test(allText))
+      prof.arena = true;
+    const en = allText.match(
+      /((?:\{[^}]+\})+), \{t\}: whenever you attack this turn, create (\w+) 1\/1 [a-z ]*creature tokens? that are tapped and attacking/,
+    );
+    if (en) prof.encamp = { cmc: pipsOf(en[1]).cmc + 1, n: wordNum(en[2]) };
+  }
+  const dash = allText.match(/(?:^|\n)dash ((?:\{[^}]+\})+)/);
+  if (dash && prof.isCreature) prof.dash = pipsOf(dash[1]);
+  const mob = allText.match(/(?:^|\n)mobilize (\d+)/);
+  if (mob) prof.mobilize = parseInt(mob[1], 10);
+  if (/your opponents can't cast spells during your turn/.test(allText))
+    prof.silenceOpp = true;
+  if (/sacrifice this[^:]*: your opponents can't cast noncreature spells this turn/.test(allText))
+    prof.sacSilence = true;
+  const sd = allText.match(/(?:^|\n)sacrifice a creature: this deals (\d+) damage to any target/);
+  if (sd) prof.sacDamage = parseInt(sd[1], 10);
+  if (/whenever one or more other cats you control die, you may exile this, then return (?:him|her|it|them) to the battlefield transformed/.test(allText))
+    prof.catFlip = { loyalty: card.loyalty ?? 3 };
+  const md = allText.match(/(?:^|\n)whenever this enters or attacks, choose one\.( if you have no cards in hand, choose one or more instead\.)?/);
+  if (md) {
+    const modes = all.filter((l) => /^•/.test(l)).join("\n");
+    prof.modal = {
+      loot: /discard a card, then draw a card/.test(modes),
+      token: parseToken(modes),
+      teamPump: (() => {
+        const m = modes.match(/creatures you control get \+(\d+)\/\+0 until end of turn/);
+        return m ? parseInt(m[1], 10) : 0;
+      })(),
+      allIfEmpty: !!md[1],
+    };
+  }
+  const rt = text.match(/for each nonland card discarded this way, (create [^.]*)/);
+  if (rt) prof.rummageTokens = parseToken(rt[1].replace(/^create a /, "create one "));
+  const gt = allText.match(
+    /((?:\{[^}]+\})+), exile this from your graveyard: (create [^.]*)/,
+  );
+  if (gt) {
+    const tok = parseToken(gt[2]);
+    if (tok) prof.gyTokens = { ...pipsOf(gt[1]), token: tok };
+  }
+  const sc = text.match(/deals damage equal to (twice|three times)? ?the number of creatures you control to target creature/);
+  if (sc) {
+    prof.scaledDamage = sc[1] === "twice" ? 2 : sc[1] ? 3 : 1;
+    prof.removal = true;
+  }
+  if (/destroy target (?:artifact or )?enchantment/.test(text)) {
+    prof.destroyEnch = { artifacts: /artifact or enchantment/.test(text) };
+    // Witch Enchanter non è una rimozione di creature.
+    if (!prof.scaledDamage && !/target creature|target (?:nonland )?permanent/.test(text))
+      prof.removal = false;
+  }
+  if (/(?:^|\n)nonbasic lands are mountains/.test(allText)) prof.bloodMoon = true;
+  const pe = allText.match(/(?:^|\n)evoke—exile an? (white|blue|black|red|green) card from your hand/);
+  if (pe) prof.pitch = COLOR_OF[pe[1]];
+  if (/that creature's controller gains life equal to its power/.test(text))
+    prof.removalLife = true;
+  const pm = text.match(/destroy target creature if it has mana value (\d+) or less/);
+  if (pm) {
+    const rv = allText.match(/mana value (\d+) or less instead if a permanent you controlled left the battlefield this turn/);
+    prof.removalMv = { mv: parseInt(pm[1], 10), revolt: rv ? parseInt(rv[1], 10) : parseInt(pm[1], 10) };
+  }
+  // Emptiness: i suoi effetti dipendono dal mana speso (evokeStep), non è una
+  // rimozione quando entra in altro modo (Emperor of Bones, blink).
+  if (prof.emptiness) prof.removal = false;
+  const imp = allText.match(/(?:^|\n)impending (\d+)—((?:\{[^}]+\})+)/);
+  if (imp) prof.impending = { n: parseInt(imp[1], 10), ...pipsOf(imp[2]) };
+  const mr = allText.match(/whenever this enters or attacks, mill (\w+) cards?, then you may return a [a-z-]* ?creature card[^.]*from your graveyard to your hand/);
+  if (mr) prof.millReturn = wordNum(mr[1]);
 }
 
 // Profilo di una pedina creatura creata da un'abilità.
@@ -834,6 +1104,7 @@ function tokenProfile(
     flying,
     reach: false,
     lifelink,
+    subtypes: name.replace(/^Pedina /, "").toLowerCase().split(" "),
     deathtouch: false,
     vigilance: false,
     firstStrike: false,
@@ -900,6 +1171,13 @@ interface Land {
   enteredThisTurn: boolean;
   /** Fetchland non ancora sacrificata: non produce mana. */
   fetch?: Profile;
+  /** Terra base (Blood Moon non la cambia) e tipi (Mountain, Plains…). */
+  basic?: boolean;
+  types?: string[];
+  /** Carta della terra (abilità attivate: Arena of Glory, Dalkovan). */
+  card?: Profile;
+  /** Stremata/tappata fino a questo mezzo-turno compreso. */
+  frozenUntil?: number;
 }
 interface ManaPerm {
   colors: Color[];
@@ -928,6 +1206,10 @@ interface Creature {
   born: number;
   /** Segnalino volare (Guide of Souls). */
   flyCounter?: boolean;
+  /** Lanciata con scatto: torna in mano a fine turno. */
+  dashed?: boolean;
+  /** Va sacrificata a inizio della prossima sottofase finale (mobilitare). */
+  sacAtEnd?: boolean;
 }
 // Forza/costituzione base: i "goyf" contano i tipi di carta nel cimitero.
 const basePw = (c: Creature) =>
@@ -1217,12 +1499,25 @@ function creaturesLeave(
   log: Log,
   exiled = false,
 ) {
+  if (cs.length > 0) owner.leftTurn = MATCH.turn;
   if (!exiled)
     toGraveyard(
       owner,
       cs.map((c) => c.p),
       log,
     );
+  // Ajani: quando altri Gatti muoiono si esilia e torna trasformato.
+  if (!exiled && cs.some(isCat))
+    for (const a of owner.creatures.filter((c) => c.p.catFlip && !cs.includes(c))) {
+      owner.creatures.splice(owner.creatures.indexOf(a), 1);
+      const back = (a.p.backName ?? a.p.name.split(" // ")[1] ?? a.p.name).trim();
+      owner.walkers.push({ p: a.p, name: back, loyalty: a.p.catFlip!.loyalty });
+      say(
+        log,
+        `Muore un Gatto: ${a.p.name.split(" // ")[0]} si esilia e torna trasformato in ${back} (fedeltà ${a.p.catFlip!.loyalty})`,
+        [a.p.name],
+      );
+    }
   for (const c of cs)
     if (c.aura) {
       const ph = newCreature(c.aura, owner, !c.aura.haste);
@@ -1296,6 +1591,16 @@ interface Player {
   treasures: number;
   /** Carte avversarie esiliate che si possono lanciare in questo turno (Ragavan). */
   exiled: Profile[];
+  /** Planeswalker in campo (Ajani trasformato). */
+  walkers: { p: Profile; name: string; loyalty: number }[];
+  /** Permanenti con imminente (Overlord): non creature finché ha segnalini. */
+  impending: { p: Profile; n: number }[];
+  /** Ultimo mezzo-turno in cui un suo permanente ha lasciato il campo (rivolta). */
+  leftTurn: number;
+  /** Non può lanciare magie non creatura in questo mezzo-turno (Ranger-Captain). */
+  noncreatureLock: number;
+  /** Guerrieri da creare quando attacca in questo mezzo-turno (Dalkovan). */
+  attackTokens: { turn: number; n: number };
   foe?: Player;
 }
 
@@ -1386,6 +1691,11 @@ function newPlayer(
     energy: 0,
     treasures: 0,
     exiled: [],
+    walkers: [],
+    impending: [],
+    leftTurn: -1,
+    noncreatureLock: -1,
+    attackTokens: { turn: -1, n: 0 },
   };
 }
 
@@ -1404,7 +1714,9 @@ function permanents(p: Player): number {
     p.statics.length +
     p.manaPerms.length +
     p.baubles.length +
-    p.treasures
+    p.treasures +
+    p.walkers.length +
+    p.impending.length
   );
 }
 
@@ -1436,10 +1748,12 @@ function mana(p: Player): { total: number; src: Record<Color, number> } {
   const src: Record<Color, number> = { W: 0, U: 0, B: 0, R: 0, G: 0 };
   let total = 0;
   for (const l of p.lands) {
-    if (l.fetch) continue;
+    // Sotto Blood Moon anche la fetch è una Montagna.
+    if (l.fetch && !moon()) continue;
     if (l.enteredTapped && l.enteredThisTurn) continue;
+    if (l.frozenUntil !== undefined && l.frozenUntil >= MATCH.turn) continue;
     total++;
-    for (const c of l.colors) src[c]++;
+    for (const c of landColors(l)) src[c]++;
   }
   for (const mp of p.manaPerms) {
     if (mp.sick) continue;
@@ -1450,7 +1764,7 @@ function mana(p: Player): { total: number; src: Record<Color, number> } {
 }
 
 function canAfford(
-  p: Profile,
+  p: { cmc: number; pips: Partial<Record<Color, number>> },
   manaLeft: number,
   src: Record<Color, number>,
 ): boolean {
@@ -1717,6 +2031,42 @@ function betterInMain2(c: Profile, opp: Player, landPlayed: boolean) {
   return c.lifegain > 0 || c.drain > 0;
 }
 
+// Attaccare subito con questa creatura è sicuro? (nessun bloccante la uccide)
+function safeAttack(c: Profile, opp: Player): boolean {
+  const fake = newCreature(c, opp, false);
+  return !opp.creatures.some(
+    (b) => !b.tapped && canBlock(b, fake) && duel(fake, b).aDies,
+  );
+}
+
+// Arena of Glory: {R},{T}, stremala: la creatura appena lanciata ha rapidità
+// (la terra non si stappa nel prossimo turno).
+function arenaHaste(
+  me: Player,
+  opp: Player,
+  c: Creature,
+  src: Record<Color, number>,
+  log: Log,
+) {
+  if (!c.sick || c.p.haste || pw(c) <= 0 || c.p.defender) return;
+  const l = me.lands.find(
+    (x) =>
+      x.card?.arena &&
+      !(moon() && !x.basic) &&
+      !(x.enteredTapped && x.enteredThisTurn) &&
+      !(x.frozenUntil !== undefined && x.frozenUntil >= MATCH.turn),
+  );
+  if (!l || src.R < 2) return;
+  const trig = !!(c.p.mobilize || c.p.modal || c.p.millReturn || c.p.onHit);
+  if (!trig && !safeAttack(c.p, opp)) return;
+  l.frozenUntil = MATCH.turn + 2;
+  c.sick = false;
+  say(log, `${me.name} usa ${l.card!.name} stremandola: ${c.p.name} ha rapidità`, [
+    l.card!.name,
+    c.p.name,
+  ]);
+}
+
 function mainPhase(
   me: Player,
   opp: Player,
@@ -1732,7 +2082,7 @@ function mainPhase(
       const l = me.lands[me.lands.length - 1];
       if (!l.enteredTapped) {
         tm.left++;
-        for (const c of l.colors) tm.src[c]++;
+        for (const c of landColors(l)) tm.src[c]++;
       }
     }
   }
@@ -1766,8 +2116,10 @@ function mainPhase(
     // scegli la magia migliore lanciabile
     let best = -1;
     let bestScore = 0;
+    let bestMode = "normal" as "normal" | "dash" | "impending";
     for (let i = 0; i < me.hand.length; i++) {
-      const c = me.hand[i];
+      // Bifronte con retro terra rimasta in mano: si lancia la faccia magia.
+      const c = me.hand[i].spellSide ?? me.hand[i];
       if (c.isLand || c.counter || held.has(c)) continue; // i counter si tengono
       if (c.bauble) continue; // si lancia dopo, con il ciclo
       if (c.emptiness) continue; // evocata o lanciata in evokeStep
@@ -1776,13 +2128,32 @@ function mainPhase(
       if (c.blink && c.isInstant && !c.isCreature) continue;
       // Rimozione istantanea (Fatal Push): si usa nel turno avversario.
       if (instantRemoval(c)) continue;
-      if (!canAfford(c, manaLeft - reserved + me.treasures, withTreasures()))
-        continue;
+      // Solitude: meglio tenerla per il lampo / l'evocazione.
+      if (c.pitch && c.flash) continue;
+      const avail = manaLeft - reserved + me.treasures;
+      let mode = "normal" as "normal" | "dash" | "impending";
+      if (!canAfford(c, avail, withTreasures())) {
+        // Imminente (Overlord): costo ridotto, entra senza essere creatura.
+        if (c.impending && canAfford(c.impending, avail, withTreasures()))
+          mode = "impending";
+        else continue;
+      }
+      if (
+        c.dash &&
+        !second &&
+        me.lands.length >= 2 &&
+        canAfford(c.dash, avail, withTreasures()) &&
+        safeAttack(c, opp)
+      )
+        mode = "dash";
       if (holdForProwess(c, me, opp)) continue;
-      const s = spellScore(c, me, opp);
+      let s = spellScore(c, me, opp);
+      if (mode === "impending") s *= 0.85;
+      if (mode === "dash") s += 5;
       if (s > bestScore) {
         bestScore = s;
         best = i;
+        bestMode = mode;
       }
     }
     if (best === -1) {
@@ -1837,16 +2208,30 @@ function mainPhase(
         continue;
       }
       best = alt;
+      bestMode = "normal" as typeof bestMode;
     }
     // La migliore va lanciata dopo il combattimento: tieni il mana per lei.
-    if (!second && betterInMain2(me.hand[best], opp, tm.landPlayed)) break;
+    if (
+      !second &&
+      bestMode !== "dash" &&
+      betterInMain2(me.hand[best].spellSide ?? me.hand[best], opp, tm.landPlayed)
+    )
+      break;
 
-    const spell = me.hand.splice(best, 1)[0];
+    const picked = me.hand.splice(best, 1)[0];
+    const spell = picked.spellSide ?? picked;
+    const cost =
+      bestMode === "dash"
+        ? spell.dash!
+        : bestMode === "impending"
+          ? spell.impending!
+          : spell;
     // Mana che manca (o colore che manca): si sacrificano Tesori.
-    let sac = Math.max(0, spell.cmc - (manaLeft - reserved));
-    if (sac === 0 && !canAfford(spell, manaLeft - reserved, src)) sac = 1;
+    let sac = Math.max(0, cost.cmc - (manaLeft - reserved));
+    if (sac === 0 && !canAfford(cost, manaLeft - reserved, src)) sac = 1;
     if (sac > 0) {
       me.treasures -= sac;
+      me.leftTurn = MATCH.turn;
       manaLeft += sac;
       say(
         log,
@@ -1860,7 +2245,7 @@ function mainPhase(
         spell.name,
       ]);
     }
-    manaLeft -= spell.cmc;
+    manaLeft -= cost.cmc;
 
     // Prospero: si attiva al lancio, anche se poi la magia viene neutralizzata.
     if (!spell.isCreature) {
@@ -1886,7 +2271,27 @@ function mainPhase(
       continue;
     }
 
+    if (bestMode === "impending") {
+      me.impending.push({ p: spell, n: spell.impending!.n });
+      say(
+        log,
+        `${me.name} lancia ${spell.name} con imminente: ${spell.impending!.n} segnalini tempo, non è ancora una creatura`,
+        [spell.name],
+      );
+      if (spell.millReturn) millReturn(spell, me, log);
+      checkAscend(me, log);
+      continue;
+    }
+    const before = new Set(me.creatures);
     resolve(spell, me, opp, myColors, log);
+    const born = me.creatures.find((c) => c.p === spell && !before.has(c));
+    if (born && bestMode === "dash") {
+      born.sick = false;
+      born.dashed = true;
+      say(log, `${spell.name} è lanciata con scatto: rapidità, torna in mano a fine turno`, [
+        spell.name,
+      ]);
+    } else if (born && !second) arenaHaste(me, opp, born, src, log);
     manaLeft += me.bonusMana;
     me.bonusMana = 0;
   }
@@ -1962,9 +2367,13 @@ function reactRemoval(
 ): boolean {
   if (pw(threat) + tg(threat) < 3 && etbValue(threat.p) <= 0 && !flies(threat))
     return false;
-  const i = def.hand.findIndex(instantRemoval);
-  if (i < 0) return false;
-  if (!instantMana(def, def.hand[i], log)) return false;
+  if (!canCastNow(def)) {
+    // Solo creature (Ranger-Captain): Solitude evocata si può ancora.
+    return tryPitch(def, att, threat, log, why);
+  }
+  const i = def.hand.findIndex((c) => instantRemoval(c) && canRemove(c, def, threat));
+  if (i < 0 || !instantMana(def, def.hand[i], log))
+    return tryPitch(def, att, threat, log, why);
   const spell = def.hand.splice(i, 1)[0];
   def.manaLeft -= spell.cmc;
   say(log, why);
@@ -1975,10 +2384,27 @@ function reactRemoval(
   return true;
 }
 
+function tryPitch(
+  def: Player,
+  att: Player,
+  threat: Creature,
+  log: Log,
+  why: string,
+): boolean {
+  if (!pitchWorthy(threat)) return false;
+  const card = def.hand.find((c) => c.pitch && c.removal);
+  if (!card) return false;
+  return pitchEvoke(def, att, card, log, threat, why);
+}
+
 function flashStep(me: Player, opp: Player, myColors: Color[], log: Log) {
+  // Nel turno di chi ha Voice of Victory non si lancia niente.
+  if (!canCastNow(me, true)) return;
   // Rimozioni istantanee rimaste: a fine turno sulle creature avversarie.
-  while (opp.creatures.length > 0) {
-    const i = me.hand.findIndex(instantRemoval);
+  while (opp.creatures.length > 0 && canCastNow(me)) {
+    const i = me.hand.findIndex(
+      (c) => instantRemoval(c) && opp.creatures.some((t) => canRemove(c, me, t)),
+    );
     if (i < 0 || !instantMana(me, me.hand[i], log)) break;
     const spell = me.hand.splice(i, 1)[0];
     me.manaLeft -= spell.cmc;
@@ -2053,7 +2479,7 @@ function holdForProwess(c: Profile, me: Player, opp: Player): boolean {
 
 function playLand(me: Player, opp: Player, log: Log): boolean {
   const current = new Set<Color>();
-  for (const l of me.lands) for (const c of l.colors) current.add(c);
+  for (const l of me.lands) for (const c of landColors(l)) current.add(c);
   const needed = new Set<Color>();
   for (const c of me.hand)
     if (!c.isLand)
@@ -2062,7 +2488,14 @@ function playLand(me: Player, opp: Player, log: Log): boolean {
     let add = 0;
     for (const col of c.producedMana)
       if (!current.has(col) && needed.has(col)) add++;
-    return add * 3 + (tapped ? 0 : 1) + c.producedMana.length * 0.1;
+    // Bifronte con retro terra: meglio tenerla come magia se ci sono altre
+    // terre o abbastanza terre in campo.
+    const mdfc = c.spellSide
+      ? me.lands.length >= 4 && c.spellSide.cmc <= me.lands.length + 1
+        ? -20
+        : -2.5
+      : 0;
+    return add * 3 + (tapped ? 0 : 1) + c.producedMana.length * 0.1 + mdfc;
   };
 
   let best = -1;
@@ -2080,10 +2513,11 @@ function playLand(me: Player, opp: Player, log: Log): boolean {
         fi >= 0
           ? landScore(
               me.library[fi],
-              c.fetch.tapped || me.library[fi].entersTapped,
+              c.fetch.tapped || willTap(me, me.library[fi]),
             ) + 0.05
           : -5;
-    } else score = landScore(c, c.entersTapped);
+    } else score = landScore(c, willTap(me, c));
+    if (c.spellSide && score < -10) continue;
     if (score > bestScore) {
       bestScore = score;
       best = i;
@@ -2100,6 +2534,9 @@ function playLand(me: Player, opp: Player, log: Log): boolean {
       enteredTapped: false,
       enteredThisTurn: true,
       fetch: land,
+      basic: false,
+      types: [],
+      card: land,
     });
     say(
       log,
@@ -2109,12 +2546,15 @@ function playLand(me: Player, opp: Player, log: Log): boolean {
     return true;
   }
   const shock = shockPays(me, opp, land);
-  const tapped = land.entersTapped || (land.shockLife > 0 && !shock);
+  const tapped = willTap(me, land) || (land.shockLife > 0 && !shock);
   if (shock) me.life -= land.shockLife;
   me.lands.push({
     colors: land.producedMana,
     enteredTapped: tapped,
     enteredThisTurn: true,
+    basic: land.basic,
+    types: land.landTypes,
+    card: land,
   });
   say(
     log,
@@ -2155,11 +2595,12 @@ function crackFetch(
   log: Log,
   mode: "now" | "lazy",
 ): { ready: boolean; colors: Color[] } | null {
+  if (moon()) return null; // sotto Blood Moon la fetch è una Montagna
   const li = me.lands.findIndex((l) => l.fetch);
   if (li < 0) return null;
   const f = me.lands[li].fetch!;
   const current = new Set<Color>();
-  for (const l of me.lands) for (const c of l.colors) current.add(c);
+  for (const l of me.lands) for (const c of landColors(l)) current.add(c);
   const needed = new Set<Color>();
   for (const c of me.hand)
     if (!c.isLand)
@@ -2173,7 +2614,7 @@ function crackFetch(
     if (mode === "now") {
       const ready =
         !f.fetch!.tapped &&
-        !c.entersTapped &&
+        !willTap(me, c) &&
         (c.shockLife === 0 || canShock(c));
       v += ready ? 10 : 0;
       if (c.shockLife > 0) v -= 0.5; // a parità meglio non pagare vita
@@ -2195,12 +2636,16 @@ function crackFetch(
     canShock(found);
   if (shock) me.life -= found.shockLife;
   const tapped =
-    f.fetch!.tapped || found.entersTapped || (found.shockLife > 0 && !shock);
+    f.fetch!.tapped || willTap(me, found) || (found.shockLife > 0 && !shock);
   toGraveyard(me, [f], log);
+  me.leftTurn = MATCH.turn;
   me.lands[li] = {
     colors: found.producedMana,
     enteredTapped: tapped,
     enteredThisTurn: true,
+    basic: found.basic,
+    types: found.landTypes,
+    card: found,
   };
   say(
     log,
@@ -2309,7 +2754,21 @@ function spellScore(c: Profile, me: Player, opp: Player): number {
       ? 90
       : 0;
   }
-  if (c.removal) return opp.creatures.length > 0 ? 70 + biggest(opp) : 0;
+  if (c.bloodMoon) {
+    // Conviene se l'avversario ha molte terre non base e a noi restano i
+    // colori che servono (le nostre non base diventano Montagne).
+    const nb = (p: Player) => p.lands.filter((l) => !l.basic).length;
+    const keep = new Set<Color>(["R"]);
+    for (const l of me.lands) if (l.basic) for (const x of l.colors) keep.add(x);
+    const lost = me.hand.some(
+      (x) => !x.isLand && COLORS.some((col) => (x.pips[col] ?? 0) > 0 && !keep.has(col)),
+    );
+    const v = nb(opp) * 9 - (lost ? 12 : nb(me) * 2);
+    return nb(opp) >= 2 && v > 0 ? 35 + v : 0;
+  }
+  if (c.sacDamage) return me.creatures.length >= 2 ? 45 : 18;
+  if (c.removal)
+    return opp.creatures.some((t) => canRemove(c, me, t)) ? 70 + biggest(opp) : 0;
   // Creature: conta anche il "quando entra" (Recruiter of the Guard al turno 3).
   if (c.isCreature)
     return (
@@ -2378,6 +2837,7 @@ function tryOppCounter(
   manaLeft: number,
   _spell: Profile,
 ): boolean {
+  if (!canCastNow(opp)) return false;
   const idx = opp.hand.findIndex(
     (x) => x.counter && canAfford(x, manaLeft, src),
   );
@@ -2478,12 +2938,11 @@ function resolve(
   if (!spell.isSpell) {
     // Resta in campo (conta per l'ascesa); con trigger li attiva poi.
     me.statics.push(spell);
-    if (
-      spell.onAllyEnterGain > 0 ||
-      spell.onAllyEnterDrain > 0 ||
-      spell.phaseTrig.length > 0
-    )
-      say(log, `${me.name} lancia ${spell.name}`, [spell.name]);
+    say(
+      log,
+      `${me.name} lancia ${spell.name}${spell.bloodMoon ? ": le terre non base diventano Montagne" : ""}`,
+      [spell.name],
+    );
   }
   if (spell.rebound && !fromRebound) me.rebound.push(spell);
   else if (spell.isSpell) toGraveyard(me, [spell], log);
@@ -2501,6 +2960,7 @@ function effects(
   const who = self
     ? `${me.name}: ${p.name} entra e`
     : `${me.name} lancia ${p.name}:`;
+  let pendingTokens = 0;
   if (p.energy > 0) {
     me.energy += p.energy;
     say(log, `${who} ottiene ${p.energy} energia (totale ${me.energy})`, [
@@ -2518,7 +2978,7 @@ function effects(
     if (target) {
       const n = Math.max(1, tg(target) - target.damage);
       me.energy -= n;
-      if (!saveWithBlink(opp, me, target, p, log)) {
+      if (!saveWithBlink(opp, me, target, p, log) && !bombard(opp, me, target, log)) {
         opp.creatures.splice(opp.creatures.indexOf(target), 1);
         say(
           log,
@@ -2528,31 +2988,62 @@ function effects(
         creaturesLeave(opp, [target], log);
       }
     }
+  } else if (p.scaledDamage) {
+    // Thraben Charm: danni = 2 × creature che controlli, oppure distrugge un
+    // incantesimo se non c'è una creatura da uccidere.
+    const n = p.scaledDamage * me.creatures.length;
+    const t = opp.creatures
+      .filter((c) => n > 0 && tg(c) - c.damage <= n)
+      .sort((a, b) => threatOf(b.p, opp) - threatOf(a.p, opp))[0];
+    const tt = MATCH.prefer && opp.creatures.includes(MATCH.prefer) && tg(MATCH.prefer) - MATCH.prefer.damage <= n ? MATCH.prefer : t;
+    if (tt) {
+      if (!saveWithBlink(opp, me, tt, p, log) && !bombard(opp, me, tt, log)) {
+        opp.creatures.splice(opp.creatures.indexOf(tt), 1);
+        say(log, `${who} ${n} danni uccidono ${tt.p.name}`, [p.name, tt.p.name]);
+        creaturesLeave(opp, [tt], log);
+      }
+    } else if (p.destroyEnch) destroyEnchantment(p, me, opp, log);
   } else if (p.removal && opp.creatures.length > 0) {
     // colpisci la miglior creatura avversaria
     // (o quella scelta da chi risponde, es. l'attaccante)
-    let bi = MATCH.prefer ? opp.creatures.indexOf(MATCH.prefer) : -1;
-    if (bi < 0) {
-      bi = 0;
-      for (let i = 1; i < opp.creatures.length; i++)
-        if (
-          pw(opp.creatures[i]) + tg(opp.creatures[i]) >
-          pw(opp.creatures[bi]) + tg(opp.creatures[bi])
-        )
-          bi = i;
+    const ok = opp.creatures.filter(
+      (c) => canRemove(p, me, c) && !(self && c === self),
+    );
+    let target =
+      MATCH.prefer && ok.includes(MATCH.prefer) ? MATCH.prefer : undefined;
+    if (!target)
+      target = ok.sort(
+        (a, b) =>
+          pw(b) + tg(b) + (b.p.onHit ? 3 : 0) - (pw(a) + tg(a) + (a.p.onHit ? 3 : 0)),
+      )[0];
+    if (!target) {
+      if (p.removalMv)
+        say(log, `${who} nessun bersaglio con valore di mana abbastanza basso`, [p.name]);
+    } else if (!saveWithBlink(opp, me, target, p, log)) {
+      // Con Goblin Bombardment la creatura si sacrifica in risposta.
+      if (!bombard(opp, me, target, log)) {
+        opp.creatures.splice(opp.creatures.indexOf(target), 1);
+        say(log, `${who} rimuove ${target.p.name}`, [p.name, target.p.name]);
+        if (p.removalLife && pw(target) > 0) {
+          gainLife(opp, pw(target));
+          say(log, `${opp.name} guadagna ${pw(target)} vita (${p.name}, vita ${opp.life})`);
+        }
+        creaturesLeave(opp, [target], log, p.exiles);
+      }
     }
-    const target = opp.creatures[bi];
-    if (!saveWithBlink(opp, me, target, p, log)) {
-      opp.creatures.splice(opp.creatures.indexOf(target), 1);
-      say(log, `${who} rimuove ${target.p.name}`, [p.name, target.p.name]);
-      creaturesLeave(opp, [target], log, p.exiles);
-    }
+  } else if (p.destroyEnch) {
+    destroyEnchantment(p, me, opp, log);
   }
+  if (p.makeToken) makeTokens(me, opp, p.makeToken, log, p.name);
+  if (self && p.modal) modalTrigger(p, me, opp, log);
+  if (self && p.millReturn) millReturn(p, me, log);
   if (p.burn > 0) {
     // Il burn può uccidere una creatura avversaria invece di andare in faccia,
     // se non è già letale e c'è un bersaglio che vale la pena.
     const ti = bestBurnTarget(opp, p.burn);
-    if (opp.life > p.burn && ti >= 0) {
+    if (opp.life > p.burn && ti >= 0 && bombard(opp, me, opp.creatures[ti], log)) {
+      // sacrificata in risposta (Goblin Bombardment): il burn va a vuoto
+    } else if (opp.life > p.burn && ti >= 0) {
       const dead = opp.creatures.splice(ti, 1)[0];
       creaturesLeave(opp, [dead], log);
       say(log, `${who} ${p.burn} danni uccidono ${dead.p.name}`, [
@@ -2584,6 +3075,10 @@ function effects(
         if (score(me.hand[i]) < score(me.hand[wi])) wi = i;
       gone.push(...me.hand.splice(wi, 1));
     }
+    if (p.rummageTokens) {
+      const n = gone.filter((c) => !c.isLand).length;
+      if (n > 0) pendingTokens = n;
+    }
     if (gone.length > 0) {
       say(log, `${me.name} scarta ${gone.map((c) => c.name).join(", ")} con ${p.name}`, [
         p.name,
@@ -2596,6 +3091,8 @@ function effects(
     for (let k = 0; k < p.draw; k++) draw(me);
     say(log, `${me.name} pesca ${p.draw} con ${p.name}`, [p.name]);
   }
+  if (pendingTokens > 0 && p.rummageTokens)
+    makeTokens(me, opp, p.rummageTokens, log, p.name, pendingTokens);
   if (p.tutor) {
     const i = tutorTarget(me, p.tutor);
     if (i >= 0) {
@@ -2716,6 +3213,12 @@ function etbValue(c: Profile, opp?: Player): number {
   if (c.handAttack) v += opp && !opp.hand.some((x) => !x.isLand) ? 0 : 3;
   v += c.drain + c.lifegain * 0.5;
   if (c.tempExile) v += 2; // Flickerwisp: rientrando esilia di nuovo qualcosa
+  if (c.makeToken) v += (c.makeToken.n * (c.makeToken.power + c.makeToken.toughness)) / 2;
+  if (c.modal) v += 3;
+  if (c.millReturn) v += 3;
+  if (c.rummageTokens) v += 2;
+  if (c.destroyEnch && opp)
+    v += opp.statics.some((x) => x.types.includes("enchantment") || x.types.includes("artifact")) || opp.impending.length ? 6 : 0;
   return v;
 }
 
@@ -2745,6 +3248,7 @@ function flicker(c: Creature, me: Player, opp: Player, log: Log) {
   const i = me.creatures.indexOf(c);
   if (i < 0) return;
   me.creatures.splice(i, 1);
+  me.leftTurn = MATCH.turn;
   allyEnters(me, opp, c.p, log);
   const back = newCreature(c.p, me, !c.p.haste);
   me.creatures.push(back);
@@ -2769,7 +3273,398 @@ const MATCH = {
   pending: [] as Pending[],
   /** Bersaglio scelto per una rimozione in risposta (null = la migliore). */
   prefer: null as Creature | null,
+  /** Giocatore di turno e giocatori della partita. */
+  active: null as Player | null,
+  players: [] as Player[],
 };
+
+// Blood Moon in campo: le terre non base sono Montagne.
+const moon = () =>
+  MATCH.players.some((p) => p.statics.some((s) => s.bloodMoon));
+const landColors = (l: Land): Color[] =>
+  moon() && !l.basic ? ["R"] : l.colors;
+const landTypes = (l: Land): string[] =>
+  moon() && !l.basic ? ["mountain"] : (l.types ?? []);
+
+// Può lanciare una magia adesso? "I tuoi avversari non possono lanciare
+// magie durante il tuo turno" (Voice of Victory), Ranger-Captain sacrificato.
+function canCastNow(p: Player, creatureSpell = false): boolean {
+  if (!creatureSpell && p.noncreatureLock === MATCH.turn) return false;
+  const a = MATCH.active;
+  if (!a || a === p) return true;
+  return !a.creatures.some((c) => c.p.silenceOpp);
+}
+
+// La terra entra tappata? (anche "unless you control a Mountain")
+function willTap(me: Player, c: Profile): boolean {
+  if (c.entersTapped) return true;
+  const u = c.tappedUnless;
+  if (!u) return false;
+  if (u.maxOtherLands >= 0) return me.lands.length > u.maxOtherLands;
+  return !me.lands.some((l) => landTypes(l).some((t) => u.types.includes(t)));
+}
+
+const isCat = (c: Creature) => !!c.p.subtypes?.includes("cat");
+const isRed = (p: Profile) => !!p.colors?.includes("R");
+
+// Crea pedine (anche tappate e attaccanti, es. mobilitare).
+function makeTokens(
+  owner: Player,
+  foe: Player,
+  t: TokenSpec,
+  log: Log,
+  src: string,
+  n = t.n,
+  attacking = false,
+): Creature[] {
+  if (n <= 0) return [];
+  const tp = tokenProfile(t.name, t.power, t.toughness, t.flying, t.lifelink);
+  tp.subtypes = t.subtypes;
+  tp.colors = t.colors;
+  const out: Creature[] = [];
+  for (let k = 0; k < n; k++) {
+    allyEnters(owner, foe, tp, log);
+    const c = newCreature(tp, owner, true);
+    if (attacking) {
+      c.tapped = true;
+      c.sacAtEnd = true;
+    }
+    owner.creatures.push(c);
+    out.push(c);
+  }
+  say(
+    log,
+    `${src}: ${owner.name} crea ${n > 1 ? `${n} ` : ""}${t.name} ${t.power}/${t.toughness}${attacking ? " tappate e attaccanti" : ""}`,
+    [src],
+  );
+  return out;
+}
+
+// Goblin Bombardment: sacrifica una creatura per N danni (a una creatura
+// avversaria che conta e che muore, altrimenti all'avversario).
+function bombard(owner: Player, foe: Player, c: Creature, log: Log): boolean {
+  const src = owner.statics.find((s) => s.sacDamage);
+  if (!src || !owner.creatures.includes(c)) return false;
+  const dmg = src.sacDamage!;
+  owner.creatures.splice(owner.creatures.indexOf(c), 1);
+  const t = foe.creatures
+    .filter(
+      (x) =>
+        tg(x) - x.damage <= dmg &&
+        (pw(x) >= 2 || x.p.lifelink || !!x.p.onHit || etbValue(x.p) > 2),
+    )
+    .sort((a, b) => threatOf(b.p, foe) - threatOf(a.p, foe))[0];
+  if (t && foe.life > dmg * 2) {
+    foe.creatures.splice(foe.creatures.indexOf(t), 1);
+    say(
+      log,
+      `${owner.name} sacrifica ${c.p.name} a ${src.name}: ${dmg} danno uccide ${t.p.name}`,
+      [src.name, c.p.name, t.p.name],
+    );
+    creaturesLeave(foe, [t], log);
+  } else {
+    foe.life -= dmg;
+    say(
+      log,
+      `${owner.name} sacrifica ${c.p.name} a ${src.name}: ${dmg} danno a ${foe.name} (vita ${foe.life})`,
+      [src.name, c.p.name],
+    );
+  }
+  creaturesLeave(owner, [c], log);
+  return true;
+}
+
+// Bombardment letale: se le creature bastano a finire l'avversario.
+function bombardLethal(me: Player, opp: Player, log: Log) {
+  const src = me.statics.find((s) => s.sacDamage);
+  if (!src || opp.life <= 0) return;
+  if (me.creatures.length * src.sacDamage! < opp.life) return;
+  while (opp.life > 0 && me.creatures.length > 0) {
+    const c = [...me.creatures].sort((a, b) => pw(a) + tg(a) - (pw(b) + tg(b)))[0];
+    me.creatures.splice(me.creatures.indexOf(c), 1);
+    opp.life -= src.sacDamage!;
+    say(
+      log,
+      `${me.name} sacrifica ${c.p.name} a ${src.name}: ${src.sacDamage} danno a ${opp.name} (vita ${opp.life})`,
+      [src.name, c.p.name],
+    );
+    creaturesLeave(me, [c], log);
+  }
+}
+
+// Una rimozione può colpire questa creatura? (Fatal Push: valore di mana,
+// con rivolta se un tuo permanente ha lasciato il campo in questo turno)
+function canRemove(spell: Profile, caster: Player, t: Creature): boolean {
+  const left = tg(t) - t.damage;
+  if (spell.scaledDamage && left > spell.scaledDamage * caster.creatures.length)
+    return false;
+  if (spell.energyDamage && left > caster.energy + spell.energy) return false;
+  const r = spell.removalMv;
+  if (!r) return true;
+  const max = caster.leftTurn === MATCH.turn ? r.revolt : r.mv;
+  return t.p.cmc <= max;
+}
+
+// "Quando entra o attacca, scegli uno" (Captain Kirk).
+function modalTrigger(
+  src: Profile,
+  me: Player,
+  opp: Player,
+  log: Log,
+  attackers?: Creature[],
+) {
+  const m = src.modal!;
+  const all = m.allIfEmpty && me.hand.length === 0;
+  const lands = countLands(me.hand);
+  const pick = {
+    loot: all || (!attackers && m.loot && lands >= 2 && me.lands.length >= 4),
+    pump: all || (!!attackers && m.teamPump > 0 && attackers.length >= 3),
+    token: false,
+  };
+  pick.token = all || (!pick.loot && !pick.pump);
+  if (pick.loot && m.loot && me.hand.length > 0) {
+    let wi = 0;
+    for (let i = 1; i < me.hand.length; i++)
+      if (bottomScore(me.hand[i], lands) < bottomScore(me.hand[wi], lands)) wi = i;
+    const gone = me.hand.splice(wi, 1);
+    toGraveyard(me, gone, log);
+    draw(me);
+    say(log, `${src.name}: ${me.name} scarta ${gone[0].name} e pesca`, [src.name]);
+  }
+  if (pick.token && m.token) makeTokens(me, opp, m.token, log, src.name);
+  if (pick.pump && m.teamPump > 0) {
+    for (const c of me.creatures) c.pump += m.teamPump;
+    say(log, `${src.name}: le creature di ${me.name} prendono +${m.teamPump}/+0`, [src.name]);
+  }
+}
+
+// "Quando entra o attacca: macina N, poi riprendi una creatura" (Overlord).
+function millReturn(src: Profile, me: Player, log: Log) {
+  millCards(me, src, src.millReturn!, log);
+  const best = me.graveyard
+    .filter((c) => c.isCreature && !c.isToken && !c.subtypes?.includes("avatar"))
+    .sort((a, b) => etbValue(b) * 2 + b.power + b.cmc - (etbValue(a) * 2 + a.power + a.cmc))[0];
+  if (!best) return;
+  me.graveyard.splice(me.graveyard.indexOf(best), 1);
+  me.hand.push(best);
+  say(log, `${src.name}: ${me.name} riprende ${best.name} dal cimitero in mano`, [
+    src.name,
+    best.name,
+  ]);
+}
+
+// Distrugge un incantesimo (o artefatto) avversario: prima quelli che pesano.
+function destroyEnchantment(p: Profile, me: Player, opp: Player, log: Log): boolean {
+  const ok = (x: Profile) =>
+    x.types.includes("enchantment") || (p.destroyEnch!.artifacts && x.types.includes("artifact"));
+  const val = (x: Profile) =>
+    (x.bloodMoon ? 20 : 0) + (x.sacDamage ? 15 : 0) + x.cmc;
+  const st = opp.statics.filter(ok).sort((a, b) => val(b) - val(a))[0];
+  const im = opp.impending.find((x) => ok(x.p));
+  const cr = opp.creatures.filter((c) => ok(c.p)).sort((a, b) => pw(b) + tg(b) - (pw(a) + tg(a)))[0];
+  if (st && (!im || val(st) >= 10)) {
+    opp.statics.splice(opp.statics.indexOf(st), 1);
+    toGraveyard(opp, [st], log);
+    opp.leftTurn = MATCH.turn;
+    say(log, `${me.name}: ${p.name} distrugge ${st.name}`, [p.name, st.name]);
+    return true;
+  }
+  if (im) {
+    opp.impending.splice(opp.impending.indexOf(im), 1);
+    toGraveyard(opp, [im.p], log);
+    opp.leftTurn = MATCH.turn;
+    say(log, `${me.name}: ${p.name} distrugge ${im.p.name}`, [p.name, im.p.name]);
+    return true;
+  }
+  if (cr) {
+    opp.creatures.splice(opp.creatures.indexOf(cr), 1);
+    say(log, `${me.name}: ${p.name} distrugge ${cr.p.name}`, [p.name, cr.p.name]);
+    creaturesLeave(opp, [cr], log);
+    return true;
+  }
+  return false;
+}
+
+// Evoca una creatura esiliando una carta del suo colore (Solitude): il "quando
+// entra" si risolve, poi va sacrificata (salvo un blink in risposta).
+function pitchEvoke(
+  me: Player,
+  opp: Player,
+  card: Profile,
+  log: Log,
+  target: Creature | null,
+  why?: string,
+): boolean {
+  if (!canCastNow(me, true)) return false;
+  // Un blink che si può pagare non si esilia: serve a tenere la creatura.
+  const fodder = me.hand
+    .filter(
+      (c) =>
+        c !== card &&
+        !c.isLand &&
+        c.colors?.includes(card.pitch!) &&
+        !(c.blink && c.isInstant && canAfford(c, me.manaLeft, me.srcLeft)),
+    )
+    .sort((a, b) => threatOf(a, me) + (a.blink ? 3 : 0) - (threatOf(b, me) + (b.blink ? 3 : 0)))[0];
+  if (!fodder) return false;
+  me.hand.splice(me.hand.indexOf(card), 1);
+  me.hand.splice(me.hand.indexOf(fodder), 1);
+  if (why) say(log, why);
+  say(log, `${me.name} evoca ${card.name} esiliando ${fodder.name} dalla mano`, [
+    card.name,
+    fodder.name,
+  ]);
+  allyEnters(me, opp, card, log);
+  const self = newCreature(card, me, true);
+  me.creatures.push(self);
+  MATCH.prefer = target;
+  effects(card, me, opp, log, self);
+  MATCH.prefer = null;
+  // Evocata: si sacrifica, a meno di farla uscire e rientrare in risposta.
+  const bi = me.hand.findIndex(
+    (c) => c.blink && c.isInstant && !c.isCreature && canAfford(c, me.manaLeft, me.srcLeft),
+  );
+  if (bi >= 0 && me.creatures.includes(self) && canCastNow(me)) {
+    const b = me.hand.splice(bi, 1)[0];
+    me.manaLeft -= b.cmc;
+    say(log, `${me.name} risponde al sacrificio con ${b.name}: ${card.name} esce e rientra e resta in campo`, [
+      b.name,
+      card.name,
+    ]);
+    flicker(self, me, opp, log);
+    if (b.rebound) me.rebound.push(b);
+    else toGraveyard(me, [b], log);
+    return true;
+  }
+  if (me.creatures.includes(self)) {
+    me.creatures.splice(me.creatures.indexOf(self), 1);
+    say(log, `${card.name} viene sacrificata (evocata)`, [card.name]);
+    creaturesLeave(me, [self], log);
+  }
+  return true;
+}
+
+// Minaccia che vale una Solitude evocata (due carte per una).
+const pitchWorthy = (t: Creature) =>
+  pw(t) + tg(t) >= 5 ||
+  flies(t) ||
+  t.p.lifelink ||
+  !!t.p.onHit ||
+  !!t.p.catFlip ||
+  !!t.p.silenceOpp ||
+  !!t.p.attackEnergy ||
+  t.plus >= 2;
+
+// Ajani trasformato: +2 sui Gatti, oppure 0: pedina e danni.
+function walkersStep(me: Player, opp: Player, log: Log) {
+  for (const w of me.walkers) {
+    const cats = me.creatures.filter(isCat);
+    const red =
+      me.creatures.some((c) => isRed(c.p)) || me.statics.some(isRed);
+    const dmg = me.creatures.length + 1;
+    const kill = opp.creatures
+      .filter((c) => tg(c) - c.damage <= dmg)
+      .sort((a, b) => threatOf(b.p, opp) - threatOf(a.p, opp))[0];
+    const tok: TokenSpec = {
+      n: 1,
+      power: 2,
+      toughness: 1,
+      name: "Pedina Cat Warrior",
+      subtypes: ["cat", "warrior"],
+      flying: false,
+      lifelink: false,
+      colors: ["W"],
+    };
+    if (red && (opp.life <= dmg || kill || cats.length < 2)) {
+      makeTokens(me, opp, tok, log, `${w.name} (0)`);
+      if (red) {
+        const n = me.creatures.length;
+        if (kill && opp.life > n) {
+          opp.creatures.splice(opp.creatures.indexOf(kill), 1);
+          say(log, `${w.name}: ${n} danni uccidono ${kill.p.name}`, [w.name, kill.p.name]);
+          creaturesLeave(opp, [kill], log);
+        } else {
+          opp.life -= n;
+          say(log, `${w.name}: ${n} danni a ${opp.name} (vita ${opp.life})`, [w.name]);
+        }
+      }
+    } else if (cats.length >= 2) {
+      for (const c of cats) c.plus++;
+      w.loyalty += 2;
+      say(
+        log,
+        `${w.name} (+2): un segnalino +1/+1 su ${cats.length} Gatti (fedeltà ${w.loyalty})`,
+        [w.name],
+      );
+    } else makeTokens(me, opp, tok, log, `${w.name} (0)`);
+  }
+}
+
+// Nella propria fase principale: Solitude evocata su una minaccia che non si
+// può togliere col mana (se non si può lanciarla per intero).
+function pitchStep(me: Player, opp: Player, tm: TurnMana, log: Log) {
+  for (const card of me.hand.filter((c) => c.pitch && c.removal)) {
+    if (canAfford(card, tm.left, tm.src)) continue;
+    const t = opp.creatures
+      .filter(pitchWorthy)
+      .sort((a, b) => threatOf(b.p, opp) + pw(b) - (threatOf(a.p, opp) + pw(a)))[0];
+    if (!t) return;
+    if (!me.hand.includes(card)) continue;
+    const before = me.manaLeft;
+    pitchEvoke(me, opp, card, log, t);
+    tm.left -= before - me.manaLeft;
+  }
+}
+
+// Prima del combattimento: Ajani, Dalkovan Encampment, Ranger-Captain.
+function preCombat(me: Player, opp: Player, tm: TurnMana, log: Log) {
+  walkersStep(me, opp, log);
+  const ready = readyAttackers(me);
+  // Dalkovan Encampment: {2}{W},{T}: guerrieri quando attacchi.
+  const enc = me.lands.find(
+    (l) =>
+      l.card?.encamp &&
+      !(l.frozenUntil !== undefined && l.frozenUntil >= MATCH.turn) &&
+      !(l.enteredTapped && l.enteredThisTurn) &&
+      !(moon() && !l.basic),
+  );
+  if (enc && ready.length > 0 && tm.left >= enc.card!.encamp!.cmc && tm.src.W >= 2) {
+    tm.left -= enc.card!.encamp!.cmc;
+    me.manaLeft = tm.left;
+    me.attackTokens = { turn: MATCH.turn, n: enc.card!.encamp!.n };
+    say(log, `${me.name} attiva ${enc.card!.name}: quando attacca crea ${enc.card!.encamp!.n} guerrieri`, [
+      enc.card!.name,
+    ]);
+  }
+  // Ranger-Captain: sacrificato per un attacco letale senza risposte.
+  const rc = me.creatures.find((c) => c.p.sacSilence);
+  if (rc && opp.hand.some((c) => c.isInstant && !c.isCreature)) {
+    const power = ready.filter((c) => c !== rc).reduce((s, c) => s + hits(c), 0);
+    if (power >= opp.life) {
+      me.creatures.splice(me.creatures.indexOf(rc), 1);
+      opp.noncreatureLock = MATCH.turn;
+      say(log, `${me.name} sacrifica ${rc.p.name}: ${opp.name} non può lanciare magie non creatura in questo turno`, [
+        rc.p.name,
+      ]);
+      creaturesLeave(me, [rc], log);
+    }
+  }
+}
+
+// Dopo la seconda fase principale: pedine dal cimitero (Seasoned Pyromancer).
+function postMain(me: Player, opp: Player, tm: TurnMana, log: Log) {
+  for (const c of [...me.graveyard]) {
+    const g = c.gyTokens;
+    if (!g || g.cmc > tm.left || !canAfford(g, tm.left, tm.src)) continue;
+    tm.left -= g.cmc;
+    me.manaLeft = tm.left;
+    me.graveyard.splice(me.graveyard.indexOf(c), 1);
+    say(log, `${me.name} esilia ${c.name} dal cimitero pagando ${g.cmc} mana`, [c.name]);
+    makeTokens(me, opp, g.token, log, c.name);
+  }
+  bombardLethal(me, opp, log);
+}
+
 
 function tempExile(
   src: Profile,
@@ -2807,12 +3702,23 @@ function tempExile(
     if (attacking)
       for (const c of opp.creatures) {
         if (c.tapped) continue;
-        const v = (pw(c) + tg(c)) / 2 - etbValue(c.p);
+        // Una pedina esiliata non torna più: rimozione vera.
+        const v =
+          (pw(c) + tg(c)) / 2 - etbValue(c.p) + (c.p.isToken ? pw(c) + tg(c) : 0);
         if (v > 0)
           opts.push({
             v,
             run: () => {
               opp.creatures.splice(opp.creatures.indexOf(c), 1);
+              opp.leftTurn = MATCH.turn;
+              if (c.p.isToken) {
+                say(
+                  log,
+                  `${src.name} esilia ${c.p.name} di ${opp.name}: è una pedina, non torna più`,
+                  [src.name],
+                );
+                return;
+              }
               MATCH.pending.push({ owner: opp, creature: c.p, at });
               say(
                 log,
@@ -2902,6 +3808,7 @@ function saveWithBlink(
   removal: Profile,
   log: Log,
 ): boolean {
+  if (!canCastNow(owner)) return false;
   const i = owner.hand.findIndex(
     (c) =>
       c.blink &&
@@ -3021,6 +3928,38 @@ function combat(att: Player, def: Player, log: Log) {
     return;
   }
   for (const a of attackers) if (!a.p.vigilance) a.tapped = true;
+  // Trigger "quando attacca": mobilitare, Dalkovan, Captain Kirk, Overlord.
+  for (const a of [...attackers]) {
+    if (a.p.mobilize) {
+      const tok: TokenSpec = {
+        n: a.p.mobilize,
+        power: 1,
+        toughness: 1,
+        name: "Pedina Warrior",
+        subtypes: ["warrior"],
+        flying: false,
+        lifelink: false,
+        colors: ["R"],
+      };
+      attackers.push(...makeTokens(att, def, tok, log, `${a.p.name} (mobilitare)`, tok.n, true));
+    }
+    if (a.p.modal) modalTrigger(a.p, att, def, log, attackers);
+    if (a.p.millReturn) millReturn(a.p, att, log);
+  }
+  if (att.attackTokens.turn === MATCH.turn && att.attackTokens.n > 0) {
+    const tok: TokenSpec = {
+      n: att.attackTokens.n,
+      power: 1,
+      toughness: 1,
+      name: "Pedina Warrior",
+      subtypes: ["warrior"],
+      flying: false,
+      lifelink: false,
+      colors: ["R"],
+    };
+    attackers.push(...makeTokens(att, def, tok, log, "Dalkovan Encampment", tok.n, true));
+    att.attackTokens.n = 0;
+  }
   // "Ogni volta che attacchi, puoi pagare energia" (Guide of Souls):
   // segnalini +1/+1 e volare sull'attaccante che ne guadagna di più.
   for (const src of att.creatures.map((c) => c.p)) {
@@ -3242,11 +4181,13 @@ function playMatch(
   MATCH.turn = 0;
   MATCH.inEnd = false;
   MATCH.pending = [];
+  MATCH.players = [A, B];
   while (turn < cfg.maxTurns * 2) {
     turn++;
     MATCH.turn = turn;
     const me = activeIsA ? A : B;
     const opp = activeIsA ? B : A;
+    MATCH.active = me;
     const myColors = activeIsA ? colorsA : colorsB;
     const turnNo = Math.ceil(turn / 2);
 
@@ -3341,6 +4282,9 @@ function playMatch(
     enterPhase(log, "main1");
     const tm = startTurnMana(me, opp, log);
     evokeStep(me, opp, tm, log);
+    me.manaLeft = tm.left;
+    me.srcLeft = tm.src;
+    pitchStep(me, opp, tm, log);
     mainPhase(me, opp, myColors, log, tm, false);
     checkAscend(me, log);
     if ((end = over())) return end;
@@ -3359,6 +4303,8 @@ function playMatch(
     }
     tm.left -= castFromGraveyard(me, opp, tm.left, tm.src, log);
     me.manaLeft = tm.left;
+    me.srcLeft = tm.src;
+    preCombat(me, opp, tm, log);
     if ((end = over())) return end;
     enterPhase(log, "combat");
     emperorStep(me, opp, tm, log);
@@ -3382,6 +4328,7 @@ function playMatch(
     }
     enterPhase(log, "main2");
     mainPhase(me, opp, myColors, log, tm, true);
+    postMain(me, opp, tm, log);
     checkAscend(me, log);
     if ((end = over())) return end;
 
@@ -3391,6 +4338,39 @@ function playMatch(
     MATCH.inEnd = true;
     returnPending(A, B, log);
     phaseTriggers("end", me, opp, log);
+    // Guerrieri di mobilitare: si sacrificano (prima a Goblin Bombardment).
+    const mob = me.creatures.filter((x) => x.sacAtEnd);
+    const sacked: Creature[] = [];
+    for (const c of mob) {
+      if (bombard(me, opp, c, log)) continue;
+      me.creatures.splice(me.creatures.indexOf(c), 1);
+      sacked.push(c);
+    }
+    if (sacked.length > 0) {
+      say(log, `${me.name} sacrifica ${sacked.length} ${sacked.length === 1 ? "pedina" : "pedine"} di mobilitare`);
+      creaturesLeave(me, sacked, log);
+    }
+    // Scatto: tornano in mano.
+    for (const c of me.creatures.filter((x) => x.dashed)) {
+      me.creatures.splice(me.creatures.indexOf(c), 1);
+      me.hand.push(c.p);
+      me.leftTurn = MATCH.turn;
+      say(log, `${c.p.name} torna in mano (scatto)`, [c.p.name]);
+    }
+    // Imminente: tolto un segnalino tempo; all'ultimo diventa una creatura.
+    for (const im of [...me.impending]) {
+      im.n--;
+      if (im.n > 0) {
+        detail(log, `${im.p.name}: ${im.n} segnalini tempo`);
+        continue;
+      }
+      me.impending.splice(me.impending.indexOf(im), 1);
+      me.creatures.push(newCreature(im.p, me, false));
+      say(log, `${im.p.name}: tolto l'ultimo segnalino tempo, ora è una creatura ${im.p.power}/${im.p.toughness}`, [
+        im.p.name,
+      ]);
+    }
+    bombardLethal(me, opp, log);
     // Le creature rianimate da Emperor of Bones se ne vanno (finalità: esilio).
     for (const c of me.creatures.filter((x) => x.leavesAtEnd)) {
       me.creatures.splice(me.creatures.indexOf(c), 1);
