@@ -132,7 +132,19 @@ export default function DecksPage() {
           setSelected(id);
           if (deck) {
             parseAndResolve(deck)
-              .then(({ cards }) => decks.replaceCards(id, cards))
+              .then(({ cards, unresolved }) => {
+                decks.replaceCards(id, cards);
+                // Le carte non trovate non spariscono in silenzio: le scriviamo
+                // nelle note del mazzo (scheda Info), da aggiungere a mano.
+                if (unresolved.length) {
+                  decks.setNotes(
+                    id,
+                    tr("Carte non trovate durante l'importazione:", "Cards not found during import:") +
+                      "\n" +
+                      unresolved.join("\n"),
+                  );
+                }
+              })
               .catch(() => {
                 /* import fallito: resta il mazzo vuoto, l'utente riprova */
               });
