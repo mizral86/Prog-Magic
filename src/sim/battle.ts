@@ -206,6 +206,8 @@ interface Profile {
   impending?: { n: number; cmc: number; pips: Partial<Record<Color, number>> };
   /** Quando entra o attacca: macina N e riprendi una creatura dal cimitero. */
   millReturn?: number;
+  /** Leggendaria: una sola con lo stesso nome per giocatore. */
+  legendary?: boolean;
   /** Il nome usato nel testo per sé stessa (planeswalker trasformato). */
   backName?: string;
   /** "Quando infligge danno da combattimento a un giocatore" (Ragavan):
@@ -356,6 +358,10 @@ interface TempExile {
   lands: boolean;
   /** Può colpire le creature. */
   creatures: boolean;
+  /** Può colpire anche permanenti non creatura (incantesimi, Overlord imminente). */
+  others?: boolean;
+  /** Bonus quando il permanente torna sotto il tuo controllo (Phelia: +1/+1). */
+  plusOnReturn?: boolean;
 }
 
 interface FetchSpec {
@@ -718,6 +724,8 @@ function profileOfCard(card: CardInfo): Profile {
       lands: m[2] === "permanent" && !/nonland/.test(m[1]),
       creatures:
         !/(artifact|enchantment)$/.test(m[1].trim()) || m[2] === "creature",
+      others: m[2] === "permanent",
+      plusOnReturn: /if it entered under your control, put a \+1\/\+1 counter on this/.test(l),
     };
   };
   const tempExile = tempOf(text);
@@ -983,6 +991,7 @@ function addAbilities(
     ? tl.split("—")[1].trim().split(/\s+/)
     : [];
   prof.colors = card.colors;
+  if (/\blegendary\b/.test(tl)) prof.legendary = true;
   if (!/for each [^.]*create/.test(text)) prof.makeToken = parseToken(text);
   // Terre: "enters tapped unless you control a Mountain" / "two or fewer other lands".
   if (card.isLand) {
@@ -1511,6 +1520,14 @@ function creaturesLeave(
     for (const a of owner.creatures.filter((c) => c.p.catFlip && !cs.includes(c))) {
       owner.creatures.splice(owner.creatures.indexOf(a), 1);
       const back = (a.p.backName ?? a.p.name.split(" // ")[1] ?? a.p.name).trim();
+      const twin = owner.walkers.find((w) => w.name === back);
+      if (twin && twin.loyalty >= a.p.catFlip!.loyalty) {
+        // Regola delle leggende: resta l'Ajani planeswalker già in campo.
+        toGraveyard(owner, [a.p], log);
+        say(log, `Regola delle leggende: ${back} è già in campo, il nuovo va al cimitero`, [a.p.name]);
+        continue;
+      }
+      if (twin) owner.walkers.splice(owner.walkers.indexOf(twin), 1);
       owner.walkers.push({ p: a.p, name: back, loyalty: a.p.catFlip!.loyalty });
       say(
         log,
@@ -2130,6 +2147,8 @@ function mainPhase(
       if (instantRemoval(c)) continue;
       // Solitude: meglio tenerla per il lampo / l'evocazione.
       if (c.pitch && c.flash) continue;
+      // Leggendaria già in campo: la seconda copia non si lancia.
+      if (c.legendary && me.creatures.some((x) => x.p.name === c.name)) continue;
       const avail = manaLeft - reserved + me.treasures;
       let mode = "normal" as "normal" | "dash" | "impending";
       if (!canAfford(c, avail, withTreasures())) {
@@ -2304,6 +2323,18 @@ function mainPhase(
 // Una propria creatura entra: si attivano i trigger "ogni volta che una
 // creatura che controlli entra" dei permanenti già in campo.
 function allyEnters(me: Player, opp: Player, entering: Profile, log: Log) {
+  // Regola delle leggende: con due permanenti leggendari con lo stesso nome
+  // se ne tiene uno solo (qui quello che entra).
+  if (entering.legendary) {
+    const old = me.creatures.find((c) => c.p.name === entering.name);
+    if (old) {
+      me.creatures.splice(me.creatures.indexOf(old), 1);
+      say(log, `Regola delle leggende: ${me.name} tiene il nuovo ${entering.name}, l'altro va al cimitero`, [
+        entering.name,
+      ]);
+      creaturesLeave(me, [old], log);
+    }
+  }
   const sources = [...me.statics, ...me.creatures.map((c) => c.p)];
   for (const src of sources) {
     const got: string[] = [];
@@ -2432,7 +2463,10 @@ function flashStep(me: Player, opp: Player, myColors: Color[], log: Log) {
   }
   while (true) {
     let i = me.hand.findIndex(
-      (c) => c.flash && canAfford(c, me.manaLeft, me.srcLeft),
+      (c) =>
+        c.flash &&
+        canAfford(c, me.manaLeft, me.srcLeft) &&
+        !(c.legendary && me.creatures.some((x) => x.p.name === c.name)),
     );
     if (i === -1)
       i = me.hand.findIndex(
@@ -3263,6 +3297,10 @@ interface Pending {
   owner: Player;
   creature?: Profile;
   land?: Land;
+  /** Permanente non creatura (Blood Moon, Goblin Bombardment). */
+  perm?: Profile;
+  /** Phelia: +1/+1 se il permanente torna sotto il controllo di chi l'ha esiliato. */
+  bonusTo?: Creature;
   /** Numero del mezzo-turno nella cui sottofase finale torna. */
   at: number;
 }
@@ -3617,7 +3655,59 @@ function pitchStep(me: Player, opp: Player, tm: TurnMana, log: Log) {
 }
 
 // Prima del combattimento: Ajani, Dalkovan Encampment, Ranger-Captain.
+// Ajani: si uccide un proprio Gatto (Goblin Bombardment, o una rimozione che
+// non ha bersagli migliori) per farlo trasformare in planeswalker.
+function selfFlip(me: Player, opp: Player, tm: TurnMana, log: Log) {
+  const ajani = me.creatures.find((c) => c.p.catFlip);
+  if (!ajani) return;
+  const cats = me.creatures
+    .filter((c) => isCat(c) && !c.p.catFlip)
+    .sort((a, b) => Number(b.p.isToken) - Number(a.p.isToken) || pw(a) + tg(a) - (pw(b) + tg(b)));
+  const cat = cats[0];
+  if (!cat) return;
+  if (me.statics.some((s) => s.sacDamage)) {
+    say(log, `${me.name} sacrifica ${cat.p.name} per far trasformare ${ajani.p.name.split(" // ")[0]}:`);
+    bombard(me, opp, cat, log);
+    return;
+  }
+  const kills = (c: Profile) =>
+    c.energyDamage
+      ? me.energy + c.energy >= tg(cat)
+      : c.scaledDamage
+        ? c.scaledDamage * me.creatures.length >= tg(cat)
+        : c.burn > 0
+          ? c.burn >= tg(cat)
+          : c.removal && !c.removalMv
+            ? true
+            : !!c.removalMv && cat.p.cmc <= c.removalMv.mv;
+  const i = me.hand.findIndex(
+    (c) =>
+      c.isSpell &&
+      (c.removal || c.burn > 0 || c.energyDamage) &&
+      kills(c) &&
+      canAfford(c, tm.left, tm.src) &&
+      // meglio sulle creature avversarie o in faccia se è letale
+      !opp.creatures.some((t) => canRemove(c, me, t) && (c.removal || tg(t) <= c.burn)) &&
+      !(c.burn > 0 && opp.life <= c.burn),
+  );
+  if (i < 0) return;
+  const sp = me.hand.splice(i, 1)[0];
+  tm.left -= sp.cmc;
+  me.manaLeft = tm.left;
+  if (sp.energy > 0) me.energy += sp.energy;
+  if (sp.energyDamage) me.energy -= tg(cat);
+  me.creatures.splice(me.creatures.indexOf(cat), 1);
+  say(
+    log,
+    `${me.name} lancia ${sp.name} sul proprio ${cat.p.name} per far trasformare ${ajani.p.name.split(" // ")[0]}${sp.energyDamage ? ` (energia ${me.energy})` : ""}`,
+    [sp.name, cat.p.name],
+  );
+  creaturesLeave(me, [cat], log);
+  toGraveyard(me, [sp], log);
+}
+
 function preCombat(me: Player, opp: Player, tm: TurnMana, log: Log) {
+  selfFlip(me, opp, tm, log);
   walkersStep(me, opp, log);
   const ready = readyAttackers(me);
   // Dalkovan Encampment: {2}{W},{T}: guerrieri quando attacchi.
@@ -3678,21 +3768,34 @@ function tempExile(
   // Se succede durante una sottofase finale, torna in quella del turno dopo:
   // una terra avversaria esiliata ora gli manca per tutto il suo turno.
   const at = MATCH.turn + (MATCH.inEnd ? 1 : 0);
+  const until = MATCH.inEnd ? "fino alla fine del prossimo turno" : "fino a fine turno";
+  const back = MATCH.inEnd ? "alla fine del prossimo turno" : "a fine turno";
   type Opt = { v: number; run: () => void };
   const opts: Opt[] = [];
   if (te.creatures) {
     for (const c of me.creatures) {
       if (c === self || attacking?.has(c)) continue;
-      const v = etbValue(c.p, opp);
+      // Flickerwisp fatto rientrare nella sottofase finale: il suo esilio
+      // dura tutto il turno avversario (anche una terra).
+      const lock = c.p.tempExile?.lands && !MATCH.inEnd ? 3 : 0;
+      // Nella sottofase finale resta fuori per tutto il turno avversario.
+      const away = MATCH.inEnd ? (pw(c) + tg(c)) / 2 : 0;
+      const v = etbValue(c.p, opp) + lock - away;
       if (v > 0)
         opts.push({
           v: v + 1,
           run: () => {
             me.creatures.splice(me.creatures.indexOf(c), 1);
-            MATCH.pending.push({ owner: me, creature: c.p, at });
+            me.leftTurn = MATCH.turn;
+            MATCH.pending.push({
+              owner: me,
+              creature: c.p,
+              at,
+              bonusTo: te.plusOnReturn ? self : undefined,
+            });
             say(
               log,
-              `${src.name} esilia ${c.p.name} di ${me.name}: rientrerà a fine turno`,
+              `${src.name} esilia ${c.p.name} di ${me.name}: rientrerà ${back}`,
               [src.name, c.p.name],
             );
           },
@@ -3722,14 +3825,77 @@ function tempExile(
               MATCH.pending.push({ owner: opp, creature: c.p, at });
               say(
                 log,
-                `${src.name} esilia ${c.p.name} di ${opp.name} fino a fine turno`,
+                `${src.name} esilia ${c.p.name} di ${opp.name} ${until}`,
                 [src.name, c.p.name],
               );
             },
           });
       }
   }
+  if (te.others) {
+    // Overlord imminente: torna a fine turno come creatura 5/5 (e macina).
+    for (const im of me.impending)
+      opts.push({
+        v: 9,
+        run: () => {
+          me.impending.splice(me.impending.indexOf(im), 1);
+          me.leftTurn = MATCH.turn;
+          MATCH.pending.push({
+            owner: me,
+            creature: im.p,
+            at,
+            bonusTo: te.plusOnReturn ? self : undefined,
+          });
+          say(
+            log,
+            `${src.name} esilia ${im.p.name} (imminente) di ${me.name}: rientrerà ${back} come creatura`,
+            [src.name, im.p.name],
+          );
+        },
+      });
+    // Incantesimi avversari che pesano: Blood Moon, Goblin Bombardment.
+    for (const st of opp.statics) {
+      const v = st.bloodMoon ? 6 : st.sacDamage ? 3 : 0;
+      if (v > 0)
+        opts.push({
+          v,
+          run: () => {
+            opp.statics.splice(opp.statics.indexOf(st), 1);
+            MATCH.pending.push({ owner: opp, perm: st, at });
+            say(log, `${src.name} esilia ${st.name} di ${opp.name} ${until}`, [
+              src.name,
+              st.name,
+            ]);
+          },
+        });
+    }
+  }
   if (te.lands) {
+    // Bifronte giocata come terra (Witch-Blessed Meadow, Boggart Bog): torna
+    // con la faccia creatura e il suo "quando entra".
+    for (const l of me.lands) {
+      const sp = l.card?.spellSide;
+      if (!sp || l.fetch) continue;
+      const v =
+        etbValue(sp, opp) +
+        (sp.exileGy && opp.graveyard.some((c) => c.isCreature || c.gyBestow) ? 3 : 0) +
+        (sp.power + sp.toughness) / 3 -
+        (me.lands.length <= 4 ? 3 : 1);
+      if (v > 0)
+        opts.push({
+          v,
+          run: () => {
+            me.lands.splice(me.lands.indexOf(l), 1);
+            me.leftTurn = MATCH.turn;
+            MATCH.pending.push({ owner: me, creature: sp, at });
+            say(
+              log,
+              `${src.name} esilia ${l.card!.name}: rientrerà ${back} come ${sp.name} (creatura)`,
+              [src.name, sp.name],
+            );
+          },
+        });
+    }
     // Nella sottofase finale: una terra avversaria resta fuori per il suo turno.
     if (MATCH.inEnd && opp.lands.length > 0)
       opts.push({
@@ -3786,6 +3952,20 @@ function returnPending(A: Player, B: Player, log: Log) {
         enteredThisTurn: false,
       });
       detail(log, `Torna in campo una terra di ${x.owner.name}`);
+    }
+    if (x.perm) {
+      x.owner.statics.push(x.perm);
+      say(log, `${x.perm.name} torna in campo (${x.owner.name})`, [x.perm.name]);
+    }
+    if (
+      x.bonusTo &&
+      x.bonusTo.owner === x.owner &&
+      x.owner.creatures.includes(x.bonusTo)
+    ) {
+      x.bonusTo.plus++;
+      say(log, `${x.bonusTo.p.name} prende un segnalino +1/+1 (${pw(x.bonusTo)}/${tg(x.bonusTo)})`, [
+        x.bonusTo.p.name,
+      ]);
     }
     if (x.creature) {
       const back = newCreature(x.creature, x.owner, !x.creature.haste);
