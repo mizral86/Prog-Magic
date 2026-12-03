@@ -7728,3 +7728,64 @@ button.primary.danger {
 .fb-sheet label.grp-field {
   display: flex;
 }
+
+/* Scheda carta nel mazzo: carta precedente/successiva */
+.sheet-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 0 40px 10px;
+}
+.sheet-nav-btn {
+  width: 44px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: 1.5rem;
+  line-height: 1;
+  padding: 0 0 3px;
+  cursor: pointer;
+}
+.sheet-nav-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.sheet-nav-pos {
+  min-width: 92px;
+  text-align: center;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+.sheet-nav-board {
+  color: var(--muted);
+}
+.deck-sheet {
+  touch-action: pan-y pinch-zoom;
+}
+.sheet-slide-next {
+  animation: sheet-in-next 0.2s ease-out;
+}
+.sheet-slide-prev {
+  animation: sheet-in-prev 0.2s ease-out;
+}
+@keyframes sheet-in-next {
+  from {
+    opacity: 0.2;
+    transform: translateX(36px);
+  }
+}
+@keyframes sheet-in-prev {
+  from {
+    opacity: 0.2;
+    transform: translateX(-36px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet-slide-next,
+  .sheet-slide-prev {
+    animation: none;
+  }
+}

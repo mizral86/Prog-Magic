@@ -1,7 +1,7 @@
 // Scheda di una carta DENTRO un mazzo: quantità, spostamento tra main, side e
 // maybeboard, cambio edizione, copertina del mazzo e carte simili.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Board, BOARD_LABEL, BOARDS, deckCardToInfo, isScryfallId, useDecks } from "../decks";
 import { useCollection } from "../collection";
 import { CardInfo } from "../types";
@@ -17,6 +17,9 @@ export function DeckCardSheet({
   board,
   onMoved,
   onClose,
+  pos,
+  onPrev,
+  onNext,
 }: {
   deckId: string;
   cardId: string;
@@ -24,6 +27,11 @@ export function DeckCardSheet({
   /** La voce ha cambiato id o sezione (spostata tutta, nuova edizione). */
   onMoved: (cardId: string, board: Board) => void;
   onClose: () => void;
+  /** Posizione della carta nella lista del mazzo (per "3 / 42"). */
+  pos?: { index: number; total: number };
+  /** Carta precedente/successiva nella lista (assenti agli estremi). */
+  onPrev?: () => void;
+  onNext?: () => void;
 }) {
   const decks = useDecks();
   const deck = decks.get(deckId);
@@ -38,11 +46,59 @@ export function DeckCardSheet({
   const name = entry?.name;
   const collection = useCollection();
 
+  const backdrop = useRef<HTMLDivElement>(null);
+  // Direzione dell'ultimo passaggio di carta (per l'animazione).
+  const [slide, setSlide] = useState<{ dir: "prev" | "next"; n: number } | null>(null);
+  const go = (dir: "prev" | "next") => {
+    const fn = dir === "prev" ? onPrev : onNext;
+    if (!fn) return;
+    fn();
+    setSlide((s) => ({ dir, n: (s?.n ?? 0) + 1 }));
+    backdrop.current?.scrollTo({ top: 0 });
+  };
+
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+      if (opened) return;
+      const t = e.target as HTMLElement | null;
+      if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
+      if (e.key === "ArrowLeft") go("prev");
+      if (e.key === "ArrowRight") go("next");
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  });
+
+  // Scorrimento orizzontale col dito: solo se il gesto è chiaramente di
+  // lato (non disturba lo scorrimento in su e giù della scheda).
+  const touch = useRef<{ x: number; y: number; t: number } | null>(null);
+  const onTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length !== 1) {
+      touch.current = null;
+      return;
+    }
+    const p = e.touches[0];
+    touch.current = { x: p.clientX, y: p.clientY, t: Date.now() };
+  };
+  const onTouchEnd = (e: React.TouchEvent) => {
+    const start = touch.current;
+    touch.current = null;
+    if (!start || opened) return;
+    const p = e.changedTouches[0];
+    const dx = p.clientX - start.x;
+    const dy = p.clientY - start.y;
+    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.8 || Date.now() - start.t > 800) return;
+    go(dx < 0 ? "next" : "prev");
+  };
+
+  // Nuova carta: via i suggerimenti della carta precedente.
+  useEffect(() => {
+    setSimilar(null);
+    setSimErr(null);
+    setAdded(null);
+    setOpened(null);
+  }, [name]);
 
   // Dati completi della stampa (testo regole per le carte simili).
   useEffect(() => {
@@ -108,12 +164,49 @@ export function DeckCardSheet({
   }
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal deck-sheet" onClick={(e) => e.stopPropagation()}>
+    <div className="modal-backdrop" onClick={onClose} ref={backdrop}>
+      <div
+        className="modal deck-sheet"
+        onClick={(e) => e.stopPropagation()}
+        onTouchStart={onTouchStart}
+        onTouchEnd={onTouchEnd}
+        onTouchCancel={() => (touch.current = null)}
+      >
         <button type="button" className="modal-close" onClick={onClose} aria-label="Chiudi">
           ✕
         </button>
-        <div className="detail">
+        {pos && pos.total > 1 && (
+          <div className="sheet-nav">
+            <button
+              type="button"
+              className="sheet-nav-btn"
+              onClick={() => go("prev")}
+              disabled={!onPrev}
+              aria-label="Carta precedente"
+              title="Carta precedente (←)"
+            >
+              ‹
+            </button>
+            <span className="sheet-nav-pos">
+              {pos.index + 1} / {pos.total}
+              <span className="sheet-nav-board"> · {BOARD_LABEL[board]}</span>
+            </span>
+            <button
+              type="button"
+              className="sheet-nav-btn"
+              onClick={() => go("next")}
+              disabled={!onNext}
+              aria-label="Carta successiva"
+              title="Carta successiva (→)"
+            >
+              ›
+            </button>
+          </div>
+        )}
+        <div
+          className={`detail${slide ? ` sheet-slide-${slide.dir}` : ""}`}
+          key={slide ? `s${slide.n}` : "s0"}
+        >
           <div className="detail-img">
             {entry.imageUrl ? (
               <img src={entry.imageUrl} alt={entry.name} />
