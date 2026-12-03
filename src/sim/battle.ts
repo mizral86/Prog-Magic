@@ -3144,16 +3144,23 @@ function effects(
     let bs = -Infinity;
     for (let i = 0; i < opp.hand.length; i++) {
       if (opp.hand[i].isLand) continue;
-      const sc = threatOf(opp.hand[i], opp);
+      // La minaccia più pericolosa, meglio se la nostra mano non ha già una
+      // risposta (con Fatal Push in mano si lascia Ragavan e si prende Ajani).
+      // Senza risposta né bloccanti, chi colpisce presto (Ragavan) va tolto
+      // per primo: ogni colpo gli dà carte e tesori.
+      const c = opp.hand[i];
+      let sc = threatOf(c, opp) * answerFactor(me, c);
+      if (c.onHit && !canAnswer(me, c) && me.creatures.length === 0) sc += 6;
       if (sc > bs) {
         bs = sc;
         bi = i;
       }
     }
     if (bi >= 0) {
+      const seen = opp.hand.map((c) => c.name).join(", ");
       const lost = opp.hand.splice(bi, 1)[0];
       if (!p.exiles) toGraveyard(opp, [lost], log);
-      say(log, `${p.name}: ${opp.name} perde ${lost.name} dalla mano`, [
+      say(log, `${p.name}: ${opp.name} perde ${lost.name} dalla mano (mano vista: ${seen})`, [
         p.name,
         lost.name,
       ]);
@@ -3204,10 +3211,23 @@ function effects(
 // Quanto è pericolosa una carta nella mano avversaria (per Thoughtseize):
 // rimozioni e interazione prima, poi le magie che potrà lanciare presto; quelle
 // troppo costose per le sue terre (Emrakul al turno 2) contano poco.
+// Quanto vale una creatura per le sue abilità (oltre a forza/costituzione).
+function profileThreat(p: Profile): number {
+  let v = 0;
+  if (p.catFlip) v += 8;
+  if (p.onHit) v += 7;
+  if (p.silenceOpp) v += 7;
+  if (p.attackEnergy || p.onAllyEnterEnergy) v += 5;
+  if (p.ascend || p.phaseTrig.some((x) => x.token)) v += 5;
+  if (p.modal || p.mobilize || p.millReturn) v += 4;
+  if (p.prowess || p.lifelink || p.flying) v += 3;
+  return v;
+}
+
 function threatOf(c: Profile, owner: Player): number {
   let v = Math.min(c.cmc, 6);
   if (c.removal || c.boardwipe || c.counter) v += 4;
-  if (c.isCreature) v += (c.power + c.toughness) / 3 + etbValue(c);
+  if (c.isCreature) v += (c.power + c.toughness) / 3 + etbValue(c) + profileThreat(c);
   if (c.cmc > owner.lands.length + 3) v *= 0.3;
   return v;
 }
@@ -3658,16 +3678,30 @@ function pitchStep(me: Player, opp: Player, tm: TurnMana, log: Log) {
 // si trasformano o fanno valore appena attaccano (Ajani, Ragavan, Guide,
 // Ocelot, Voice of Victory…).
 function priorityThreat(t: Creature): number {
-  let v = 0;
-  if (t.p.catFlip) v += 8;
-  if (t.p.onHit) v += 7;
-  if (t.p.silenceOpp) v += 7;
-  if (t.p.attackEnergy || t.p.onAllyEnterEnergy) v += 5;
-  if (t.p.ascend || t.p.phaseTrig.some((x) => x.token)) v += 5;
-  if (t.p.modal || t.p.mobilize || t.p.millReturn) v += 4;
-  if (t.p.prowess || t.p.lifelink || flies(t)) v += 3;
+  let v = profileThreat(t.p);
+  if (!t.p.flying && flies(t)) v += 3;
   v += pw(t) + t.plus;
   return v;
+}
+
+// La propria mano ha già una risposta a questa creatura? (Fatal Push per una
+// creatura con valore di mana basso, Solitude evocabile, altre rimozioni)
+// Quanto resta della minaccia se in mano abbiamo già una risposta: chi lascia
+// valore entrando (Ajani con il suo Gatto) resta pericoloso anche se rimosso.
+function answerFactor(me: Player, c: Profile): number {
+  if (!canAnswer(me, c)) return 1;
+  return c.makeToken ? 0.85 : 0.6;
+}
+
+function canAnswer(me: Player, c: Profile): boolean {
+  if (!c.isCreature) return false;
+  return me.hand.some(
+    (x) =>
+      (x.removal && !x.isCreature && (!x.removalMv || c.cmc <= x.removalMv.mv) &&
+        (!x.scaledDamage || x.scaledDamage * me.creatures.length >= c.toughness) &&
+        (!x.energyDamage || me.energy + x.energy >= c.toughness)) ||
+      (x.pitch && x.removal),
+  );
 }
 
 // Nella propria fase principale: le rimozioni istantanee si usano subito su
