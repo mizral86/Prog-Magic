@@ -3654,6 +3654,55 @@ function pitchStep(me: Player, opp: Player, tm: TurnMana, log: Log) {
   }
 }
 
+// Minaccia da togliere subito, senza aspettare il turno avversario: crescono,
+// si trasformano o fanno valore appena attaccano (Ajani, Ragavan, Guide,
+// Ocelot, Voice of Victory…).
+function priorityThreat(t: Creature): number {
+  let v = 0;
+  if (t.p.catFlip) v += 8;
+  if (t.p.onHit) v += 7;
+  if (t.p.silenceOpp) v += 7;
+  if (t.p.attackEnergy || t.p.onAllyEnterEnergy) v += 5;
+  if (t.p.ascend || t.p.phaseTrig.some((x) => x.token)) v += 5;
+  if (t.p.modal || t.p.mobilize || t.p.millReturn) v += 4;
+  if (t.p.prowess || t.p.lifelink || flies(t)) v += 3;
+  v += pw(t) + t.plus;
+  return v;
+}
+
+// Nella propria fase principale: le rimozioni istantanee si usano subito su
+// una minaccia di valore (l'avversario è tappato o non potremo lanciarle nel
+// suo turno per Voice of Victory), invece di tenerle per dopo.
+function proactiveRemoval(me: Player, opp: Player, tm: TurnMana, log: Log) {
+  const silenced = opp.creatures.some((c) => c.p.silenceOpp);
+  while (true) {
+    let best: { i: number; t: Creature; v: number } | null = null;
+    for (let i = 0; i < me.hand.length; i++) {
+      const c = me.hand[i];
+      if (!instantRemoval(c) || !canAfford(c, tm.left, tm.src)) continue;
+      for (const t of opp.creatures) {
+        if (!canRemove(c, me, t)) continue;
+        const v = priorityThreat(t);
+        if ((silenced || v >= 6) && (!best || v > best.v)) best = { i, t, v };
+      }
+    }
+    if (!best) return;
+    const spell = me.hand.splice(best.i, 1)[0];
+    tm.left -= spell.cmc;
+    me.manaLeft = tm.left;
+    say(
+      log,
+      opp.manaLeft <= 0
+        ? `${me.name} approfitta di ${opp.name} senza mana per rispondere:`
+        : `${me.name} toglie subito la minaccia, senza aspettare il turno di ${opp.name}:`,
+    );
+    MATCH.prefer = best.t;
+    effects(spell, me, opp, log);
+    MATCH.prefer = null;
+    toGraveyard(me, [spell], log);
+  }
+}
+
 // Prima del combattimento: Ajani, Dalkovan Encampment, Ranger-Captain.
 // Ajani: si uccide un proprio Gatto (Goblin Bombardment, o una rimozione che
 // non ha bersagli migliori) per farlo trasformare in planeswalker.
@@ -4465,6 +4514,7 @@ function playMatch(
     me.manaLeft = tm.left;
     me.srcLeft = tm.src;
     pitchStep(me, opp, tm, log);
+    proactiveRemoval(me, opp, tm, log);
     mainPhase(me, opp, myColors, log, tm, false);
     checkAscend(me, log);
     if ((end = over())) return end;
