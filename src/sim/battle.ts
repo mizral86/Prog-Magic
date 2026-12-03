@@ -1642,6 +1642,8 @@ interface Player {
   munitions?: number;
   imprinted?: Profile;
   flashback?: Set<Profile>;
+  /** Il monarca pesca una carta in più a fine turno. */
+  monarch?: boolean;
   sagas?: Map<Land, number>;
   /** Turno in cui il mazzo tempesta va "all in". */
   goOff?: number;
@@ -1660,7 +1662,7 @@ interface Player {
 
 function countLands(hand: Profile[]): number {
   let n = 0;
-  for (const c of hand) if (c.isLand) n++;
+  for (const c of hand) if (c.isLand || c.meta?.landGrant) n++;
   return n;
 }
 
@@ -1676,9 +1678,11 @@ function mulliganHand(
     library = deck.slice();
     shuffle(library, rng);
     hand = library.splice(0, cfg.handSize);
-    const lands = countLands(hand);
+    // Mazzi quasi senza terre (Balustrade Spy): contano le creature mana da 1.
+    const fewLands = deck.filter((c) => c.isLand).length < 10;
+    const lands = countLands(hand) + (fewLands ? hand.filter((c) => c.isCreature && c.manaAbility && c.cmc <= 2).length : 0);
     if (mulls >= 3) break;
-    if (lands >= 2 && lands <= 5 && (mulls >= 2 || colorsOk(hand))) break;
+    if (lands >= 2 && lands <= 5 && (mulls >= 2 || fewLands || colorsOk(hand))) break;
     mulls++;
   }
   // bottoming: rimetti in fondo `mulls` carte (le più costose / terre in eccesso)
@@ -2076,6 +2080,8 @@ function startTurnMana(me: Player, opp: Player, log: Log): TurnMana {
 // ferita o il giocatore), pescate e vita.
 function betterInMain2(c: Profile, opp: Player, landPlayed: boolean) {
   if (c.manaAbility || c.removal || c.boardwipe || c.pump > 0) return false;
+  // Rapidità per tutti / mana in più / Tomb Raider: prima del combattimento.
+  if (c.meta?.bushwhack || c.meta?.rallyHaste || c.meta?.etbMana || c.meta?.tombRaider || c.meta?.ouro) return false;
   if (c.isCreature)
     return (
       !c.haste &&
@@ -3080,6 +3086,7 @@ function effects(
   self?: Creature,
 ) {
   if (p.meta?.chooseOne && !p.meta.modeChosen) return effects(pickMode(p, me, opp), me, opp, log, self);
+  if (p.meta?.metalcraft && artCount(me) >= 3) return effects({ ...p, burn: p.meta.metalcraft, meta: { ...p.meta, metalcraft: undefined } }, me, opp, log, self);
   const who = self
     ? `${me.name}: ${p.name} entra e`
     : `${me.name} lancia ${p.name}:`;
@@ -3565,6 +3572,8 @@ function canRemove(spell: Profile, caster: Player, t: Creature): boolean {
   if (dr && left > (gyTypes([caster]) >= 4 || caster.graveyard.filter((x) => x.isSpell).length >= 2 ? dr.delirium : dr.n)) return false;
   if (spell.meta?.monoOnly && (t.p.colors ?? []).length !== 1) return false;
   if (spell.meta?.nonOutlaw && (t.p.subtypes ?? []).some((x) => OUTLAWS.has(x))) return false;
+  if (spell.meta?.nonLegendary && t.p.legendary) return false;
+  if (spell.meta?.nonBlack && (t.p.colors ?? []).includes("B")) return false;
   if (spell.meta?.fight) {
     const f = spell.meta.fight === "self" ? spell.power : Math.max(0, ...caster.creatures.map((c) => pw(c)));
     if (left > f) return false;
@@ -4522,6 +4531,11 @@ function combat(att: Player, def: Player, log: Log) {
         for (; k < conn && draw(att); k++);
         if (k) say(log, `${c.p.name}: ${att.name} pesca ${k === 1 ? "una carta" : `${k} carte`}`, [c.p.name]);
       }
+  if (conn > 0 && def.monarch) {
+    def.monarch = false;
+    att.monarch = true;
+    say(log, `${att.name} colpisce ${def.name} e diventa il monarca`);
+  }
   creaturesLeave(
     att,
     dead.filter((c) => c.owner === att),
@@ -5148,6 +5162,49 @@ interface MetaAbilities {
   flashbackOne?: boolean;
   /** Planeswalker che nel proprio turno è una creatura (Kaito): può attaccare. */
   pwCreature?: boolean;
+  /** L'avversario esilia anche il cimitero (Strategic Betrayal). */
+  edictGy?: boolean;
+  // --- Pauper ---
+  /** Danni a ogni avversario quando lanci una magia (Guttersnipe, Kessig). */
+  castDrain?: { n: number; instSorc: boolean };
+  /** Fireblast: si può pagare sacrificando due Montagne. */
+  fireblast?: boolean;
+  /** -N/-N (o N danni) alle creature dell'avversario; oppFace: anche a lui. */
+  oppMinus?: number;
+  oppFace?: number;
+  nonLegendary?: boolean;
+  nonBlack?: boolean;
+  /** Diventi il monarca (o prendi l'iniziativa, approssimata così). */
+  monarch?: boolean;
+  /** Delver of Secrets: si trasforma se in cima c'è un istantaneo/stregoneria. */
+  delver?: { power: number; toughness: number };
+  /** Balustrade Spy: macina finché non rivela una terra. */
+  millUntilLand?: boolean;
+  /** Lotleth Giant: 1 danno per creatura nel cimitero. */
+  gyDamage?: boolean;
+  /** Dread Return: rianima; flashback sacrificando tre creature. */
+  reanimSpell?: boolean;
+  fbSac3?: boolean;
+  /** Seize the Storm: pedina N/N (N = istantanei e stregonerie nel cimitero). */
+  seizeStorm?: boolean;
+  /** Crea N Tesori (Big Score). */
+  treasureN?: number;
+  /** Metalcraft: danni diversi con 3+ artefatti (Galvanic Blast). */
+  metalcraft?: number;
+  /** Burning-Tree Emissary: mana quando entra. */
+  etbMana?: number;
+  /** Goblin Bushwhacker con kicker: +1/+0 e rapidità a tutti. */
+  bushwhack?: boolean;
+  /** Pedine Umano con rapidità (Rally at the Hornburg). */
+  rallyHaste?: boolean;
+  /** +1/+0 e rapidità se controlli un artefatto (Goblin Tomb Raider). */
+  tombRaider?: boolean;
+  /** Job select: pedina 1/1 equipaggiata. */
+  jobSelect?: boolean;
+  /** Ogni avversario scarta N carte. */
+  oppDiscard?: number;
+  /** Land Grant: gratis senza terre in mano, cerca una Foresta. */
+  landGrant?: boolean;
 }
 
 function addMetaAbilities(prof: Profile, card: CardInfo, text: string, all: string[]) {
@@ -5268,6 +5325,7 @@ function addMetaAbilities(prof: Profile, card: CardInfo, text: string, all: stri
   if (/(?:^|\n)this creature can't be blocked except by three or more creatures/.test(allText)) m.unblockable = true;
   addPioneerAbilities(prof, card, text, all, m);
   addStandardAbilities(prof, card, text, all, m);
+  addPauperAbilities(prof, text, all, m);
   if (Object.keys(m).length > 0) prof.meta = m;
 }
 
@@ -5288,6 +5346,7 @@ function metaP(c: Creature): number {
   if (m.construct) v += artCount(c.owner);
   if (m.landsPT) v += c.owner.lands.length;
   if (m.delirium && gyTypes([c.owner]) >= 4) v += m.delirium.p;
+  if (m.tombRaider && artCount(c.owner) > 0) v += 1;
   return v;
 }
 function metaT(c: Creature): number {
@@ -5327,6 +5386,14 @@ function effCost(
   if (c.meta?.creativity) cmc += 1;
   if (c.meta?.dirge) cmc += 3;
   if (c.meta?.extraCost) cmc += c.meta.extraCost;
+  if (c.meta?.landGrant && !me.hand.some((x) => x.isLand)) {
+    cmc = 0;
+    pips = {};
+  }
+  if (c.meta?.fireblast && me.lands.filter((l) => (l.types ?? []).includes("mountain")).length >= 2 && MATCH.manaNow < cmc) {
+    cmc = 0;
+    pips = {};
+  }
   const lp = c.meta?.lifePips ?? 0;
   if (lp > 0 && me.life > 8) {
     pips = {};
@@ -5435,6 +5502,7 @@ function onCast(spell: Profile, me: Player, opp: Player, myColors: Color[], log:
   if (spell.meta?.cascade) cascade(spell, me, opp, myColors, log);
   if (spell.meta?.sacCost) sacFodder(me, opp, spell.meta.sacCost, log, spell.name);
   spellDamage(spell, me, opp, log);
+  pauperOnCast(spell, me, opp, log);
 }
 
 // Cascata: rivela finché trova una magia non terra di costo minore, la lancia gratis.
@@ -5670,6 +5738,7 @@ function cascadeValue(c: Profile, me: Player, opp: Player): number {
 function metaPreCombat(me: Player, opp: Player, tm: TurnMana, log: Log) {
   pioneerPreCombat(me, opp, log);
   standardPreCombat(me, opp, tm, log);
+  spyCombo(me, opp, log);
   for (const c of me.creatures) {
     const pp = c.p.meta?.pwPlus;
     if (!pp || c.born === MATCH.turn) continue;
@@ -5737,6 +5806,7 @@ function metaUpkeep(me: Player, opp: Player, log: Log) {
   }
   for (const s of me.statics) if (s.meta?.topPermanents) topPermanents(me, opp, s, log);
   standardUpkeep(me, log);
+  pauperUpkeep(me, log);
 }
 
 function topPermanents(me: Player, opp: Player, src: Profile, log: Log) {
@@ -5762,6 +5832,7 @@ function metaEffects(p: Profile, me: Player, opp: Player, log: Log, self?: Creat
   if (!m) return;
   pioneerEffects(p, me, opp, log, self);
   standardEffects(p, me, opp, log, self);
+  pauperEffects(p, me, opp, log, self);
   if (m.dmgWipe) {
     for (const pl of [me, opp]) {
       const dead = pl.creatures.filter((c) => !c.p.isPlaneswalker && tg(c) - c.damage <= m.dmgWipe!);
@@ -5820,6 +5891,7 @@ function metaEffects(p: Profile, me: Player, opp: Player, log: Log, self?: Creat
 // nel cimitero.
 function metaEndTurn(me: Player, log: Log) {
   pioneerEndTurn(me, log);
+  if (me.monarch && draw(me)) say(log, `${me.name} è il monarca: pesca una carta`);
   if (!me.flashback?.size) return;
   const back = me.hand.filter((c) => me.flashback!.has(c));
   me.hand = me.hand.filter((c) => !me.flashback!.has(c));
@@ -5836,6 +5908,8 @@ function metaScore(c: Profile, me: Player, opp: Player): number | undefined {
   if (ps !== undefined) return ps;
   const ss = standardScore(c, me, opp);
   if (ss !== undefined) return ss;
+  const pp = pauperScore(c, me, opp);
+  if (pp !== undefined) return pp;
   const storm = stormDeck(me);
   if (storm && (m.ritual || m.impulse || (c.isSpell && c.draw > 0 && !m.storm)))
     return me.goOff === MATCH.turn ? (m.ritual ? 52 : 48) : 0;
@@ -6597,6 +6671,7 @@ function addStandardAbilities(prof: Profile, card: CardInfo, text: string, all: 
   }
   if (/target opponent exiles a creature they control and their graveyard/.test(text)) {
     m.edict = true;
+    m.edictGy = true;
     prof.removal = false;
   }
   // Empower Jace N (pedina Jace con −3: pesca): circa una carta ogni 3 fedeltà.
@@ -6697,10 +6772,12 @@ function standardEffects(p: Profile, me: Player, opp: Player, log: Log, self?: C
   if (m.edict && opp.creatures.length > 0) {
     const t = [...opp.creatures].sort((a, b) => pw(a) + tg(a) - (pw(b) + tg(b)))[0];
     opp.creatures.splice(opp.creatures.indexOf(t), 1);
-    creaturesLeave(opp, [t], log, true);
-    const g = opp.graveyard.length;
-    opp.graveyard = [];
-    say(log, `${p.name}: ${opp.name} esilia ${t.p.name} e il cimitero (${g} carte)`, [p.name, t.p.name]);
+    creaturesLeave(opp, [t], log, !!m.edictGy);
+    if (m.edictGy) {
+      const g = opp.graveyard.length;
+      opp.graveyard = [];
+      say(log, `${p.name}: ${opp.name} esilia ${t.p.name} e il cimitero (${g} carte)`, [p.name, t.p.name]);
+    } else say(log, `${p.name}: ${opp.name} sacrifica ${t.p.name}`, [p.name, t.p.name]);
   }
   if (m.flashbackOne && !self) {
     const c = flashbackPick(p, me, opp, 99);
@@ -6815,5 +6892,252 @@ function standardScore(c: Profile, me: Player, opp: Player): number | undefined 
   }
   if (m.upkeepClue) return 45;
   if (m.oozeTap) return me.creatures.length > 0 ? 40 : 20;
+  return undefined;
+}
+
+// ---------------------------------------------------------------------------
+// Meccaniche dei mazzi meta (Pauper).
+// ---------------------------------------------------------------------------
+function addPauperAbilities(prof: Profile, text: string, all: string[], m: MetaAbilities) {
+  const allText = all.join("\n");
+  const cd = allText.match(/(?:^|\n)whenever you cast an? (instant or sorcery|noncreature) spell, this creature deals (\d+) damage to each opponent/);
+  if (cd) m.castDrain = { n: parseInt(cd[2], 10), instSorc: cd[1] === "instant or sorcery" };
+  if (/you may sacrifice two mountains rather than pay this spell's mana cost/.test(allText)) m.fireblast = true;
+  const am = text.match(/^creatures target player controls get -(\d+)\/-(\d+) until end of turn/m);
+  if (am) {
+    m.oppMinus = parseInt(am[2], 10);
+    prof.removal = false;
+  }
+  const ef = text.match(/deals (\d+) damage to each opponent and each creature and planeswalker they control/);
+  if (ef) {
+    m.oppMinus = parseInt(ef[1], 10);
+    m.oppFace = parseInt(ef[1], 10);
+    prof.boardwipe = false;
+    prof.burn = 0;
+  }
+  if (/look at the top three cards of your library\. you may reveal an instant or sorcery card from among them and put it into your hand/.test(allText))
+    prof.draw = Math.max(prof.draw, 1);
+  if (/destroy target nonlegendary creature/.test(text)) {
+    m.nonLegendary = true;
+    prof.removal = true;
+  }
+  if (/destroy target nonblack creature/.test(text)) {
+    m.nonBlack = true;
+    prof.removal = true;
+  }
+  if (/^counter target instant spell/m.test(text)) prof.counter = true;
+  if (/each opponent sacrifices a creature/.test(text) && !m.edict) {
+    m.edict = true;
+    prof.removal = false;
+  }
+  if (/whenever this creature deals combat damage to a player, (?:you may )?draw a card/.test(allText) && !prof.onHit)
+    prof.onHit = { treasure: 0, draw: 1, exileCast: false };
+  if (/when this creature enters, you (?:become the monarch|take the initiative)/.test(allText)) m.monarch = true;
+  if (/the owner of target nonland permanent puts it into their library/.test(text)) {
+    prof.removal = true;
+    prof.exiles = true;
+  }
+  // Tappare o rimozioni di artefatti/incantesimi: non uccidono creature.
+  if (/^tap target creature\. it doesn't untap/m.test(text)) prof.removal = false;
+  if (/exile target artifact or enchantment an opponent controls/.test(allText) && !/creature/.test(allText.match(/exile target [^.]*/)?.[0] ?? "")) prof.removal = false;
+  if (/you may tap or untap target creature/.test(allText)) prof.removal = false;
+  if (/^target creature gains deathtouch and lifelink until end of turn/m.test(text)) prof.removal = false;
+  if (/at the beginning of your upkeep, look at the top card of your library\. you may reveal that card\. if an instant or sorcery card is revealed this way, transform/.test(allText))
+    m.delver = { power: 3, toughness: 2 };
+  if (/target player reveals cards from the top of their library until they reveal a land card, then puts those cards into their graveyard/.test(allText)) m.millUntilLand = true;
+  if (/deals 1 damage to target opponent for each creature card in your graveyard/.test(allText)) m.gyDamage = true;
+  if (/^return target creature card from your graveyard to the battlefield/m.test(text) && prof.isSpell) {
+    m.reanimSpell = true;
+    prof.removal = false;
+    if (/flashback—sacrifice three creatures/.test(allText)) m.fbSac3 = true;
+  }
+  if (/create a red elemental creature token with trample and "this token's power and toughness are each equal to the number of instant and sorcery cards in your graveyard/.test(allText))
+    m.seizeStorm = true;
+  const tr = text.match(/create (two|three) treasure tokens/);
+  if (tr) m.treasureN = wordNum(tr[1]);
+  if (/^as an additional cost to cast this spell, discard a card/m.test(allText) && prof.draw >= 2 && !prof.rummage) prof.rummage = 1;
+  if (/as an additional cost to cast this spell, sacrifice an artifact or creature[^]*draw two cards/.test(allText)) prof.draw = 2;
+  if (/if you have no land cards in hand, you may reveal your hand rather than pay this spell's mana cost/.test(allText) && /search your library for a forest card/.test(text))
+    m.landGrant = true;
+  if (/this permanent enters with x \+1\/\+1 counters on it/.test(allText)) m.xCounters = true;
+  const im = text.match(/exile the top (\w+) cards of your library\. you may play those cards this turn/);
+  if (im) {
+    m.impulse = wordNum(im[1]);
+    prof.draw = Math.max(prof.draw, m.impulse);
+    prof.makeToken = undefined;
+  }
+  if (/when this artifact enters or leaves the battlefield, exile the top card of your library\. until end of turn, you may play that card/.test(allText))
+    prof.draw = Math.max(prof.draw, 1);
+  const mc = allText.match(/metalcraft — [^\n]*deals (\d+) damage instead if you control three or more artifacts/);
+  if (mc) m.metalcraft = parseInt(mc[1], 10);
+  const em = allText.match(/when this creature enters, add ((?:\{[wubrgc]\})+)\./);
+  if (em) m.etbMana = em[1].length / 3;
+  if (/when this creature enters, if it was kicked, creatures you control get \+1\/\+0 and gain haste/.test(allText)) m.bushwhack = true;
+  if (/humans you control gain haste until end of turn/.test(text)) m.rallyHaste = true;
+  if (/as long as you control an artifact, this creature gets \+1\/\+0 and has haste/.test(allText)) m.tombRaider = true;
+  if (/^job select/m.test(allText)) m.jobSelect = true;
+  const od = allText.match(/when this creature enters, each opponent discards (a|two) cards?/);
+  if (od) {
+    m.oppDiscard = od[1] === "a" ? 1 : 2;
+    prof.draw = 0;
+  }
+  if (/(?:^|\n)\{1\}, sacrifice an artifact or creature: this enchantment deals 1 damage to any target/.test(allText)) prof.sacDamage = 1;
+  // Thornscape Familiar, Goblin Anarchomancer: le magie rosse costano {1} in meno.
+  if (/(?:^|\n)(?:red spells and white spells you cast|each spell you cast that's red or green) costs? \{1\} less to cast/.test(allText))
+    m.costLess = { red: 1, instSorc: 0, noncreature: 0 };
+}
+
+function pauperOnCast(spell: Profile, me: Player, opp: Player, log: Log) {
+  for (const c of me.creatures) {
+    const cd = c.p.meta?.castDrain;
+    if (!cd || spell.isCreature || (cd.instSorc && !spell.isSpell)) continue;
+    opp.life -= cd.n;
+    detail(log, `${c.p.name}: ${cd.n} danni a ${opp.name} (vita ${opp.life})`);
+  }
+  if (spell.meta?.fireblast && effCost(spell, me).cmc === 0 && spell.cmc > 0) {
+    const ms = me.lands.filter((l) => (l.types ?? []).includes("mountain")).slice(0, 2);
+    me.lands = me.lands.filter((l) => !ms.includes(l));
+    toGraveyard(me, ms.map((l) => l.card!).filter(Boolean), log);
+    say(log, `${me.name} sacrifica due Montagne per ${spell.name}`, [spell.name]);
+  }
+}
+
+function pauperEffects(p: Profile, me: Player, opp: Player, log: Log, self?: Creature) {
+  const m = p.meta!;
+  if (m.oppMinus) {
+    const dead = opp.creatures.filter((c) => !c.p.isPlaneswalker && tg(c) - c.damage <= m.oppMinus!);
+    if (dead.length) {
+      opp.creatures = opp.creatures.filter((c) => !dead.includes(c));
+      creaturesLeave(opp, dead, log);
+    }
+    if (m.oppFace) opp.life -= m.oppFace;
+    say(log, `${p.name}: muoiono ${dead.length ? dead.map((c) => c.p.name).join(", ") : "nessuna creatura"}${m.oppFace ? `, ${m.oppFace} danni a ${opp.name}` : ""}`, [p.name]);
+  }
+  if (m.monarch && self && !me.monarch) {
+    me.monarch = true;
+    opp.monarch = false;
+    say(log, `${me.name} diventa il monarca (${p.name})`, [p.name]);
+  }
+  if (m.millUntilLand && self) {
+    let n = 0;
+    while (me.top < me.library.length) {
+      const c = me.library[me.top++];
+      me.graveyard.push(c);
+      n++;
+      if (c.isLand) break;
+    }
+    say(log, `${p.name}: ${me.name} macina ${n} carte fino a una terra`, [p.name]);
+    spyCombo(me, opp, log);
+  }
+  if (m.gyDamage && self) {
+    const n = me.graveyard.filter((c) => c.isCreature).length;
+    opp.life -= n;
+    say(log, `${p.name}: ${n} danni a ${opp.name} (vita ${opp.life})`, [p.name]);
+  }
+  if (m.reanimSpell && !self) reanimateBest(me, opp, log, p.name);
+  if (m.seizeStorm) {
+    const n = me.graveyard.filter((c) => c.isSpell && !c.isCreature).length + 1;
+    const t: TokenSpec = { n: 1, power: n, toughness: n, name: "Pedina Elemental", subtypes: ["elemental"], flying: false, lifelink: false, colors: ["R"] };
+    makeTokens(me, opp, t, log, p.name);
+  }
+  if (m.landGrant) {
+    const i = me.library.findIndex((c, k) => k >= me.top && c.isLand && (c.landTypes ?? []).includes("forest"));
+    if (i >= 0) {
+      const l = me.library.splice(i, 1)[0];
+      shuffleFrom(me);
+      me.hand.push(l);
+      say(log, `${p.name}: ${me.name} cerca ${l.name}`, [p.name, l.name]);
+    }
+  }
+  if (m.treasureN) {
+    me.treasures += m.treasureN;
+    detail(log, `${p.name}: ${me.name} crea ${m.treasureN} Tesori`);
+  }
+  if (m.etbMana && self && MATCH.active === me) me.bonusMana += m.etbMana;
+  if (m.bushwhack && self && MATCH.active === me && MATCH.manaNow >= 2 && me.creatures.length >= 2) {
+    me.bonusMana -= 1;
+    for (const c of me.creatures) {
+      c.sick = false;
+      c.pumpP = (c.pumpP ?? 0) + 1;
+    }
+    say(log, `${p.name} con kicker: le creature di ${me.name} hanno +1/+0 e rapidità`, [p.name]);
+  }
+  if (m.rallyHaste) for (const c of me.creatures) if ((c.p.subtypes ?? []).includes("human")) c.sick = false;
+  if (m.tombRaider && self && artCount(me) > 0) self.sick = false;
+  if (m.jobSelect && !self) {
+    const t: TokenSpec = { n: 1, power: 1, toughness: 1, name: "Pedina Hero", subtypes: ["hero"], flying: false, lifelink: false, colors: [] };
+    const [h] = makeTokens(me, opp, t, log, p.name);
+    if (h) h.gear = [p];
+  }
+  if (m.oppDiscard && self) {
+    let k = 0;
+    for (; k < m.oppDiscard && opp.hand.length > 0; k++) {
+      const lands = countLands(opp.hand);
+      const w = [...opp.hand].sort((a, b) => bottomScore(a, lands) - bottomScore(b, lands))[0];
+      opp.hand.splice(opp.hand.indexOf(w), 1);
+      toGraveyard(opp, [w], log);
+    }
+    if (k) say(log, `${p.name}: ${opp.name} scarta ${k === 1 ? "una carta" : `${k} carte`}`, [p.name]);
+    else if (draw(me)) say(log, `${p.name}: ${opp.name} non ha carte, ${me.name} pesca`, [p.name]);
+  }
+}
+
+// Rianima la creatura migliore dal proprio cimitero (prima Lotleth Giant).
+function reanimateBest(me: Player, opp: Player, log: Log, src: string) {
+  const c = me.graveyard
+    .filter((x) => x.isCreature && !x.isPlaneswalker)
+    .sort((a, b) => Number(!!b.meta?.gyDamage) - Number(!!a.meta?.gyDamage) || b.power + b.toughness - (a.power + a.toughness))[0];
+  if (!c) return;
+  me.graveyard.splice(me.graveyard.indexOf(c), 1);
+  say(log, `${src}: ${me.name} rianima ${c.name}`, [src, c.name]);
+  resolve(c, me, opp, [], log);
+}
+
+// Balustrade Spy: con Dread Return nel cimitero e tre creature da sacrificare
+// si rianima Lotleth Giant (1 danno per creatura nel cimitero).
+function spyCombo(me: Player, opp: Player, log: Log) {
+  const dr = me.graveyard.find((c) => c.meta?.fbSac3);
+  if (!dr || !me.graveyard.some((c) => c.meta?.gyDamage)) return;
+  const fodder = me.creatures.filter((c) => !c.p.isPlaneswalker).sort((a, b) => pw(a) + tg(a) - (pw(b) + tg(b)));
+  if (fodder.length < 3) return;
+  const n = me.graveyard.filter((c) => c.isCreature).length + 3;
+  if (n < opp.life && me.library.length - me.top > 5) return;
+  const sac = fodder.slice(0, 3);
+  me.creatures = me.creatures.filter((c) => !sac.includes(c));
+  creaturesLeave(me, sac, log);
+  me.graveyard.splice(me.graveyard.indexOf(dr), 1);
+  say(log, `${me.name} sacrifica ${sac.map((c) => c.p.name).join(", ")} e lancia ${dr.name} con flashback`, [dr.name]);
+  reanimateBest(me, opp, log, dr.name);
+}
+
+function pauperUpkeep(me: Player, log: Log) {
+  for (const c of me.creatures) {
+    const d = c.p.meta?.delver;
+    if (!d) continue;
+    const top = me.library[me.top];
+    if (!top || !top.isSpell || top.isCreature) continue;
+    const back = c.p.backName ?? c.p.name;
+    c.p = { ...c.p, name: back, power: d.power, toughness: d.toughness, meta: { ...c.p.meta, delver: undefined } };
+    say(log, `${me.name} rivela ${top.name}: si trasforma in ${back} (${d.power}/${d.toughness})`, [back, top.name]);
+  }
+}
+
+function pauperScore(c: Profile, me: Player, opp: Player): number | undefined {
+  const m = c.meta!;
+  if (m.landGrant) return me.hand.some((x) => x.isLand) ? 0 : 90;
+  if (m.fireblast) return opp.life <= c.burn ? 1000 : me.lands.length >= 6 ? 20 + c.burn : 0;
+  if (m.oppMinus) {
+    const k = opp.creatures.filter((x) => !x.p.isPlaneswalker && tg(x) - x.damage <= m.oppMinus!).length;
+    return k >= 2 ? 50 + 15 * k : k === 1 && m.oppFace ? 30 : 0;
+  }
+  if (m.edict && !m.edictGy) return opp.creatures.length > 0 ? 55 + (opp.creatures.length === 1 ? biggest(opp) : 0) : 0;
+  if (m.reanimSpell) return me.graveyard.some((x) => x.isCreature && x.cmc >= 5) ? 75 : 0;
+  if (m.seizeStorm) {
+    const n = me.graveyard.filter((x) => x.isSpell && !x.isCreature).length + 1;
+    return n >= 4 ? 40 + 4 * n : 0;
+  }
+  if (m.millUntilLand) return me.graveyard.some((x) => x.meta?.fbSac3) || me.hand.some((x) => x.meta?.fbSac3) || me.creatures.length >= 3 ? 80 : 20;
+  if (m.bushwhack) return me.creatures.length >= 2 && MATCH.manaNow >= 2 ? 60 + 10 * me.creatures.length : 25;
+  if (m.jobSelect) return 45;
   return undefined;
 }
