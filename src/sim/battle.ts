@@ -1642,6 +1642,12 @@ interface Player {
   munitions?: number;
   imprinted?: Profile;
   flashback?: Set<Profile>;
+  /** Turni extra (Time Walk, Emrakul). */
+  extraTurns?: number;
+  /** Doomsday risolta: Thassa's Oracle vince nel prossimo turno. */
+  doomTurn?: number;
+  /** Segnalini fardello di The One Ring. */
+  burden?: number;
   /** Il monarca pesca una carta in più a fine turno. */
   monarch?: boolean;
   sagas?: Map<Land, number>;
@@ -2193,6 +2199,8 @@ function mainPhase(
       if (c.isLand || c.counter || held.has(c)) continue; // i counter si tengono
       if (c.bauble) continue; // si lancia dopo, con il ciclo
       if (c.meta?.noCast || c.meta?.chant) continue; // Living End; Orim's Chant nel turno avversario
+      if (chaliced(c, me)) continue; // Chalice of the Void la neutralizzerebbe
+      if (c.meta?.hogaak) continue; // si lancia con convocare e scavare
       if (c.meta?.sacCost && !hasFodder(me, c.meta.sacCost)) continue;
       if (c.emptiness) continue; // evocata o lanciata in evokeStep
       // Blink istantaneo: si tiene per rispondere a una rimozione o per la
@@ -2365,7 +2373,7 @@ function mainPhase(
       checkAscend(me, log);
       continue;
     }
-    if (spell.meta?.xCounters || spell.meta?.xBurn) {
+    if (spell.meta?.xCounters || spell.meta?.xBurn || spell.meta?.xTokens) {
       MATCH.xPay = Math.max(0, manaLeft - reserved);
       manaLeft -= MATCH.xPay;
     }
@@ -2942,6 +2950,7 @@ function bestBurnTarget(opp: Player, dmg: number): number {
 
 function worthCountering(spell: Profile): boolean {
   return (
+    !!spell.meta?.bigCast ||
     spell.isCreature ||
     spell.boardwipe ||
     spell.removal ||
@@ -2950,8 +2959,23 @@ function worthCountering(spell: Profile): boolean {
   );
 }
 function counterCost(opp: Player): number {
-  const c = opp.hand.find((x) => x.counter);
-  return c ? c.cmc : 2;
+  void opp;
+  return MATCH.counterPaid;
+}
+// Il counter può bersagliare questa magia?
+function counterOk(c: Profile, spell: Profile): boolean {
+  switch (c.meta?.counterKind) {
+    case "noncreature": return !spell.isCreature;
+    case "creature": return spell.isCreature;
+    case "instSorc": return spell.isSpell && !spell.isCreature;
+    case "instant": return spell.isInstant && !spell.isCreature;
+    case "mv1": return spell.cmc === 1;
+  }
+  return true;
+}
+// Si paga una carta per neutralizzare gratis solo le magie che contano.
+function worthPitch(spell: Profile): boolean {
+  return spell.cmc >= 3 || !!spell.meta?.bigCast || spell.boardwipe;
 }
 function tryOppCounter(
   opp: Player,
@@ -2960,10 +2984,28 @@ function tryOppCounter(
   _spell: Profile,
 ): boolean {
   if (!canCastNow(opp)) return false;
+  MATCH.counterPaid = 0;
   const idx = opp.hand.findIndex(
-    (x) => x.counter && canAfford(x, manaLeft, src),
+    (x) => x.counter && counterOk(x, _spell) && canAfford(x, manaLeft, src),
   );
-  if (idx === -1) return false;
+  if (idx === -1) {
+    // Force of Will / Force of Negation: gratis esiliando una carta blu.
+    const pi = opp.hand.findIndex(
+      (x) => x.counter && x.meta?.pitchCounter && counterOk(x, _spell) && worthPitch(_spell) &&
+        opp.hand.some((y) => y !== x && (y.colors ?? []).includes("U")),
+    );
+    if (pi === -1) return false;
+    const f = opp.hand.splice(pi, 1)[0];
+    const bi = opp.hand
+      .map((y, i) => ({ y, i }))
+      .filter(({ y }) => (y.colors ?? []).includes("U"))
+      .sort((a, b) => Number(!!a.y.counter) - Number(!!b.y.counter) || a.y.cmc - b.y.cmc)[0].i;
+    opp.hand.splice(bi, 1);
+    if (f.meta!.pitchCounter === "always") opp.life -= 1;
+    opp.graveyard.push(f);
+    return true;
+  }
+  MATCH.counterPaid = opp.hand[idx].cmc;
   opp.graveyard.push(...opp.hand.splice(idx, 1));
   return true;
 }
@@ -3434,6 +3476,8 @@ interface Pending {
 const MATCH = {
   /** Mana ancora disponibile nella fase principale in corso (per i rituali). */
   manaNow: 0,
+  /** Mana pagato per l'ultimo counter (0 = gratis). */
+  counterPaid: 0,
   /** Mana speso per X (Wan Shi Tong, Guiding Hydra, Traumatic Critique). */
   xPay: 0,
   turn: 0,
@@ -4821,7 +4865,10 @@ function playMatch(
       }
       say(log, `${me.name} scarta ${n} carte (massimo 7 in mano)`);
     }
-    activeIsA = !activeIsA;
+    if ((me.extraTurns ?? 0) > 0) {
+      me.extraTurns!--;
+      say(log, `${me.name} gioca un turno extra`);
+    } else activeIsA = !activeIsA;
   }
   endPhase(log);
 
@@ -5205,6 +5252,44 @@ interface MetaAbilities {
   oppDiscard?: number;
   /** Land Grant: gratis senza terre in mano, cerca una Foresta. */
   landGrant?: boolean;
+  // --- Legacy / Vintage ---
+  hogaak?: boolean;
+  bowmasters?: boolean;
+  depths?: boolean;
+  stage?: boolean;
+  cropRotation?: boolean;
+  /** Chalice of the Void (X = 1): neutralizza le magie di valore 1. */
+  chalice?: number;
+  /** Le magie costano N in più (Sphere of Resistance). */
+  taxAll?: number;
+  trinisphere?: boolean;
+  doomsday?: boolean;
+  oracleWin?: boolean;
+  showTell?: boolean;
+  sneak?: boolean;
+  omniscience?: boolean;
+  annihilator?: number;
+  castExtraTurn?: boolean;
+  extraTurn?: boolean;
+  delve?: boolean;
+  domain?: boolean;
+  /** Counter gratis esiliando una carta blu (Force of Will/Negation). */
+  pitchCounter?: "always" | "notYourTurn";
+  /** Cosa può neutralizzare. */
+  counterKind?: "noncreature" | "creature" | "instSorc" | "instant" | "mv1";
+  xTokens?: TokenSpec;
+  oneRing?: boolean;
+  crawler?: boolean;
+  paradox?: boolean;
+  tinker?: boolean;
+  tutorAny?: boolean;
+  breach?: boolean;
+  brainFreeze?: boolean;
+  oath?: boolean;
+  orchard?: boolean;
+  timeVault?: boolean;
+  vaultKey?: boolean;
+  bigCast?: boolean;
 }
 
 function addMetaAbilities(prof: Profile, card: CardInfo, text: string, all: string[]) {
@@ -5326,6 +5411,7 @@ function addMetaAbilities(prof: Profile, card: CardInfo, text: string, all: stri
   addPioneerAbilities(prof, card, text, all, m);
   addStandardAbilities(prof, card, text, all, m);
   addPauperAbilities(prof, text, all, m);
+  addLegacyAbilities(prof, card, text, all, m);
   if (Object.keys(m).length > 0) prof.meta = m;
 }
 
@@ -5386,6 +5472,15 @@ function effCost(
   if (c.meta?.creativity) cmc += 1;
   if (c.meta?.dirge) cmc += 3;
   if (c.meta?.extraCost) cmc += c.meta.extraCost;
+  // Sphere of Resistance / Trinisphere (di entrambi i giocatori).
+  if (!c.isLand) {
+    const st = [...me.statics, ...(me.foe?.statics ?? [])];
+    for (const x of st) cmc += x.meta?.taxAll ?? 0;
+    if (st.some((x) => x.meta?.trinisphere)) cmc = Math.max(3, cmc);
+  }
+  if (c.meta?.delve) cut += me.graveyard.length;
+  if (c.meta?.domain) cut += new Set(me.lands.flatMap((l) => (l.types ?? []).filter((t) => BASIC_TYPES.has(t)))).size;
+  if (c.meta?.chalice) cmc += 2 * c.meta.chalice;
   if (c.meta?.landGrant && !me.hand.some((x) => x.isLand)) {
     cmc = 0;
     pips = {};
@@ -5400,6 +5495,7 @@ function effCost(
     cmc = Math.max(0, cmc - lp);
     life = 2 * lp;
   }
+  if (!c.isLand && me.statics.some((x) => x.meta?.omniscience)) return { cmc: 0, pips: {}, life: 0 };
   return { cmc, pips, life };
 }
 
@@ -5503,6 +5599,7 @@ function onCast(spell: Profile, me: Player, opp: Player, myColors: Color[], log:
   if (spell.meta?.sacCost) sacFodder(me, opp, spell.meta.sacCost, log, spell.name);
   spellDamage(spell, me, opp, log);
   pauperOnCast(spell, me, opp, log);
+  lvOnCast(spell, me, log);
 }
 
 // Cascata: rivela finché trova una magia non terra di costo minore, la lancia gratis.
@@ -5635,7 +5732,7 @@ function applyChant(caster: Player, active: Player, c: Profile, kick: boolean, l
 
 // Ciclo con le terre (swampcycling) quando manca la terra da giocare, Expedition Map.
 function landSearch(me: Player, log: Log): number {
-  if (me.hand.some((c) => c.isLand) && !tronMissingInHand(me)) return 0;
+  if (me.hand.some((c) => c.isLand) && !tronMissingInHand(me) && !depthsMissing(me)) return 0;
   const avail = mana(me);
   const map = me.statics.find((s) => s.meta?.landTutor);
   if (map && avail.total >= map.meta!.landTutor!) {
@@ -5677,7 +5774,22 @@ function tronMissing(me: Player, withHand: boolean): string[] {
 function tronMissingInHand(me: Player): boolean {
   return tronMissing(me, true).length > 0;
 }
+// Dark Depths / Thespian's Stage: il pezzo che manca (né in campo né in mano).
+function depthsMissing(me: Player): "depths" | "stage" | null {
+  const has = (k: "depths" | "stage") => me.lands.some((l) => l.card?.meta?.[k]) || me.hand.some((c) => c.meta?.[k]);
+  const lib = me.library.slice(me.top);
+  if (!lib.some((c) => c.meta?.depths || c.meta?.stage) && !has("depths") && !has("stage")) return null;
+  if (has("depths") && !has("stage") && lib.some((c) => c.meta?.stage)) return "stage";
+  if (has("stage") && !has("depths") && lib.some((c) => c.meta?.depths)) return "depths";
+  if (!has("depths") && !has("stage") && lib.some((c) => c.meta?.depths)) return "depths";
+  return null;
+}
 function pickLand(me: Player): number {
+  const dm = depthsMissing(me);
+  if (dm) {
+    const i = me.library.findIndex((c, k) => k >= me.top && !!c.meta?.[dm]);
+    if (i >= 0) return i;
+  }
   const miss = tronMissing(me, true);
   let first = -1;
   for (let i = me.top; i < me.library.length; i++) {
@@ -5739,6 +5851,7 @@ function metaPreCombat(me: Player, opp: Player, tm: TurnMana, log: Log) {
   pioneerPreCombat(me, opp, log);
   standardPreCombat(me, opp, tm, log);
   spyCombo(me, opp, log);
+  lvPreCombat(me, opp, tm, log);
   for (const c of me.creatures) {
     const pp = c.p.meta?.pwPlus;
     if (!pp || c.born === MATCH.turn) continue;
@@ -5807,6 +5920,7 @@ function metaUpkeep(me: Player, opp: Player, log: Log) {
   for (const s of me.statics) if (s.meta?.topPermanents) topPermanents(me, opp, s, log);
   standardUpkeep(me, log);
   pauperUpkeep(me, log);
+  lvUpkeep(me, opp, log);
 }
 
 function topPermanents(me: Player, opp: Player, src: Profile, log: Log) {
@@ -5833,6 +5947,7 @@ function metaEffects(p: Profile, me: Player, opp: Player, log: Log, self?: Creat
   pioneerEffects(p, me, opp, log, self);
   standardEffects(p, me, opp, log, self);
   pauperEffects(p, me, opp, log, self);
+  lvEffects(p, me, opp, log, self);
   if (m.dmgWipe) {
     for (const pl of [me, opp]) {
       const dead = pl.creatures.filter((c) => !c.p.isPlaneswalker && tg(c) - c.damage <= m.dmgWipe!);
@@ -5910,6 +6025,8 @@ function metaScore(c: Profile, me: Player, opp: Player): number | undefined {
   if (ss !== undefined) return ss;
   const pp = pauperScore(c, me, opp);
   if (pp !== undefined) return pp;
+  const lv = lvScore(c, me, opp);
+  if (lv !== undefined) return lv;
   const storm = stormDeck(me);
   if (storm && (m.ritual || m.impulse || (c.isSpell && c.draw > 0 && !m.storm)))
     return me.goOff === MATCH.turn ? (m.ritual ? 52 : 48) : 0;
@@ -6343,6 +6460,7 @@ function metaAttack(a: Creature, att: Player, def: Player, log: Log, attackers: 
     att.treasures++;
     detail(log, `${a.p.name}: ${att.name} crea un Tesoro`);
   }
+  if (m.annihilator) annihilate(def, m.annihilator, log, a.p.name);
   if (m.attackTreasureDmg && att.treasures > 0) {
     const n = att.treasures;
     const ti = bestBurnTarget(def, n);
@@ -6603,7 +6721,7 @@ function addStandardAbilities(prof: Profile, card: CardInfo, text: string, all: 
   if (/(?:^|\n)at the beginning of your upkeep, create a treasure token/.test(allText)) m.upkeepTreasure = true;
   if (/whenever [a-z ]+ attacks, (?:he|she|it|this creature) deals damage equal to the number of treasures you control to any target/.test(allText)) m.attackTreasureDmg = true;
   // "Scegli uno —": un solo modo (rimozione se c'è un bersaglio, poi danni, pesca, vita).
-  if (/(?:^|\n)choose one —\n•/.test(allText) && prof.isSpell) m.chooseOne = true;
+  if (/(?:^|\n)choose one(?: —|\.[^\n]*)\n•/.test(allText) && prof.isSpell) m.chooseOne = true;
   if (/when [a-z ]+ enters, (?:he|she|it|this creature) fights up to one other target creature/.test(allText)) {
     m.fight = "self";
     prof.removal = true;
@@ -6779,7 +6897,7 @@ function standardEffects(p: Profile, me: Player, opp: Player, log: Log, self?: C
       say(log, `${p.name}: ${opp.name} esilia ${t.p.name} e il cimitero (${g} carte)`, [p.name, t.p.name]);
     } else say(log, `${p.name}: ${opp.name} sacrifica ${t.p.name}`, [p.name, t.p.name]);
   }
-  if (m.flashbackOne && !self) {
+  if (m.flashbackOne && (!self || p.isCreature)) {
     const c = flashbackPick(p, me, opp, 99);
     if (c) {
       me.graveyard.splice(me.graveyard.indexOf(c), 1);
@@ -7139,5 +7257,369 @@ function pauperScore(c: Profile, me: Player, opp: Player): number | undefined {
   if (m.millUntilLand) return me.graveyard.some((x) => x.meta?.fbSac3) || me.hand.some((x) => x.meta?.fbSac3) || me.creatures.length >= 3 ? 80 : 20;
   if (m.bushwhack) return me.creatures.length >= 2 && MATCH.manaNow >= 2 ? 60 + 10 * me.creatures.length : 25;
   if (m.jobSelect) return 45;
+  return undefined;
+}
+
+// ---------------------------------------------------------------------------
+// Meccaniche dei mazzi meta (Legacy e Vintage).
+// ---------------------------------------------------------------------------
+const BASIC_TYPES = new Set(["plains", "island", "swamp", "mountain", "forest"]);
+
+function addLegacyAbilities(prof: Profile, card: CardInfo, text: string, all: string[], m: MetaAbilities) {
+  const allText = all.join("\n");
+  if (/you can't spend mana to cast this spell/.test(allText) && /convoke, delve/.test(allText)) m.hogaak = true;
+  if (/when this creature enters and whenever an opponent draws a card except the first one they draw in each of their draw steps, this creature deals 1 damage to any target\. then amass orcs 1/.test(allText))
+    m.bowmasters = true;
+  if (card.isLand && /no ice counters on it, sacrifice it\. if you do, create marit lage/.test(allText)) m.depths = true;
+  if (card.isLand && /this land becomes a copy of target land, except it has this ability/.test(allText)) m.stage = true;
+  if (/as an additional cost to cast this spell, sacrifice a land\.[^]*search your library for a land card, put that card onto the battlefield/.test(allText)) m.cropRotation = true;
+  if (/whenever a player casts a spell with mana value equal to the number of charge counters on this artifact, counter that spell/.test(allText)) m.chalice = 1;
+  if (/(?:^|\n)spells cost \{1\} more to cast/.test(allText)) m.taxAll = 1;
+  if (/each spell that would cost less than three mana to cast costs three mana to cast/.test(allText)) m.trinisphere = true;
+  if (/search your library and graveyard for five cards and exile the rest/.test(allText)) m.doomsday = true;
+  if (/if x is greater than or equal to the number of cards in your library, you win the game/.test(allText)) {
+    m.oracleWin = true;
+    m.noCast = true; // si tiene per Doomsday
+  }
+  if (/each player may put an artifact, creature, enchantment, or land card from their hand onto the battlefield/.test(allText)) m.showTell = true;
+  if (/(?:^|\n)\{r\}: you may put a creature card from your hand onto the battlefield\. that creature gains haste\. sacrifice the creature at the beginning of the next end step/.test(allText)) m.sneak = true;
+  if (/you may cast spells from your hand without paying their mana costs/.test(allText)) m.omniscience = true;
+  const an = allText.match(/annihilator (\d+)/);
+  if (an) m.annihilator = parseInt(an[1], 10);
+  if (/when you cast this spell, take an extra turn after this one/.test(allText)) m.castExtraTurn = true;
+  if (/^take an extra turn after this one/m.test(text) && prof.isSpell) m.extraTurn = true;
+  if (/(?:^|\n|, )delve\b/.test(allText)) m.delve = true;
+  if (/^domain — this spell costs \{1\} less to cast for each basic land type/m.test(allText)) m.domain = true;
+  if (/you may pay 1 life and exile a blue card from your hand rather than pay this spell's mana cost/.test(allText)) m.pitchCounter = "always";
+  if (/if it's not your turn, you may exile a blue card from your hand rather than pay this spell's mana cost/.test(allText)) m.pitchCounter = "notYourTurn";
+  if (/^counter target noncreature spell/m.test(text)) m.counterKind = "noncreature";
+  else if (/^counter target creature spell/m.test(text)) m.counterKind = "creature";
+  else if (/^counter target instant or sorcery spell/m.test(text)) m.counterKind = "instSorc";
+  else if (/^counter target instant spell/m.test(text)) m.counterKind = "instant";
+  else if (/^counter target spell with mana value 1/m.test(text)) m.counterKind = "mv1";
+  const xt = text.match(/^create x (\d+)\/(\d+) ([a-z ]+?) creature tokens?( with [a-z, ]+)?/m);
+  if (xt) {
+    const kw = xt[4] ?? "";
+    m.xTokens = { n: 0, power: +xt[1], toughness: +xt[2], name: "Pedina " + xt[3].split(" ").slice(-1)[0].replace(/^./, (c) => c.toUpperCase()), subtypes: [xt[3].split(" ").slice(-1)[0]], flying: /flying/.test(kw), lifelink: /lifelink/.test(kw), colors: [] };
+    m.xBurn = undefined;
+  }
+  if (/\{t\}: put a burden counter on [a-z ]+, then draw a card for each burden counter/.test(allText)) {
+    m.oneRing = true;
+    prof.phaseTrig = [];
+  }
+  if (/at the beginning of your upkeep, each player draws a card\.\nwhenever an opponent draws a card, that player loses 1 life/.test(allText)) m.crawler = true;
+  if (/return any number of target nonland, nontoken permanents you control to their owners' hands\. draw a card for each card returned/.test(text)) m.paradox = true;
+  if (/search your library for an artifact card, put that card onto the battlefield/.test(text) && m.sacCost === "artifact") m.tinker = true;
+  if (/^search your library for a card, (?:put that card into your hand|then shuffle and put that card on top)/m.test(text)) m.tutorAny = true;
+  if (/each nonland card in your graveyard has escape/.test(allText)) m.breach = true;
+  if (/^target player mills three cards/m.test(text) && m.storm) {
+    m.brainFreeze = true;
+    m.storm = undefined;
+  }
+  if (/at the beginning of each player's upkeep, that player chooses target player who controls more creatures than they do and is their opponent\. the first player may reveal cards from the top of their library until they reveal a creature card/.test(allText))
+    m.oath = true;
+  if (card.isLand && /\{t\}: add one mana of any color\. target opponent creates a 1\/1 colorless spirit creature token/.test(allText)) m.orchard = true;
+  if (/if you would begin your turn while this artifact is tapped, you may skip that turn instead/.test(allText)) m.timeVault = true;
+  if (/(?:^|\n)\{1\}, \{t\}: untap another target artifact/.test(allText)) m.vaultKey = true;
+  // Carte che pescano/cercano (approssimate come pescate).
+  if (/search your library for an equipment card, reveal it, put it into your hand/.test(allText)) prof.draw = Math.max(prof.draw, 1);
+  if (/look at the top four cards of your library\. you may reveal a noncreature, nonland card from among them and put it into your hand/.test(allText)) prof.draw = Math.max(prof.draw, 1);
+  if (/reveal the top four cards of your library\. you may put a permanent card from among them into your hand/.test(text)) prof.draw = Math.max(prof.draw, 1);
+  if (/search your library for up to four cards with different names[^]*the rest into your hand/.test(text)) prof.draw = Math.max(prof.draw, 2);
+  if (/^search your library for a blue instant card, reveal that card, put it into your hand/m.test(text)) prof.draw = Math.max(prof.draw, 1);
+  if (/whenever this creature deals combat damage to a player or planeswalker, draw a card/.test(allText) && !prof.onHit)
+    prof.onHit = { treasure: 0, draw: 1, exileCast: false };
+  if (/when this enchantment enters and whenever you cast a spell with mana value 5 or greater, draw a card/.test(allText)) prof.draw = Math.max(prof.draw, 1);
+  // Skyclave Apparition / Cloak and Dagger: esiliano una creatura.
+  const sk = allText.match(/when this creature enters, exile up to one target nonland, nontoken permanent you don't control with mana value (\d+) or less/);
+  if (sk) {
+    prof.removal = true;
+    prof.removalMv = { mv: +sk[1], revolt: +sk[1] };
+  }
+  if (/you may exile a nonland card from their hand or the chosen creature until/.test(allText)) prof.removal = true;
+  if (/target opponent reveals their hand\. you choose a nonland card from it and exile that card/.test(allText)) prof.handAttack = true;
+  if (m.doomsday || m.showTell || m.oath || m.breach || m.tinker || m.paradox || m.extraTurn || m.omniscience || m.sneak) m.bigCast = true;
+}
+
+// Chalice of the Void in campo (di chiunque) sul valore di mana della magia.
+function chaliced(c: Profile, me: Player): boolean {
+  if (c.isLand) return false;
+  return [...me.statics, ...(me.foe?.statics ?? [])].some((s) => s.meta?.chalice !== undefined && s.meta.chalice === c.cmc);
+}
+
+function winNow(me: Player, opp: Player, log: Log, why: string, cards: string[]) {
+  opp.life = Math.min(opp.life, 0);
+  say(log, `${why}: ${me.name} vince la partita`, cards);
+}
+
+function lvOnCast(spell: Profile, me: Player, log: Log) {
+  const m = spell.meta;
+  if (m?.castExtraTurn) {
+    me.extraTurns = (me.extraTurns ?? 0) + 1;
+    say(log, `${spell.name}: ${me.name} farà un turno extra`, [spell.name]);
+  }
+  if (m?.delve) {
+    // Scavare: si esiliano le carte del cimitero usate per pagare.
+    const generic = spell.cmc - COLORS.reduce((a, k) => a + (spell.pips[k] ?? 0), 0);
+    const n = Math.min(generic, me.graveyard.length);
+    if (n > 0) {
+      me.graveyard.splice(0, n);
+      detail(log, `${spell.name}: ${me.name} esilia ${n} carte dal cimitero (scavare)`);
+    }
+  }
+  if (spell.cmc >= 5)
+    for (const s of me.statics)
+      if (s.meta && /beanstalk/i.test(s.name) && draw(me)) detail(log, `${s.name}: ${me.name} pesca una carta`);
+}
+
+function bestPermanentInHand(me: Player): Profile | undefined {
+  return me.hand
+    .filter((c) => !c.isLand && (c.isCreature || c.types.some((t) => t === "artifact" || t === "enchantment")))
+    .sort((a, b) => b.cmc + (b.isCreature ? b.power : 0) - (a.cmc + (a.isCreature ? a.power : 0)))[0];
+}
+
+function annihilate(def: Player, n: number, log: Log, src: string) {
+  const gone: string[] = [];
+  for (let k = 0; k < n; k++) {
+    const tok = def.creatures.filter((c) => c.p.isToken).sort((a, b) => pw(a) - pw(b))[0];
+    if (tok) {
+      def.creatures.splice(def.creatures.indexOf(tok), 1);
+      gone.push(tok.p.name);
+      continue;
+    }
+    if (def.lands.length > 0) {
+      const l = def.lands.pop()!;
+      gone.push(l.card?.name ?? "terra");
+      if (l.card) def.graveyard.push(l.card);
+      continue;
+    }
+    const c = [...def.creatures].sort((a, b) => pw(a) + tg(a) - (pw(b) + tg(b)))[0];
+    if (c) {
+      def.creatures.splice(def.creatures.indexOf(c), 1);
+      creaturesLeave(def, [c], log);
+      gone.push(c.p.name);
+      continue;
+    }
+    const st = def.statics.pop();
+    if (!st) break;
+    gone.push(st.name);
+  }
+  if (gone.length) say(log, `${src} (annientatore ${n}): ${def.name} sacrifica ${gone.join(", ")}`, [src]);
+}
+
+function lvEffects(p: Profile, me: Player, opp: Player, log: Log, self?: Creature) {
+  const m = p.meta!;
+  if (m.bowmasters && self) {
+    const t = opp.creatures.filter((c) => tg(c) - c.damage <= 1).sort((a, b) => threatOf(b.p, opp) - threatOf(a.p, opp))[0];
+    if (t) {
+      opp.creatures.splice(opp.creatures.indexOf(t), 1);
+      creaturesLeave(opp, [t], log);
+      say(log, `${p.name}: 1 danno uccide ${t.p.name}`, [p.name, t.p.name]);
+    } else {
+      opp.life -= 1;
+      detail(log, `${p.name}: 1 danno a ${opp.name}`);
+    }
+    const army = me.creatures.find((c) => c.p.name === "Pedina Orc Army");
+    if (army) army.plus++;
+    else makeTokens(me, opp, { n: 1, power: 1, toughness: 1, name: "Pedina Orc Army", subtypes: ["orc", "army"], flying: false, lifelink: false, colors: ["B"] }, log, p.name);
+  }
+  if (m.cropRotation) {
+    const want = me.lands.some((l) => l.card?.meta?.depths) ? "stage" : me.lands.some((l) => l.card?.meta?.stage) ? "depths" : null;
+    const i = me.library.findIndex((c, k) => k >= me.top && c.isLand && (want ? !!c.meta?.[want] : true));
+    if (i >= 0) {
+      const l = me.library.splice(i, 1)[0];
+      shuffleFrom(me);
+      const sac = me.lands.filter((x) => !x.card?.meta?.depths && !x.card?.meta?.stage).sort((a, b) => Number(!!b.basic) - Number(!!a.basic))[0];
+      if (sac) me.lands.splice(me.lands.indexOf(sac), 1);
+      me.lands.push({ colors: l.producedMana, enteredTapped: false, enteredThisTurn: true, basic: l.basic, types: l.landTypes, card: l });
+      say(log, `${p.name}: ${me.name} sacrifica una terra e mette in campo ${l.name}`, [p.name, l.name]);
+    }
+  }
+  if (m.doomsday) {
+    const lose = Math.ceil(me.life / 2);
+    me.life -= lose;
+    const oracle = [...me.library.slice(me.top), ...me.hand, ...me.graveyard].some((c) => c.meta?.oracleWin);
+    if (oracle && MATCH.manaNow - effCost(p, me).cmc >= 2 && MATCH.active === me)
+      return winNow(me, opp, log, `${p.name} (perde ${lose} vita), poi Thassa's Oracle con il grimorio vuoto`, [p.name]);
+    if (oracle) {
+      me.doomTurn = MATCH.turn;
+      say(log, `${p.name}: ${me.name} perde ${lose} vita e prepara la pila per Thassa's Oracle`, [p.name]);
+    }
+  }
+  if (m.showTell) {
+    for (const [pl, other] of [[me, opp], [opp, me]] as const) {
+      const c = bestPermanentInHand(pl);
+      if (!c || (pl === opp && c.cmc < 3)) continue;
+      pl.hand.splice(pl.hand.indexOf(c), 1);
+      say(log, `${p.name}: ${pl.name} mette in campo ${c.name}`, [p.name, c.name]);
+      resolve(c, pl, other, [], log);
+    }
+  }
+  if (m.xTokens && MATCH.xPay > 0) makeTokens(me, opp, m.xTokens, log, p.name, MATCH.xPay);
+  if (m.xTokens) for (const c of me.creatures) if (c.born === MATCH.turn && c.p.isToken) c.sick = false;
+  if (m.extraTurn) {
+    me.extraTurns = (me.extraTurns ?? 0) + 1;
+    say(log, `${p.name}: ${me.name} farà un turno extra`, [p.name]);
+  }
+  if (m.paradox) {
+    const n = Math.min(4, me.manaPerms.filter((x) => x.art).length);
+    let k = 0;
+    for (; k < n && draw(me); k++);
+    if (k) say(log, `${p.name}: ${me.name} riprende i suoi artefatti mana e pesca ${k} carte`, [p.name]);
+  }
+  if (m.tinker) {
+    const a = me.library
+      .slice(me.top)
+      .filter((c) => c.types.includes("artifact") && !c.isLand)
+      .sort((x, y) => y.cmc - x.cmc)[0];
+    if (a) {
+      me.library.splice(me.library.indexOf(a), 1);
+      shuffleFrom(me);
+      say(log, `${p.name}: ${me.name} mette in campo ${a.name} dal grimorio`, [p.name, a.name]);
+      resolve(a, me, opp, [], log);
+    }
+  }
+  if (m.tutorAny) {
+    const lib = me.library.slice(me.top);
+    const c =
+      lib.find((x) => x.meta?.bigCast && !me.hand.includes(x)) ??
+      lib.filter((x) => !x.isLand).sort((a, b) => b.cmc - a.cmc)[0];
+    if (c) {
+      me.library.splice(me.library.indexOf(c), 1);
+      shuffleFrom(me);
+      me.hand.push(c);
+      say(log, `${p.name}: ${me.name} cerca ${c.name}`, [p.name, c.name]);
+    }
+  }
+  if (m.breach) {
+    const bf = [...me.hand, ...me.graveyard].some((c) => c.meta?.brainFreeze);
+    if (bf && me.graveyard.length >= 6 && MATCH.manaNow - effCost(p, me).cmc >= 2)
+      return winNow(me, opp, log, `${p.name} + Brain Freeze dal cimitero: ${opp.name} macina tutto il grimorio`, [p.name]);
+  }
+}
+
+function lvPreCombat(me: Player, opp: Player, tm: TurnMana, log: Log) {
+  // Hogaak: convocare (creature) e scavare (cimitero), senza mana.
+  const hog = me.hand.find((c) => c.meta?.hogaak) ?? me.graveyard.find((c) => c.meta?.hogaak);
+  if (hog && !me.creatures.some((c) => c.p.name === hog.name)) {
+    const crs = me.creatures.filter((c) => !c.tapped && !c.p.isPlaneswalker);
+    const gy = me.graveyard.filter((c) => c !== hog);
+    if (crs.length >= 1 && crs.length + gy.length >= 7) {
+      const useGy = Math.min(gy.length, 6);
+      const tapN = 7 - useGy;
+      for (const c of crs.sort((a, b) => pw(a) - pw(b)).slice(0, tapN)) c.tapped = true;
+      const ex = new Set(gy.slice(0, useGy));
+      me.graveyard = me.graveyard.filter((c) => !ex.has(c));
+      const from = me.hand.includes(hog) ? me.hand : me.graveyard;
+      from.splice(from.indexOf(hog), 1);
+      say(log, `${me.name} lancia ${hog.name} tappando ${tapN} creature ed esiliando ${useGy} carte dal cimitero`, [hog.name]);
+      resolve(hog, me, opp, [], log);
+    }
+  }
+  // Dark Depths + Thespian's Stage: Marit Lage 20/20.
+  const dd = me.lands.find((l) => l.card?.meta?.depths);
+  const ts = me.lands.find((l) => l.card?.meta?.stage);
+  if (dd && ts && tm.left >= 2) {
+    tm.left -= 2;
+    me.manaLeft = tm.left;
+    me.lands = me.lands.filter((l) => l !== dd && l !== ts);
+    const t = makeTokens(me, opp, { n: 1, power: 20, toughness: 20, name: "Marit Lage", subtypes: ["avatar"], flying: true, lifelink: false, colors: ["B"] }, log, `${ts.card!.name} copia ${dd.card!.name}`);
+    for (const c of t) c.sick = true;
+  }
+  // Sneak Attack: {R} per una creatura grossa dalla mano, con rapidità.
+  if (me.statics.some((s) => s.meta?.sneak) && tm.left >= 1) {
+    const c = me.hand.filter((x) => x.isCreature && !x.isPlaneswalker && x.cmc >= 5).sort((a, b) => b.power - a.power)[0];
+    if (c) {
+      tm.left -= 1;
+      me.manaLeft = tm.left;
+      me.hand.splice(me.hand.indexOf(c), 1);
+      say(log, `Sneak Attack: ${me.name} mette in campo ${c.name} con rapidità (sacrificata a fine turno)`, [c.name]);
+      resolve(c, me, opp, [], log);
+      const nc = me.creatures.find((x) => x.p === c);
+      if (nc) {
+        nc.sick = false;
+        nc.sacAtEnd = true;
+      }
+    }
+  }
+  // Time Vault + Manifold Key: turni infiniti.
+  const tv = me.statics.find((s) => s.meta?.timeVault);
+  if (tv && me.statics.some((s) => s.meta?.vaultKey) && tm.left >= 1) return winNow(me, opp, log, `${tv.name} + Manifold Key: turni infiniti`, [tv.name]);
+  // Forbidden Orchard: dà una pedina all'avversario per attivare Oath of Druids.
+  if (me.statics.some((s) => s.meta?.oath) && me.lands.some((l) => l.card?.meta?.orchard) && opp.creatures.length === 0)
+    makeTokens(opp, me, { n: 1, power: 1, toughness: 1, name: "Pedina Spirit", subtypes: ["spirit"], flying: false, lifelink: false, colors: [] }, log, "Forbidden Orchard");
+  // The One Ring: fardello e pescate.
+  for (const s of me.statics) {
+    if (!s.meta?.oneRing) continue;
+    me.burden = (me.burden ?? 0) + 1;
+    let k = 0;
+    for (; k < me.burden && draw(me); k++);
+    say(log, `${s.name}: fardello ${me.burden}, ${me.name} pesca ${k} carte`, [s.name]);
+  }
+}
+
+function lvUpkeep(me: Player, opp: Player, log: Log) {
+  if (me.doomTurn !== undefined && me.doomTurn < MATCH.turn) {
+    me.doomTurn = undefined;
+    return winNow(me, opp, log, "Doomsday: Thassa's Oracle con il grimorio di 5 carte", ["Doomsday"]);
+  }
+  if (me.burden && me.statics.some((s) => s.meta?.oneRing)) {
+    me.life -= me.burden;
+    detail(log, `The One Ring: ${me.name} perde ${me.burden} vita`);
+  }
+  for (const s of me.statics.concat(me.creatures.map((c) => c.p))) {
+    if (!s.meta?.crawler) continue;
+    draw(me);
+    if (draw(opp)) opp.life -= 1;
+    detail(log, `${s.name}: entrambi pescano, ${opp.name} perde 1 vita`);
+  }
+  // Oath of Druids (di chiunque): chi ha meno creature rivela fino a una creatura.
+  const nCr = (p: Player) => p.creatures.filter((c) => !c.p.isPlaneswalker).length;
+  if ([...me.statics, ...opp.statics].some((s) => s.meta?.oath) && nCr(me) < nCr(opp)) {
+    let milled = 0;
+    while (me.top < me.library.length) {
+      const c = me.library[me.top++];
+      if (c.isCreature && !c.isPlaneswalker) {
+        say(log, `Oath of Druids: ${me.name} rivela ${milled} carte e mette in campo ${c.name}`, [c.name]);
+        resolve(c, me, opp, [], log);
+        break;
+      }
+      me.graveyard.push(c);
+      milled++;
+    }
+  }
+}
+
+function lvScore(c: Profile, me: Player, opp: Player): number | undefined {
+  const m = c.meta!;
+  const after = MATCH.manaNow - effCost(c, me).cmc;
+  if (m.doomsday) {
+    const oracle = [...me.library.slice(me.top), ...me.hand].some((x) => x.meta?.oracleWin);
+    return oracle && me.life >= 6 ? (after >= 2 ? 200 : 90) : 0;
+  }
+  if (m.showTell) {
+    const b = bestPermanentInHand(me);
+    return b && b.cmc >= 6 ? 150 : 0;
+  }
+  if (m.sneak || m.omniscience) return me.hand.some((x) => x.isCreature && x.cmc >= 6) ? 120 : 40;
+  if (m.oath) return me.statics.some((s) => s.meta?.oath) ? 0 : me.creatures.length <= opp.creatures.length ? 110 : 30;
+  if (m.breach) {
+    const bf = [...me.hand, ...me.graveyard].some((x) => x.meta?.brainFreeze);
+    return bf && me.graveyard.length >= 6 && after >= 2 ? 300 : 0;
+  }
+  if (m.brainFreeze) return 0;
+  if (m.extraTurn) return 70;
+  if (m.tinker) return hasFodder(me, "artifact") ? 85 : 0;
+  if (m.tutorAny) return 50;
+  if (m.paradox) return me.manaPerms.filter((x) => x.art).length >= 3 ? 60 : 0;
+  if (m.cropRotation) {
+    const one = me.lands.some((l) => l.card?.meta?.depths) !== me.lands.some((l) => l.card?.meta?.stage);
+    return one ? 100 : 0;
+  }
+  if (m.xTokens) return after >= 2 ? 40 + 10 * after : 0;
+  if (m.chalice) return opp.hand.filter((x) => x.cmc === 1).length + 1 > me.hand.filter((x) => x.cmc === 1).length ? 60 : 10;
+  if (m.taxAll || m.trinisphere) return 55;
+  if (m.oneRing) return 80;
+  if (m.timeVault || m.vaultKey) return 50;
   return undefined;
 }
