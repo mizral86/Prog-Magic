@@ -22,7 +22,7 @@ export interface MetaArchetype {
 }
 
 export interface MetaData {
-  /** Data dei mazzi, AAAA-MM-GG. */
+  /** Data dei mazzi, AAAA-MM-GG o AAAA-MM-GGTHH:MM (si confronta come testo). */
   updated: string;
   /** Data leggibile, es. "18 novembre 2026". */
   updatedLabel: string;

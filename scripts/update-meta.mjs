@@ -19,6 +19,13 @@
 // piazzamento più recente. Commander viene da EDHREC (comandanti più usati del
 // mese); se EDHREC non risponde resta l'elenco precedente.
 //
+// Le liste che contengono carte bandite OGGI nel formato (elenco preso da
+// Scryfall) vengono scartate: dopo un ban la finestra di 30 giorni contiene
+// ancora tante liste giocate prima, e senza questo filtro il mazzo bandito
+// resterebbe in cima per settimane (es. Broodscale in Modern, ban del
+// 30/11/2026). L'elenco dei ban viene salvato in meta.json, così se Scryfall
+// non risponde si usa quello dell'ultima volta.
+//
 // Se una fonte manca o i dati sono troppo pochi, il formato tiene i dati di
 // prima: il file non viene mai svuotato.
 
@@ -262,20 +269,64 @@ function deckScore(e) {
   return base + (e.t.site === "mtgo" ? 0.5 : 0);
 }
 
+// --- Carte bandite (Scryfall) ---------------------------------------------------
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Nomi delle carte bandite nel formato secondo Scryfall, o null se non risponde. */
+async function fetchBanned(key) {
+  const names = [];
+  let url = `https://api.scryfall.com/cards/search?q=${encodeURIComponent(`banned:${key}`)}&unique=cards&order=name`;
+  try {
+    while (url) {
+      const res = await fetch(url, {
+        headers: { "User-Agent": "menga-magic-meta-updater/1.0", Accept: "application/json" },
+      });
+      // 404 = nessuna carta bandita nel formato.
+      if (res.status === 404) return [];
+      if (!res.ok) throw new Error(`Scryfall ${res.status}`);
+      const j = await res.json();
+      for (const c of j.data ?? []) if (typeof c.name === "string") names.push(c.name);
+      url = j.has_more ? j.next_page : null;
+      await sleep(120); // Scryfall chiede massimo ~10 richieste al secondo
+    }
+    return names.sort();
+  } catch (err) {
+    console.warn(`${key}: elenco ban non scaricato (${err.message}).`);
+    return null;
+  }
+}
+
+/** Insieme dei nomi da cercare nelle liste: nome intero e, per le carte doppie, ogni faccia. */
+function bannedSet(names) {
+  const set = new Set();
+  for (const n of names ?? []) {
+    set.add(n);
+    if (n.includes(" // ")) for (const part of n.split(" // ")) set.add(part);
+  }
+  return set;
+}
+
 const pct = (x) => (x * 100).toFixed(1).replace(".", ",") + "%";
 
-function buildFormat(key, tournaments, today) {
+function buildFormat(key, tournaments, today, banned) {
   const cfg = FORMATS[key];
   const since = new Date(today.getTime() - cfg.days * 86400000).toISOString().slice(0, 10);
   const fmt = loadFormat(cfg.dir);
   const byArch = new Map();
   let total = 0;
+  let illegal = 0;
   for (const t of tournaments) {
     if (t.date < since || formatOf(t) !== key) continue;
     for (const deck of t.decks) {
       const main = deck.Mainboard ?? [];
       const side = deck.Sideboard ?? [];
       if (main.length === 0) continue;
+      // Lista con carte bandite oggi (giocata prima del ban): non conta più.
+      if (banned.size && [...main, ...side].some((c) => banned.has(c.CardName))) {
+        illegal++;
+        continue;
+      }
       total++;
       const name = detect(main, side, fmt);
       if (!name) continue;
@@ -283,6 +334,7 @@ function buildFormat(key, tournaments, today) {
       byArch.get(name).push({ deck, t });
     }
   }
+  if (illegal) console.log(`${key}: scartate ${illegal} liste con carte ora bandite.`);
   if (total < MIN_DECKS) return null;
 
   const archetypes = [...byArch.entries()]
@@ -351,12 +403,19 @@ const since = new Date(today.getTime() - maxDays * 86400000).toISOString().slice
 const tournaments = loadTournaments(since);
 console.log(`Tornei letti dal ${since}: ${tournaments.length}`);
 
+const banned = { ...(old.banned ?? {}) };
+for (const key of Object.keys(FORMATS)) {
+  const list = await fetchBanned(key);
+  if (list) banned[key] = list;
+  else if (banned[key]) console.warn(`${key}: uso l'elenco ban precedente (${banned[key].length} carte).`);
+}
+
 const formats = { ...old.formats };
 const changed = [];
 for (const key of Object.keys(FORMATS)) {
   let f = null;
   try {
-    f = buildFormat(key, tournaments, today);
+    f = buildFormat(key, tournaments, today, bannedSet(banned[key]));
   } catch (err) {
     console.warn(`${key}: errore (${err.message}), tengo i dati precedenti.`);
     continue;
@@ -384,11 +443,19 @@ if (changed.length === 0) {
 // La data cambia solo se cambiano i mazzi, così l'app non scarica di nuovo
 // un file identico.
 const sameData = JSON.stringify(old.formats) === JSON.stringify(formats);
+const sameBanned = JSON.stringify(old.banned ?? {}) === JSON.stringify(banned);
 const [y, m, d] = todayIso.split("-").map(Number);
 const out = {
-  updated: sameData ? old.updated : todayIso,
+  // Data e ora (AAAA-MM-GGTHH:MM): se il file cambia due volte nello stesso
+  // giorno l'app riconosce comunque la versione più nuova.
+  updated: sameData ? old.updated : today.toISOString().slice(0, 16),
   updatedLabel: sameData ? old.updatedLabel : `${d} ${MESI_LUNGHI[m - 1]} ${y}`,
   formats,
+  banned,
 };
+if (sameData && sameBanned) {
+  console.log("Nessuna novità nei mazzi.");
+  process.exit(0);
+}
 fs.writeFileSync(OUT, JSON.stringify(out, null, 1) + "\n");
 console.log(sameData ? "Nessuna novità nei mazzi." : `Scritto ${OUT} (${out.updatedLabel}).`);
