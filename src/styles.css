@@ -8778,3 +8778,11 @@ button.primary.danger {
 .play-modes button.on .pm-cover {
   fill: var(--accent);
 }
+
+/* Gioca > Limited: icone a linea bianche sulle tessere (PlayModeIcons.tsx) */
+.lim-mode-ico {
+  color: #fff;
+}
+.lim-mode-ico .cv {
+  fill: rgba(255, 255, 255, 0.18);
+}

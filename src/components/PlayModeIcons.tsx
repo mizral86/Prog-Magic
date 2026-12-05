@@ -28,9 +28,24 @@ function Svg({ children }: { children: ReactNode }) {
 export function IconTable() {
   return (
     <Svg>
-      <rect x="3.2" y="6" width="8" height="12" rx="1.4" transform="rotate(-18 7.2 12)" />
+      <rect
+        x="3.2"
+        y="6"
+        width="8"
+        height="12"
+        rx="1.4"
+        transform="rotate(-18 7.2 12)"
+      />
       <rect className="pm-cover" x="8" y="4.5" width="8" height="12" rx="1.4" />
-      <rect className="pm-cover" x="12.8" y="6" width="8" height="12" rx="1.4" transform="rotate(18 16.8 12)" />
+      <rect
+        className="pm-cover"
+        x="12.8"
+        y="6"
+        width="8"
+        height="12"
+        rx="1.4"
+        transform="rotate(18 16.8 12)"
+      />
       <path d="M9 20.5h6" />
     </Svg>
   );
@@ -43,7 +58,10 @@ export function IconAuto() {
       <circle cx="12" cy="10" r="7" />
       <path d="M7 21h10l-1.6-3.3H8.6z" />
       <path d="M9 7.3a3.6 3.6 0 0 1 2.6-1.6" />
-      <path d="M14.6 10.6l.5 1 1 .5-1 .5-.5 1-.5-1-1-.5 1-.5z" fill="currentColor" />
+      <path
+        d="M14.6 10.6l.5 1 1 .5-1 .5-.5 1-.5-1-1-.5 1-.5z"
+        fill="currentColor"
+      />
     </Svg>
   );
 }
@@ -78,5 +96,73 @@ export function IconLearn() {
       <path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H18v-3" />
       <path d="M11.5 6.5l.9 1.9 2.1.3-1.5 1.5.4 2.1-1.9-1-1.9 1 .4-2.1-1.5-1.5 2.1-.3z" />
     </Svg>
+  );
+}
+
+// Icone delle modalità di Limited (bianche sulle tessere colorate).
+function LimSvg({ children }: { children: ReactNode }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="30"
+      height="30"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className="lim-svg"
+    >
+      {children}
+    </svg>
+  );
+}
+
+/** Sealed: busta aperta con due carte. */
+export function IconSealed() {
+  return (
+    <LimSvg>
+      <path d="M6.8 10.5 5.4 4.6a1 1 0 0 1 .7-1.2l4.5-1.1a1 1 0 0 1 1.2.7L13 7.5" />
+      <path d="M12.4 10.5l1.2-7.2a1 1 0 0 1 1.1-.8l4.7.8a1 1 0 0 1 .8 1.1l-1.4 6.1" />
+      <path
+        className="cv"
+        d="M4.5 10.5l2-1.2 2 1.2 2-1.2 2 1.2 2-1.2 2 1.2 2-1.2 1 .7v9.2l-1.2 1-1.3-1-1.3 1-1.3-1-1.3 1-1.3-1-1.3 1-1.3-1-1.3 1-1.3-1-1.3 1-1-1z"
+      />
+      <circle cx="12" cy="15.4" r="2.1" />
+    </LimSvg>
+  );
+}
+
+/** Draft contro bot: automa. */
+export function IconDraftBot() {
+  return (
+    <LimSvg>
+      <path d="M12 2.5v2.6" />
+      <path d="M12 1.6l1 1-1 1-1-1z" fill="currentColor" />
+      <rect className="cv" x="4.5" y="5.5" width="15" height="12" rx="3.2" />
+      <circle cx="9.3" cy="10.6" r="1.3" fill="currentColor" />
+      <circle cx="14.7" cy="10.6" r="1.3" fill="currentColor" />
+      <path d="M8.5 14.3h7M10.5 14.3v1.4M13.5 14.3v1.4" />
+      <path d="M4.5 10H2.6v3.5h1.9M19.5 10h1.9v3.5h-1.9" />
+      <path d="M8 17.5v3h8v-3" />
+    </LimSvg>
+  );
+}
+
+/** Draft con amici: due amici con una carta. */
+export function IconDraftFriends() {
+  return (
+    <LimSvg>
+      <circle cx="5.5" cy="10" r="2.5" />
+      <circle cx="18.5" cy="10" r="2.5" />
+      <path d="M1.6 20.5c0-3.2 1.7-5.2 3.9-5.2s3.9 2 3.9 5.2M14.6 20.5c0-3.2 1.7-5.2 3.9-5.2s3.9 2 3.9 5.2" />
+      <rect className="cv" x="9.6" y="3" width="4.8" height="7" rx=".9" />
+      <path
+        d="M12 5.1l.5 1 1.1.2-.8.8.2 1.1-1-.5-1 .5.2-1.1-.8-.8 1.1-.2z"
+        fill="currentColor"
+        strokeWidth=".8"
+      />
+    </LimSvg>
   );
 }
