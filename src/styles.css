@@ -8758,3 +8758,9 @@ button.primary.danger {
 .lim-actionbar .primary:disabled {
   opacity: 0.7;
 }
+/* Spazio sotto la barra dei pulsanti: senza, a fine pagina copre l'ultimo riquadro. */
+.lim::after {
+  content: "";
+  display: block;
+  height: 72px;
+}
