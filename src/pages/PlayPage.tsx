@@ -136,9 +136,22 @@ export default function PlayPage() {
   const [mode, setMode] = useState<"interactive" | "auto" | "life" | "learn" | "limited">(() => {
     if (params.get("sfida") || params.get("partita")) return "interactive";
     if (params.has("impara")) return "learn";
+    if (params.get("draft")) return "limited";
     const m = sessionStorage.getItem("mm.gioca.mode");
     return m === "life" || m === "learn" || m === "limited" ? m : "interactive";
   });
+  // Invito al draft con amici (link dalla chat): "?draft=ID&da=HOST".
+  const [draftJoin, setDraftJoin] = useState<{ id: string; host: string } | null>(null);
+  useEffect(() => {
+    const id = params.get("draft");
+    const host = params.get("da");
+    if (!id || !host) return;
+    setMode("limited");
+    setDraftJoin({ id, host });
+    setParams({}, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params]);
+
   // Lezione da aprire subito (link "?impara=combattimento" da altre sezioni).
   const [learnStart, setLearnStart] = useState<string | null>(() => params.get("impara"));
   useEffect(() => {
@@ -354,7 +367,7 @@ export default function PlayPage() {
 
       {mode === "life" && <LifeSetup />}
       {mode === "learn" && <Learn start={learnStart} />}
-      {mode === "limited" && <Limited />}
+      {mode === "limited" && <Limited join={draftJoin} />}
 
       {mode !== "life" && mode !== "learn" && mode !== "limited" && (
       <>

@@ -435,11 +435,25 @@ export function passLeft(round: number): boolean {
  * Restituisce il nuovo stato (`done` quando il draft è finito).
  */
 export function draftPick(st: DraftState, idx: number, rnd: () => number = Math.random): DraftState & { done: boolean } {
+  const choices: (number | null)[] = Array.from({ length: SEATS }, (_, s) => (s === 0 ? idx : null));
+  return draftStep(st, choices, rnd);
+}
+
+/**
+ * Un giro di scelte: per ogni posto l'indice della carta scelta, oppure null
+ * (sceglie il bot). Poi le buste passano. Il consiglio sui colori liberi
+ * (`seen`) riguarda il posto 0.
+ */
+export function draftStep(
+  st: DraftState,
+  choices: (number | null)[],
+  rnd: () => number = Math.random,
+): DraftState & { done: boolean } {
   const hands = st.hands.map((h) => h.slice());
   const picks = st.picks.map((p) => p.slice());
-  const seen = { ...st.seen };
   for (let s = 0; s < SEATS; s++) {
-    const i = s === 0 ? idx : botPick(hands[s], picks[s], rnd);
+    const want = choices[s];
+    const i = want != null && want >= 0 && want < hands[s].length ? want : botPick(hands[s], picks[s], rnd);
     const [card] = hands[s].splice(i, 1);
     if (card) picks[s].push(card);
   }
@@ -450,7 +464,7 @@ export function draftPick(st: DraftState, idx: number, rnd: () => number = Math.
   if (hands[0].length === 0) {
     round++;
     pick = 0;
-    if (round >= ROUNDS) return { ...st, hands: [], picks, seen, round, pick, done: true };
+    if (round >= ROUNDS) return { ...st, hands: [], picks, round, pick, done: true };
     next = st.sealed[round];
     sealed = st.sealed.map((row, i) => (i === round ? [] : row));
   } else {
@@ -458,18 +472,22 @@ export function draftPick(st: DraftState, idx: number, rnd: () => number = Math.
     const left = passLeft(round);
     next = hands.map((_, s) => hands[(s + (left ? SEATS - 1 : 1)) % SEATS]);
   }
-  // Consiglio: dalla quarta scelta, le carte buone che ti arrivano dicono quali colori sono liberi.
-  if (pick >= 3) {
-    for (const c of next[0]) {
-      if (c.colors.length !== 1 || c.score < 2.2) continue;
-      seen[c.colors[0]] += c.score - 2;
-    }
-  }
+  const seen = pick >= 3 ? addSeen(st.seen, next[0]) : { ...st.seen };
   return { ...st, hands: next, sealed, picks, seen, round, pick, done: false };
 }
 
+/** Consiglio: dalla quarta scelta, le carte buone che ti arrivano dicono quali colori sono liberi. */
+export function addSeen(seen: Record<Color, number>, pack: LCard[]): Record<Color, number> {
+  const out = { ...seen };
+  for (const c of pack) {
+    if (c.colors.length !== 1 || c.score < 2.2) continue;
+    out[c.colors[0]] += c.score - 2;
+  }
+  return out;
+}
+
 /** Colore che sembra libero (ti arrivano carte buone), se è chiaro. */
-export function openColor(st: DraftState): Color | null {
+export function openColor(st: { seen: Record<Color, number> }): Color | null {
   const best = COLORS.slice().sort((a, b) => st.seen[b] - st.seen[a]);
   const [a, b] = best;
   if (st.seen[a] < 1.5 || st.seen[a] < st.seen[b] * 1.3) return null;

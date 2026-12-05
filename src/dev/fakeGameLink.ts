@@ -3,8 +3,23 @@
 
 import type { GameLink, NetHandlers, NetMsg } from "../onlineGame";
 
+interface Handlers<M> {
+  onMsg: (m: M, from: string) => void;
+  onPeers: (ids: Set<string>) => void;
+  onStatus?: (ok: boolean) => void;
+}
+
 export function fakeLink(gameId: string, uid: string, h: NetHandlers): GameLink {
-  const bc = new BroadcastChannel(`pmdev.tavolo.${gameId}`);
+  return fakeChannel<NetMsg>(`tavolo.${gameId}`, uid, h);
+}
+
+/** Canale finto generico (usato anche dal draft con amici). */
+export function fakeChannel<M extends { t: string }>(
+  name: string,
+  uid: string,
+  h: Handlers<M>,
+): { send(m: M): void; close(): void } {
+  const bc = new BroadcastChannel(`pmdev.${name}`);
   const seen = new Map<string, number>();
   const peers = () => {
     const on = new Set([uid]);
@@ -21,7 +36,7 @@ export function fakeLink(gameId: string, uid: string, h: NetHandlers): GameLink 
     }
   };
   bc.onmessage = (e) => {
-    const { from, m } = e.data as { from: string; m: NetMsg };
+    const { from, m } = e.data as { from: string; m: M };
     if (from === uid) return;
     seen.set(from, Date.now());
     report();

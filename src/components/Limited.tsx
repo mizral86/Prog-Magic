@@ -8,6 +8,9 @@ import { resolveIdentifiers, CardIdentifier } from "../scryfall";
 import { locale, tr } from "../i18n";
 import { Color, COLORS, CardInfo } from "../types";
 import { ManaSymbol } from "./ManaSymbol";
+import { GuestDraft, HostDraft } from "./LimitedOnline";
+import { useFriends } from "../friendsContext";
+import { loadGuest, loadHost } from "../draftOnline";
 import {
   BASIC_NAME,
   BasicCounts,
@@ -33,6 +36,7 @@ import {
   savePool,
   SavedPool,
   SEATS,
+  LCard,
   SetPool,
   suggestDeck,
   suggestLands,
@@ -40,6 +44,8 @@ import {
 
 type View =
   | { k: "menu" }
+  | { k: "host"; set: LimitedSet | null; resume: boolean }
+  | { k: "guest"; id: string; host: string }
   | { k: "sealed"; pool: SetPool; packs: PackCard[][] }
   | { k: "draft"; st: DraftState }
   | { k: "build"; pool: SavedPool };
@@ -50,8 +56,12 @@ const SEALED_PACKS = 6;
 
 const EMPTY_LANDS: BasicCounts = { W: 0, U: 0, B: 0, R: 0, G: 0 };
 
-export function Limited() {
-  const [view, setView] = useState<View>({ k: "menu" });
+export function Limited({ join }: { join?: { id: string; host: string } | null }) {
+  const [view, setView] = useState<View>(() => (join ? { k: "guest", ...join } : { k: "menu" }));
+  // Invito aperto dalla chat con la pagina già aperta.
+  useEffect(() => {
+    if (join) setView({ k: "guest", ...join });
+  }, [join]);
   const top = useRef<HTMLDivElement>(null);
   const first = useRef(true);
   // Cambiando schermata (menu, buste, draft, costruzione) si riparte dall'alto.
@@ -82,6 +92,23 @@ export function Limited() {
         />
       )}
       {view.k === "build" && <Build pool={view.pool} onExit={() => setView({ k: "menu" })} />}
+      {view.k === "host" && (
+        <HostDraft
+          set={view.set}
+          resume={view.resume}
+          onExit={() => setView({ k: "menu" })}
+          onDone={(p) => setView({ k: "build", pool: p })}
+        />
+      )}
+      {view.k === "guest" && (
+        <GuestDraft
+          key={view.id}
+          id={view.id}
+          host={view.host}
+          onExit={() => setView({ k: "menu" })}
+          onDone={(p) => setView({ k: "build", pool: p })}
+        />
+      )}
     </div>
   );
 }
@@ -209,6 +236,10 @@ function Menu({ go }: { go: (v: View) => void }) {
   const [error, setError] = useState<string | null>(null);
   const [pools, setPools] = useState<SavedPool[]>(() => loadPools());
   const [saved, setSaved] = useState<DraftState | null>(() => loadDraft());
+  const fr = useFriends();
+  const canFriends = fr.status === "ready" && !!fr.uid;
+  const hosted = canFriends ? loadHost(fr.uid) : null;
+  const guest = canFriends ? loadGuest(fr.uid) : null;
 
   useEffect(() => {
     let alive = true;
@@ -275,6 +306,36 @@ function Menu({ go }: { go: (v: View) => void }) {
         </div>
       )}
 
+      {hosted && (
+        <div className="lim-resume">
+          <div>
+            <strong>Draft con amici in corso</strong>
+            <div className="muted small">
+              {hosted.set.name}
+              {hosted.st ? ` · ${tr("busta", "pack")} ${hosted.st.round + 1}, ${tr("scelta", "pick")} ${hosted.st.pick + 1}` : ` · ${tr("sala d'attesa", "waiting room")}`}
+            </div>
+          </div>
+          <div className="lim-resume-btns">
+            <button type="button" className="primary" onClick={() => go({ k: "host", set: null, resume: true })}>
+              Riprendi
+            </button>
+          </div>
+        </div>
+      )}
+      {guest && !hosted && (
+        <div className="lim-resume">
+          <div>
+            <strong>{tr(`Draft di ${guest.hostName}`, `${guest.hostName}'s draft`)}</strong>
+            <div className="muted small">Ci sei dentro: puoi rientrare.</div>
+          </div>
+          <div className="lim-resume-btns">
+            <button type="button" className="primary" onClick={() => go({ k: "guest", id: guest.id, host: guest.host })}>
+              Rientra
+            </button>
+          </div>
+        </div>
+      )}
+
       <label className="lim-set panel">
         <span className="lim-set-ico">
           {set?.iconUrl ? <img src={set.iconUrl} alt="" /> : "✦"}
@@ -325,15 +386,22 @@ function Menu({ go }: { go: (v: View) => void }) {
             </span>
           </span>
         </button>
-        <div className="lim-mode panel lim-soon">
+        <button
+          type="button"
+          className={`lim-mode panel${canFriends ? "" : " lim-soon"}`}
+          disabled={!set || !!busy || !canFriends}
+          onClick={() => go({ k: "host", set: set!, resume: false })}
+        >
           <span className="lim-mode-ico lim-ico-friends">👥</span>
           <span>
-            <span>
-              <strong>Draft con amici</strong> <span className="badge">In arrivo</span>
+            <strong>Draft con amici</strong>
+            <span className="muted small">
+              {canFriends
+                ? "Fino a 8 amici in tempo reale, i posti vuoti li prendono i bot."
+                : "Accedi dal profilo (in alto a destra) per giocare con i tuoi amici."}
             </span>
-            <span className="muted small">Fino a 8 amici in tempo reale, i posti vuoti li prendono i bot.</span>
           </span>
-        </div>
+        </button>
       </div>
 
       {error && <div className="status-line error">{error}</div>}
@@ -563,23 +631,13 @@ function Draft({
   onDone: (p: SavedPool) => void;
 }) {
   const [st, setSt] = useState(start);
-  const [sel, setSel] = useState<number | null>(null);
-  const [zoom, setZoom] = useState<PackCard | null>(null);
   const [timer, setTimer] = useState(() => Number(localStorage.getItem(TIMER_KEY) ?? 0));
   const [left, setLeft] = useState(timer);
-  const [showPicks, setShowPicks] = useState(false);
   const pack = st.hands[0] ?? [];
   const mine = st.picks[0];
-  const head = useRef<HTMLDivElement>(null);
-  // A ogni nuova busta torna su, per vedere subito le carte.
-  useEffect(() => {
-    head.current?.scrollIntoView({ block: "start", behavior: "smooth" });
-  }, [st.round, st.pick]);
 
   function choose(i: number) {
     const next = draftPick(st, i);
-    setSel(null);
-    setZoom(null);
     if (next.done) {
       saveDraft(null);
       const p: SavedPool = {
@@ -604,11 +662,7 @@ function Draft({
   useEffect(() => {
     if (!timer) return;
     if (left <= 0) {
-      let best = 0;
-      pack.forEach((c, i) => {
-        if (pickValue(c, mine) > pickValue(pack[best], mine)) best = i;
-      });
-      choose(sel ?? best);
+      choose(bestFor(pack, mine));
       return;
     }
     const t = window.setTimeout(() => setLeft((n) => n - 1), 1000);
@@ -622,12 +676,100 @@ function Draft({
     localStorage.setItem(TIMER_KEY, String(next));
   }
 
-  const open = openColor(st);
+  return (
+    <DraftBoard
+      round={st.round}
+      pick={st.pick}
+      packSize={st.packSize}
+      pack={pack}
+      mine={mine}
+      seats={Array.from({ length: SEATS }, (_, s) => ({
+        label: s === 0 ? tr("Tu", "You") : "🤖",
+        me: s === 0,
+        bot: s !== 0,
+        cols: mainColors(st.picks[s], s === 0 ? 1 : 1.5),
+      }))}
+      leftDir={passLeft(st.round)}
+      open={openColor(st)}
+      timer={{ on: timer > 0, left, onCycle: cycleTimer }}
+      onChoose={choose}
+      onExit={onExit}
+    />
+  );
+}
+
+/** La carta migliore per chi ha già queste scelte (scelta automatica). */
+export function bestFor(pack: PackCard[], mine: LCard[]): number {
+  let best = 0;
+  pack.forEach((c, i) => {
+    if (pickValue(c, mine) > pickValue(pack[best], mine)) best = i;
+  });
+  return best;
+}
+
+export interface BoardSeat {
+  label: string;
+  me: boolean;
+  bot: boolean;
+  cols: Color[];
+  /** Deve ancora scegliere (draft con amici). */
+  waiting?: boolean;
+  /** Non collegato (draft con amici). */
+  away?: boolean;
+  name?: string;
+}
+
+/** Schermata di scelta del draft (contro bot o con amici). */
+export function DraftBoard({
+  round,
+  pick,
+  packSize,
+  pack,
+  mine,
+  seats,
+  leftDir,
+  open,
+  timer,
+  locked,
+  onChoose,
+  onExit,
+}: {
+  round: number;
+  pick: number;
+  packSize: number;
+  pack: PackCard[];
+  mine: PackCard[];
+  seats: BoardSeat[];
+  leftDir: boolean;
+  open: Color | null;
+  timer: { on: boolean; left: number; onCycle?: () => void };
+  /** Scelta già fatta: si aspettano gli altri (testo da mostrare). */
+  locked?: string | null;
+  onChoose: (i: number) => void;
+  onExit: () => void;
+}) {
+  const [sel, setSel] = useState<number | null>(null);
+  const [zoom, setZoom] = useState<PackCard | null>(null);
+  const [showPicks, setShowPicks] = useState(false);
+  const head = useRef<HTMLDivElement>(null);
+  // A ogni nuova busta: niente selezione e si torna su, per vedere subito le carte.
+  useEffect(() => {
+    setSel(null);
+    setZoom(null);
+    head.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+  }, [round, pick]);
+
+  function choose(i: number) {
+    if (locked) return;
+    setSel(null);
+    setZoom(null);
+    onChoose(i);
+  }
+
   const myCols = mainColors(mine, 1);
   const counts = COLORS.map((c) => ({ c, n: mine.filter((x) => x.colors.includes(c)).length })).filter(
     (x) => x.n > 0,
   );
-  const leftDir = passLeft(st.round);
 
   return (
     <>
@@ -637,25 +779,32 @@ function Draft({
         </button>
         <span className="lim-top-title">
           <strong>
-            {tr("Busta", "Pack")} {st.round + 1}
+            {tr("Busta", "Pack")} {round + 1}
           </strong>{" "}
-          · {tr("scelta", "pick")} {st.pick + 1} {tr("di", "of")} {st.packSize}
+          · {tr("scelta", "pick")} {pick + 1} {tr("di", "of")} {packSize}
         </span>
-        <button type="button" className={`lim-timer${timer ? " on" : ""}${timer && left <= 10 ? " low" : ""}`} onClick={cycleTimer} title="Timer per scelta">
-          ⏱ {timer ? `0:${String(Math.max(0, left)).padStart(2, "0")}` : tr("no", "off")}
+        <button
+          type="button"
+          className={`lim-timer${timer.on ? " on" : ""}${timer.on && timer.left <= 10 ? " low" : ""}`}
+          onClick={timer.onCycle}
+          disabled={!timer.onCycle}
+          title="Timer per scelta"
+        >
+          ⏱ {timer.on ? `${Math.floor(Math.max(0, timer.left) / 60)}:${String(Math.max(0, timer.left) % 60).padStart(2, "0")}` : tr("no", "off")}
         </button>
       </div>
 
       <div className="lim-seats">
-        {Array.from({ length: SEATS }, (_, s) => {
-          const cols = mainColors(st.picks[s], s === 0 ? 1 : 1.5);
-          return (
-            <div key={s} className={`lim-seat${s === 0 ? " me" : ""}`}>
-              <span className="lim-seat-av">{s === 0 ? tr("Tu", "You") : "🤖"}</span>
-              <Pips cols={cols} size={13} />
-            </div>
-          );
-        })}
+        {seats.map((s, i) => (
+          <div
+            key={i}
+            className={`lim-seat${s.me ? " me" : ""}${s.waiting ? " waiting" : ""}${s.away ? " away" : ""}`}
+            title={s.name}
+          >
+            <span className="lim-seat-av">{s.label}</span>
+            <Pips cols={s.cols} size={13} />
+          </div>
+        ))}
         <span className="lim-pass">{leftDir ? tr("si passa a sinistra ←", "passing left ←") : tr("si passa a destra →", "passing right →")}</span>
       </div>
 
@@ -666,22 +815,26 @@ function Draft({
         </div>
       )}
 
-      <div className="lim-grid">
+      {locked && <div className="lim-wait">⏳ {locked}</div>}
+
+      <div className={`lim-grid${locked ? " lim-locked" : ""}`}>
         {pack.map((c, i) => (
           <CardImg
             key={c.uid}
             c={c}
             sel={sel === i}
             badge={c.foil ? "FOIL" : undefined}
-            onClick={() => (sel === i ? setZoom(c) : setSel(i))}
+            onClick={() => (locked || sel === i ? setZoom(c) : setSel(i))}
             onZoom={() => {
-              setSel(i);
+              if (!locked) setSel(i);
               setZoom(c);
             }}
           />
         ))}
       </div>
-      <p className="muted small lim-tip">Tocca una carta per sceglierla, toccala di nuovo o tienila premuta per ingrandirla.</p>
+      {!locked && (
+        <p className="muted small lim-tip">Tocca una carta per sceglierla, toccala di nuovo o tienila premuta per ingrandirla.</p>
+      )}
 
       <div className="lim-picks">
         <button type="button" className="lim-picks-head" onClick={() => setShowPicks((v) => !v)}>
@@ -715,8 +868,12 @@ function Draft({
         <button type="button" className="ghost" disabled={sel == null} onClick={() => sel != null && setZoom(pack[sel])}>
           🔍
         </button>
-        <button type="button" className="primary" disabled={sel == null} onClick={() => sel != null && choose(sel)}>
-          {sel == null ? tr("Scegli una carta", "Pick a card") : `${tr("Scegli", "Pick")} ${pack[sel]?.name ?? ""}`}
+        <button type="button" className="primary" disabled={sel == null || !!locked} onClick={() => sel != null && choose(sel)}>
+          {locked
+            ? `⏳ ${locked}`
+            : sel == null
+              ? tr("Scegli una carta", "Pick a card")
+              : `${tr("Scegli", "Pick")} ${pack[sel]?.name ?? ""}`}
         </button>
       </div>
 
@@ -725,7 +882,7 @@ function Draft({
           c={zoom}
           onClose={() => setZoom(null)}
           action={
-            pack.some((c) => c.uid === zoom.uid)
+            !locked && pack.some((c) => c.uid === zoom.uid)
               ? { label: tr("Scegli questa carta", "Pick this card"), run: () => choose(pack.findIndex((c) => c.uid === zoom.uid)) }
               : undefined
           }

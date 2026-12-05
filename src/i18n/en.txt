@@ -1615,7 +1615,6 @@ Apri 6 buste e costruisci il mazzo con quello che trovi. ⇒ Open 6 packs and bu
 Draft contro bot ⇒ Draft against bots
 8 giocatori, 3 buste. Scegli una carta e passa: i bot seguono i loro colori. ⇒ 8 players, 3 packs. Pick a card and pass: the bots stick to their colours.
 Draft con amici ⇒ Draft with friends
-In arrivo ⇒ Coming soon
 Fino a 8 amici in tempo reale, i posti vuoti li prendono i bot. ⇒ Up to 8 friends in real time, bots take the empty seats.
 I tuoi pool ⇒ Your pools
 Elimina pool ⇒ Delete pool
@@ -1634,3 +1633,24 @@ Nessuna carta qui. ⇒ No cards here.
 Tocca una carta per metterla nel mazzo o toglierla, tienila premuta per ingrandirla. ⇒ Tap a card to add it to the deck or remove it, press and hold to enlarge it.
 Questa edizione non ha abbastanza carte per fare le buste. ⇒ This set doesn't have enough cards to make packs.
 Il main deve avere almeno 40 carte (ora {0}). ⇒ The main deck must have at least 40 cards (now {0}).
+
+// ── Limited: draft con amici ──
+Draft con amici in corso ⇒ Draft with friends in progress
+Ci sei dentro: puoi rientrare. ⇒ You're in it: you can rejoin.
+Rientra ⇒ Rejoin
+Accedi dal profilo (in alto a destra) per giocare con i tuoi amici. ⇒ Sign in from your profile (top right) to play with your friends.
+Timer per scelta ⇒ Timer per pick
+Posti vuoti ⇒ Empty seats
+li prendono i bot ⇒ bots take them
+Invita amici ⇒ Invite friends
+Non hai ancora amici: aggiungili nella sezione Amici. ⇒ You don't have any friends yet: add them in the Friends section.
+Collegamento non riuscito: controlla la rete e riprova. ⇒ Connection failed: check your network and try again.
+Collegamento non riuscito: gli amici non ricevono le buste. ⇒ Connection failed: your friends aren't receiving the packs.
+Fai scegliere ai bot per chi manca ⇒ Let bots pick for whoever is missing
+Torna a Limited ⇒ Back to Limited
+Il draft è già iniziato senza di te. ⇒ The draft has already started without you.
+ti invita a un draft! ⇒ invites you to a draft!
+Apri Limited ⇒ Open Limited
+🎁 Entra nel draft ⇒ 🎁 Join the draft
+🎁 Invito a un draft ⇒ 🎁 Draft invite
+🎁 Ti invito a un draft di «{0}»! ⇒ 🎁 I invite you to a «{0}» draft!
