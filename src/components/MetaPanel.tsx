@@ -2,7 +2,7 @@
 // fonti live del metagame. Vedi metagame.ts per il disclaimer sui dati.
 
 import { useState } from "react";
-import { FORMATS, Format } from "../decks";
+import { CONSTRUCTED_FORMATS as FORMATS, Format } from "../decks";
 import {
   checkMetaUpdate,
   EDHREC_URL,
@@ -20,6 +20,7 @@ const FORMAT_LABEL: Record<Format, string> = {
   legacy: "Legacy",
   vintage: "Vintage",
   commander: "Commander",
+  limited: "Limited",
 };
 
 export function MetaPanel({

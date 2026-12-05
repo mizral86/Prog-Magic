@@ -120,6 +120,7 @@ const TOP8_CODE: Record<Format, string> = {
   legacy: "LE",
   vintage: "VI",
   commander: "EDH",
+  limited: "LI",
 };
 export function mtgtop8Url(format: Format): string {
   return `https://www.mtgtop8.com/format?f=${TOP8_CODE[format]}`;

@@ -6,7 +6,7 @@ import { searchCards } from "../scryfall";
 import { CardInfo, DeckEntry } from "../types";
 import { formatPrice } from "../prices";
 import { CardThumb } from "./CardThumb";
-import { FORMATS, Format } from "../decks";
+import { CONSTRUCTED_FORMATS as FORMATS, Format } from "../decks";
 import {
   classifyDeck,
   MATCHUP_LABEL,
@@ -22,6 +22,7 @@ const FORMAT_LABEL: Record<Format, string> = {
   legacy: "Legacy",
   vintage: "Vintage",
   commander: "Commander",
+  limited: "Limited",
 };
 
 interface Group {

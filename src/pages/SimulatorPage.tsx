@@ -20,7 +20,7 @@ import { getCompareSlots } from "../compareTray";
 import { useDecks } from "../decks";
 import { deckToText } from "../deckIO";
 import { metaList, useMeta } from "../metagame";
-import { FORMATS, Format } from "../decks";
+import { CONSTRUCTED_FORMATS, FORMATS, Format } from "../decks";
 
 const FORMAT_LABEL: Record<Format, string> = {
   standard: "Standard",
@@ -30,6 +30,7 @@ const FORMAT_LABEL: Record<Format, string> = {
   legacy: "Legacy",
   vintage: "Vintage",
   commander: "Commander",
+  limited: "Limited",
 };
 
 interface DeckResult {
@@ -561,10 +562,11 @@ function DeckPanel({
 }: DeckPanelProps) {
   const { decks } = useDecks();
   const meta = useMeta();
-  const prefer = formatOfName(otherName, decks);
+  const named = formatOfName(otherName, decks);
+  const prefer = named === "limited" ? undefined : named;
   const formats = prefer
-    ? [prefer, ...FORMATS.filter((f) => f !== prefer)]
-    : FORMATS;
+    ? [prefer, ...CONSTRUCTED_FORMATS.filter((f) => f !== prefer)]
+    : CONSTRUCTED_FORMATS;
   // Carte del mazzo (fino alla riga "Sideboard").
   let mainCount = 0;
   for (const l of text.split("\n")) {

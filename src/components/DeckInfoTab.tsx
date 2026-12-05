@@ -22,6 +22,7 @@ const FORMAT_LABEL: Record<Format, string> = {
   legacy: "Legacy",
   vintage: "Vintage",
   commander: "Commander",
+  limited: "Limited",
 };
 
 const dateFmt = new Intl.DateTimeFormat(locale(), { dateStyle: "medium", timeStyle: "short" });

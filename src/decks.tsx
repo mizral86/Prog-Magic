@@ -27,8 +27,13 @@ export const FORMATS = [
   "legacy",
   "vintage",
   "commander",
+  "limited",
 ] as const;
 export type Format = (typeof FORMATS)[number];
+/** Formati costruiti (con meta e legalità Scryfall): tutti tranne Limited. */
+export const CONSTRUCTED_FORMATS = FORMATS.filter(
+  (f): f is Exclude<Format, "limited"> => f !== "limited",
+);
 
 export interface DeckCard {
   id: string; // scryfallId o fallback sul nome

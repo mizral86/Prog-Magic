@@ -248,7 +248,8 @@ export function deckAnalysis(deck: SavedDeck): DeckAnalysis {
   const cheap = spells.filter((c) => c.drawRamp).reduce((s, c) => s + c.qty, 0);
   const raw = commander
     ? 31.42 + 3.13 * avgCmc - 0.28 * cheap
-    : (19.59 + 1.9 * avgCmc - 0.28 * cheap) * Math.max(1, mainCount / 60);
+    : (19.59 + 1.9 * avgCmc - 0.28 * cheap) *
+      (deck.format === "limited" ? mainCount / 60 : Math.max(1, mainCount / 60));
   const target = commander ? clamp(Math.round(raw), 30, 42) : clamp(Math.round(raw), 14, 28);
   const pct = mainCount ? Math.round((landCount / mainCount) * 100) : 0;
   const diff = landCount - target;
@@ -334,6 +335,16 @@ export function legalityIssues(deck: SavedDeck): LegalityIssue[] {
   const side = deck.cards.filter((c) => c.board === "side");
   const mainCount = main.reduce((s, c) => s + c.qty, 0);
   const sideCount = side.reduce((s, c) => s + c.qty, 0);
+
+  // Limited (sealed/draft): conta solo il minimo di 40 carte.
+  if (f === "limited") {
+    if (mainCount < 40)
+      issues.push({
+        level: mainCount === 0 ? "warn" : "error",
+        text: `Il main deve avere almeno 40 carte (ora ${mainCount}).`,
+      });
+    return issues;
+  }
 
   // Legalità delle singole carte nel formato (la maybeboard non conta).
   const played = [...main, ...side];

@@ -1604,3 +1604,33 @@ Mostra il retro ⇒ Show the back
 Ruota ⇒ Rotate
 Fronte ⇒ Front
 Retro ⇒ Back
+
+// ── Gioca > Limited (sealed e draft) ──
+Limited ⇒ Limited
+= sealed e draft con buste virtuali, poi il mazzo da 40; ⇒ = sealed and draft with virtual packs, then the 40-card deck;
+Apri buste virtuali con le rarità come nelle buste vere, poi costruisci un mazzo da 40 carte. ⇒ Open virtual packs with the same rarities as real packs, then build a 40-card deck.
+Draft in corso ⇒ Draft in progress
+Abbandona ⇒ Abandon
+Apri 6 buste e costruisci il mazzo con quello che trovi. ⇒ Open 6 packs and build your deck from what you find.
+Draft contro bot ⇒ Draft against bots
+8 giocatori, 3 buste. Scegli una carta e passa: i bot seguono i loro colori. ⇒ 8 players, 3 packs. Pick a card and pass: the bots stick to their colours.
+Draft con amici ⇒ Draft with friends
+In arrivo ⇒ Coming soon
+Fino a 8 amici in tempo reale, i posti vuoti li prendono i bot. ⇒ Up to 8 friends in real time, bots take the empty seats.
+I tuoi pool ⇒ Your pools
+Elimina pool ⇒ Delete pool
+Indietro ⇒ Back
+Apri la busta ⇒ Open the pack
+Tocca la busta per aprirla ⇒ Tap the pack to open it
+Apri tutte ⇒ Open all
+Vedi tutte ⇒ See all
+Timer per scelta ⇒ Timer per pick
+Tocca una carta per sceglierla, toccala di nuovo o tienila premuta per ingrandirla. ⇒ Tap a card to select it, tap it again or press and hold to enlarge it.
+Terre base gratis ⇒ Free basic lands
+Dividi da sole ⇒ Split automatically
+✨ Costruisci per me ⇒ ✨ Build it for me
+Il mazzo è vuoto: tocca le carte nel resto del pool per aggiungerle, oppure usa «Costruisci per me». ⇒ The deck is empty: tap cards in the rest of the pool to add them, or use «Build it for me».
+Nessuna carta qui. ⇒ No cards here.
+Tocca una carta per metterla nel mazzo o toglierla, tienila premuta per ingrandirla. ⇒ Tap a card to add it to the deck or remove it, press and hold to enlarge it.
+Questa edizione non ha abbastanza carte per fare le buste. ⇒ This set doesn't have enough cards to make packs.
+Il main deve avere almeno 40 carte (ora {0}). ⇒ The main deck must have at least 40 cards (now {0}).
