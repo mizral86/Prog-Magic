@@ -34,6 +34,7 @@ export const FORMAT_LABEL: Record<Format, string> = {
   legacy: "Legacy",
   vintage: "Vintage",
   commander: "Commander",
+  limited: "Limited",
 };
 
 type Tab = "cards" | "stats" | "games" | "info";
@@ -168,9 +169,14 @@ export function DeckEditor({ deckId, onBack }: { deckId: string; onBack: () => v
 
   const cover = deckCoverUrl(deck);
   const identity = COLORS.filter((col) =>
-    deck.cards.some((c) => c.board !== "maybe" && (c.colorIdentity ?? []).includes(col)),
+    deck.cards.some(
+      (c) =>
+        // Limited: il side è il resto del pool, i colori sono quelli del main.
+        (c.board === "main" || (c.board === "side" && deck.format !== "limited")) &&
+        (c.colorIdentity ?? []).includes(col),
+    ),
   );
-  const target = deck.format === "commander" ? 100 : 60;
+  const target = deck.format === "commander" ? 100 : deck.format === "limited" ? 40 : 60;
 
   return (
     <div className="page deck-page">

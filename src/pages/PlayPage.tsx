@@ -20,6 +20,7 @@ import { Tabletop } from "../components/Tabletop";
 import { SAMPLE_A, SAMPLE_B } from "../sampleDecks";
 import { LifeSetup } from "../components/LifeSetup";
 import { Learn } from "../components/Learn";
+import { Limited } from "../components/Limited";
 import { useFriends } from "../friendsContext";
 import { shownName } from "../friends";
 import {
@@ -132,11 +133,11 @@ export default function PlayPage() {
   const [turnIdx, setTurnIdx] = useState(0); // 0 = solo mano iniziale
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [mode, setMode] = useState<"interactive" | "auto" | "life" | "learn">(() => {
+  const [mode, setMode] = useState<"interactive" | "auto" | "life" | "learn" | "limited">(() => {
     if (params.get("sfida") || params.get("partita")) return "interactive";
     if (params.has("impara")) return "learn";
     const m = sessionStorage.getItem("mm.gioca.mode");
-    return m === "life" || m === "learn" ? m : "interactive";
+    return m === "life" || m === "learn" || m === "limited" ? m : "interactive";
   });
   // Lezione da aprire subito (link "?impara=combattimento" da altre sezioni).
   const [learnStart, setLearnStart] = useState<string | null>(() => params.get("impara"));
@@ -318,34 +319,44 @@ export default function PlayPage() {
         <strong>Automatico</strong> = guardi la partita giocata dall'euristica;{" "}
         <strong>Segnapunti</strong> = punti vita e segnalini per giocare dal
         vivo con gli amici, un solo telefono al centro del tavolo;{" "}
+        <strong>Limited</strong> = sealed e draft con buste virtuali, poi il mazzo da 40;{" "}
         <strong>Impara</strong> = le regole di Magic in brevi lezioni con esempi e quiz.
       </p>
 
-      <div className="segmented" style={{ marginBottom: 10 }}>
+      <div className="segmented play-modes" style={{ marginBottom: 10 }}>
         <button
           className={mode === "interactive" ? "on" : ""}
           onClick={() => setMode("interactive")}
         >
-          🃏 Tavolo
+          <span aria-hidden="true">🃏</span>
+          Tavolo
         </button>
         <button
           className={mode === "auto" ? "on" : ""}
           onClick={() => setMode("auto")}
         >
-          👁 Automatico
+          <span aria-hidden="true">👁</span>
+          Automatico
         </button>
         <button className={mode === "life" ? "on" : ""} onClick={() => setMode("life")}>
-          ❤️ Segnapunti
+          <span aria-hidden="true">❤️</span>
+          Segnapunti
+        </button>
+        <button className={mode === "limited" ? "on" : ""} onClick={() => setMode("limited")}>
+          <span aria-hidden="true">🎁</span>
+          Limited
         </button>
         <button className={mode === "learn" ? "on" : ""} onClick={() => setMode("learn")}>
-          🎓 Impara
+          <span aria-hidden="true">🎓</span>
+          Impara
         </button>
       </div>
 
       {mode === "life" && <LifeSetup />}
       {mode === "learn" && <Learn start={learnStart} />}
+      {mode === "limited" && <Limited />}
 
-      {mode !== "life" && mode !== "learn" && (
+      {mode !== "life" && mode !== "learn" && mode !== "limited" && (
       <>
 
       {mode === "interactive" && saved && !online && !invite && (
