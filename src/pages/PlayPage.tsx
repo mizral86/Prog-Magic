@@ -34,6 +34,7 @@ import {
 } from "../onlineGame";
 import { useTableNet } from "../useTableNet";
 import { TableState } from "../tabletop";
+import { IconAuto, IconLearn, IconLife, IconLimited, IconTable } from "../components/PlayModeIcons";
 
 /** Partita in due in corso. */
 interface OnlineSession {
@@ -341,26 +342,36 @@ export default function PlayPage() {
           className={mode === "interactive" ? "on" : ""}
           onClick={() => setMode("interactive")}
         >
-          <span aria-hidden="true">🃏</span>
+          <span className="pm-icon-wrap" aria-hidden="true">
+            <IconTable />
+          </span>
           Tavolo
         </button>
         <button
           className={mode === "auto" ? "on" : ""}
           onClick={() => setMode("auto")}
         >
-          <span aria-hidden="true">👁</span>
+          <span className="pm-icon-wrap" aria-hidden="true">
+            <IconAuto />
+          </span>
           Automatico
         </button>
         <button className={mode === "life" ? "on" : ""} onClick={() => setMode("life")}>
-          <span aria-hidden="true">❤️</span>
+          <span className="pm-icon-wrap" aria-hidden="true">
+            <IconLife />
+          </span>
           Segnapunti
         </button>
         <button className={mode === "limited" ? "on" : ""} onClick={() => setMode("limited")}>
-          <span aria-hidden="true">🎁</span>
+          <span className="pm-icon-wrap" aria-hidden="true">
+            <IconLimited />
+          </span>
           Limited
         </button>
         <button className={mode === "learn" ? "on" : ""} onClick={() => setMode("learn")}>
-          <span aria-hidden="true">🎓</span>
+          <span className="pm-icon-wrap" aria-hidden="true">
+            <IconLearn />
+          </span>
           Impara
         </button>
       </div>

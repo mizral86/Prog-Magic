@@ -8764,3 +8764,17 @@ button.primary.danger {
   display: block;
   height: 72px;
 }
+
+/* Gioca: icone "Arcana" delle schede (components/PlayModeIcons.tsx) */
+.play-modes .pm-icon-wrap {
+  display: flex;
+  align-items: center;
+  height: 24px;
+  margin-bottom: 2px;
+}
+.play-modes .pm-cover {
+  fill: var(--panel-2);
+}
+.play-modes button.on .pm-cover {
+  fill: var(--accent);
+}
