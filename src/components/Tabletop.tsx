@@ -7,6 +7,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CardInfo } from "../types";
 import { useFriends } from "../friendsContext";
 import { parseInvite, PubCard } from "../onlineGame";
+import { parseDraftInvite } from "../draftOnline";
 import type { TableNet } from "../useTableNet";
 import { GameChat } from "./GameChat";
 import { MatchRecord } from "./MatchRecord";
@@ -178,7 +179,7 @@ export function Tabletop({
     return fr.onMessage((m, kind) => {
       if (kind !== "new" || m.sender !== net.friendId) return;
       const inv = parseInvite(m.body);
-      setToast(`💬 ${net.friendName}: ${inv ? "nuova sfida" : m.body.slice(0, 80)}`);
+      setToast(`💬 ${net.friendName}: ${inv ? "nuova sfida" : parseDraftInvite(m.body) ? "invito a un draft" : m.body.slice(0, 80)}`);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [net?.friendId, chatOpen, open]);

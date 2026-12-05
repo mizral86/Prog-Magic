@@ -5,6 +5,7 @@ import { FormEvent, KeyboardEvent, useEffect, useLayoutEffect, useRef, useState 
 import { Message } from "../friends";
 import { useFriends } from "../friendsContext";
 import { parseInvite } from "../onlineGame";
+import { parseDraftInvite } from "../draftOnline";
 
 export function GameChat({
   friendId,
@@ -99,9 +100,10 @@ export function GameChat({
         {messages?.length === 0 && <p className="muted small chat-note">Nessun messaggio.</p>}
         {messages?.map((m) => {
           const inv = parseInvite(m.body);
+          const dinv = parseDraftInvite(m.body);
           return (
             <div key={m.id} className={`chat-bubble ${m.sender === uid ? "mine" : "theirs"}`}>
-              <span className="chat-text" translate={inv ? undefined : "no"}>{inv ? `⚔ Sfida al Tavolo` : m.body}</span>
+              <span className="chat-text" translate={inv || dinv ? undefined : "no"}>{inv ? `⚔ Sfida al Tavolo` : dinv ? `🎁 Invito a un draft` : m.body}</span>
               <span className="chat-time">
                 {new Date(m.created_at).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })}
               </span>

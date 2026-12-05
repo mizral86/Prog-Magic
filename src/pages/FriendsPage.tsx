@@ -16,6 +16,7 @@ import {
 } from "../friends";
 import { FriendEntry, useFriends } from "../friendsContext";
 import { parseInvite } from "../onlineGame";
+import { parseDraftInvite } from "../draftOnline";
 import { FriendsTabs } from "./GroupsPage";
 import AvatarPicker from "../components/AvatarPicker";
 import UserAvatar from "../components/UserAvatar";
@@ -683,13 +684,23 @@ function Chat({ friendId }: { friendId: string }) {
         {messages?.map((m, i) => {
           const mine = m.sender === uid;
           const inv = parseInvite(m.body);
+          const dinv = inv ? null : parseDraftInvite(m.body);
           const day = dayLabel(m.created_at);
           const showDay = i === 0 || dayLabel(messages[i - 1].created_at) !== day;
           return (
             <div key={m.id}>
               {showDay && <div className="chat-day">{day}</div>}
               <div className={`chat-bubble ${mine ? "mine" : "theirs"}`}>
-                {inv ? (
+                {dinv ? (
+                  <span className="chat-text chat-invite">
+                    <span>{dinv.text}</span>
+                    {mine ? (
+                      <Link to="/gioca">Apri Limited</Link>
+                    ) : (
+                      <Link to={`/gioca?draft=${dinv.id}&da=${m.sender}`}>🎁 Entra nel draft</Link>
+                    )}
+                  </span>
+                ) : inv ? (
                   <span className="chat-text chat-invite">
                     <span>{inv.text}</span>
                     {mine ? (
