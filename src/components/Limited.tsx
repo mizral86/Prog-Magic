@@ -41,6 +41,7 @@ import {
   suggestDeck,
   suggestLands,
 } from "../limited";
+import { IconDraftBot, IconDraftFriends, IconSealed } from "./PlayModeIcons";
 
 type View =
   | { k: "menu" }
@@ -367,7 +368,9 @@ function Menu({ go }: { go: (v: View) => void }) {
 
       <div className="lim-modes">
         <button type="button" className="lim-mode panel" disabled={!set || !!busy} onClick={() => start("sealed")}>
-          <span className="lim-mode-ico lim-ico-sealed">📦</span>
+          <span className="lim-mode-ico lim-ico-sealed" aria-hidden="true">
+            <IconSealed />
+          </span>
           <span>
             <strong>Sealed</strong>
             <span className="muted small">
@@ -376,7 +379,9 @@ function Menu({ go }: { go: (v: View) => void }) {
           </span>
         </button>
         <button type="button" className="lim-mode panel" disabled={!set || !!busy} onClick={() => start("draft")}>
-          <span className="lim-mode-ico lim-ico-draft">🤖</span>
+          <span className="lim-mode-ico lim-ico-draft" aria-hidden="true">
+            <IconDraftBot />
+          </span>
           <span>
             <strong>Draft contro bot</strong>
             <span className="muted small">
@@ -392,7 +397,9 @@ function Menu({ go }: { go: (v: View) => void }) {
           disabled={!set || !!busy || !canFriends}
           onClick={() => go({ k: "host", set: set!, resume: false })}
         >
-          <span className="lim-mode-ico lim-ico-friends">👥</span>
+          <span className="lim-mode-ico lim-ico-friends" aria-hidden="true">
+            <IconDraftFriends />
+          </span>
           <span>
             <strong>Draft con amici</strong>
             <span className="muted small">
