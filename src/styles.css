@@ -8786,3 +8786,27 @@ button.primary.danger {
 .lim-mode-ico .cv {
   fill: rgba(255, 255, 255, 0.18);
 }
+
+/* Gioca: etichette delle schede distanziate anche su telefoni stretti.
+   Le schede prendono larghezza in base alla parola (Segnapunti più larga di
+   Tavolo), con un filo di spazio fra l'una e l'altra; il testo si rimpicciolisce
+   un po' sugli schermi stretti e, se proprio non entra, va a capo con il trattino (solo le
+   parole lunghe) invece di toccare la scheda vicina. */
+.segmented.play-modes {
+  gap: 2px;
+  padding: 2px;
+  background: var(--border);
+}
+.segmented.play-modes button {
+  flex: 1 1 auto;
+  padding: 6px 4px 5px;
+  border-radius: 6px;
+  min-width: auto;
+  font-size: clamp(10px, 3vw, 12.5px);
+}
+.play-modes .pm-label {
+  display: block;
+  text-align: center;
+  hyphens: auto;
+  hyphenate-limit-chars: 9 4 4;
+}

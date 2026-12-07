@@ -345,7 +345,7 @@ export default function PlayPage() {
           <span className="pm-icon-wrap" aria-hidden="true">
             <IconTable />
           </span>
-          Tavolo
+          <span className="pm-label">Tavolo</span>
         </button>
         <button
           className={mode === "auto" ? "on" : ""}
@@ -354,25 +354,25 @@ export default function PlayPage() {
           <span className="pm-icon-wrap" aria-hidden="true">
             <IconAuto />
           </span>
-          Automatico
+          <span className="pm-label">Automatico</span>
         </button>
         <button className={mode === "life" ? "on" : ""} onClick={() => setMode("life")}>
           <span className="pm-icon-wrap" aria-hidden="true">
             <IconLife />
           </span>
-          Segnapunti
+          <span className="pm-label">Segnapunti</span>
         </button>
         <button className={mode === "limited" ? "on" : ""} onClick={() => setMode("limited")}>
           <span className="pm-icon-wrap" aria-hidden="true">
             <IconLimited />
           </span>
-          Limited
+          <span className="pm-label">Limited</span>
         </button>
         <button className={mode === "learn" ? "on" : ""} onClick={() => setMode("learn")}>
           <span className="pm-icon-wrap" aria-hidden="true">
             <IconLearn />
           </span>
-          Impara
+          <span className="pm-label">Impara</span>
         </button>
       </div>
 
