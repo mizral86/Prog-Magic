@@ -2179,11 +2179,20 @@ function mainPhase(
   let reserved = 0;
   // Con una rimozione istantanea in mano si tiene aperto il suo mana per il
   // turno avversario (se c'è già una minaccia o il mana non è poco).
-  const push = me.hand.find(instantRemoval);
+  // Il mana conta anche una fetch ancora da sacrificare: al turno 1 in pescata
+  // contro Ragavan si tiene Fatal Push invece di sacrificare la fetch per
+  // Thoughtseize. Se c'è una minaccia si tiene la rimozione che la toglie.
+  const fetchMana = !moon() && me.lands.some((l) => l.fetch) ? 1 : 0;
+  const potential = manaLeft + fetchMana;
+  const threats = opp.creatures;
+  const removals = me.hand.filter(instantRemoval);
+  const push =
+    removals.find((c) => c.cmc <= potential && threats.some((t) => canRemove(c, me, t))) ??
+    removals[0];
   if (
     push &&
-    (opp.creatures.length > 0 || manaLeft >= 2) &&
-    manaLeft >= push.cmc
+    (threats.some((t) => canRemove(push, me, t)) || potential >= 2) &&
+    potential >= push.cmc
   ) {
     held.add(push);
     reserved += push.cmc;
