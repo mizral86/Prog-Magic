@@ -12,6 +12,8 @@ import {
 } from "../sim/battle";
 import { CardInfo } from "../types";
 import { CardThumb } from "./CardThumb";
+import { useAuth } from "../auth";
+import { isAdmin } from "../moderation";
 
 // Preferenza solo di questo dispositivo (mm.*: non si sincronizza).
 const DETAIL_KEY = "mm.simLogDettagliato";
@@ -32,9 +34,95 @@ interface Props {
   nameA: string;
   nameB: string;
   lookup: Map<string, CardInfo>;
+  /** Liste dei mazzi (solo per il testo copiato dall'admin). */
+  listA?: string;
+  listB?: string;
 }
 
-export function BattleResultView({ result, nameA, nameB, lookup }: Props) {
+// Testo completo delle partite di esempio (log dettagliato, nomi dei mazzi,
+// liste): l'admin lo copia per segnalare le giocate da correggere.
+function battleText(
+  result: BattleResult,
+  nameA: string,
+  nameB: string,
+  listA?: string,
+  listB?: string,
+): string {
+  const names = (t: string) => t.split(TOKEN_A).join(nameA).split(TOKEN_B).join(nameB);
+  const pct = (w: number, g: number) => (g > 0 ? `${Math.round((w / g) * 100)}%` : "-");
+  const p = result.play;
+  const out: string[] = [
+    `SIMULAZIONE: ${nameA} (A) contro ${nameB} (B)`,
+    `${result.games} partite · vittorie A ${result.winsA}, B ${result.winsB}, pareggi ${result.draws} · win-rate A ${Math.round(result.winRateA * 100)}% · turni medi ${result.avgTurns.toFixed(1)}`,
+    `A vince il ${pct(p.aPlayWins, p.aPlayGames)} quando inizia e il ${pct(p.aDrawWins, p.aDrawGames)} quando pesca`,
+  ];
+  if (listA) out.push("", `LISTA ${nameA}:`, listA.trim());
+  if (listB) out.push("", `LISTA ${nameB}:`, listB.trim());
+  const scen = result.scenarios?.length
+    ? result.scenarios
+    : [{ winner: "draw" as const, onPlay: "A" as const, turns: 0, lines: result.sampleLog }];
+  scen.forEach((sc, i) => {
+    const who = (w: "A" | "B") => (w === "A" ? nameA : nameB);
+    out.push(
+      "",
+      `===== PARTITA ${i + 1}: ${sc.winner === "draw" ? "pareggio" : `vince ${who(sc.winner)}`} al turno ${sc.turns} · inizia ${who(sc.onPlay)} =====`,
+    );
+    let phase: PhaseId | undefined;
+    for (const l of sc.lines) {
+      if (l.head) {
+        out.push("", names(l.text));
+        phase = undefined;
+        continue;
+      }
+      if (l.phase && l.phase !== phase) out.push(`  [${PHASE_LABEL[l.phase]}]`);
+      phase = l.phase;
+      out.push(`    ${names(l.text)}`);
+    }
+  });
+  return out.join("\n");
+}
+
+function CopyLogButton(props: {
+  result: BattleResult;
+  nameA: string;
+  nameB: string;
+  listA?: string;
+  listB?: string;
+}) {
+  const { user } = useAuth();
+  const [admin, setAdmin] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    if (user) void isAdmin(user.id).then((ok) => alive && setAdmin(ok));
+    return () => {
+      alive = false;
+    };
+  }, [user]);
+  if (!admin) return null;
+  const copy = async () => {
+    const text = battleText(props.result, props.nameA, props.nameB, props.listA, props.listB);
+    try {
+      await navigator.clipboard.writeText(text);
+      setMsg("Copiato: incollalo nella chat.");
+    } catch {
+      setMsg("Copia non riuscita.");
+    }
+  };
+  return (
+    <div style={{ marginTop: 10 }}>
+      <button className="ghost" onClick={() => void copy()}>
+        📋 Copia log delle partite (testo)
+      </button>
+      {msg && <span className="muted small" style={{ marginLeft: 8 }}>{msg}</span>}
+      <p className="muted small" style={{ margin: "4px 0 0" }}>
+        Lo vedi solo tu perché sei moderatore. Copia le 3 partite con il log dettagliato e le liste.
+      </p>
+    </div>
+  );
+}
+
+export function BattleResultView({ result, nameA, nameB, lookup, listA, listB }: Props) {
   const a = Math.round(result.winRateA * 100);
   const b = 100 - a;
   const [pick, setPick] = useState(0);
@@ -210,6 +298,7 @@ export function BattleResultView({ result, nameA, nameB, lookup }: Props) {
             </Fragment>
           ))}
         </div>
+        <CopyLogButton result={result} nameA={nameA} nameB={nameB} listA={listA} listB={listB} />
       </div>
     </div>
   );

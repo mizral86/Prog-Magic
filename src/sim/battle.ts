@@ -2638,10 +2638,21 @@ function tryPitch(
 ): boolean {
   const card = def.hand.find((c) => c.pitch && c.removal);
   if (!card) return false;
+  // Con Fatal Push (o altra rimozione istantanea) che toglie la minaccia non
+  // si spendono due carte per Solitude.
+  if (pushCovers(def, att, threat)) return false;
   const combo = comboReady(def, att);
   if (combo === "wait") return false;
   if (!pitchWorthy(threat) && combo !== "go") return false;
   return pitchEvoke(def, att, card, log, threat, why);
+}
+
+// In mano c'è una rimozione istantanea che toglie questa creatura: Solitude
+// evocata (due carte) non serve, a meno di rischiare di morire.
+function pushCovers(me: Player, opp: Player, t: Creature): boolean {
+  if (!me.hand.some((c) => instantRemoval(c) && canRemove(c, me, t))) return false;
+  const dmg = opp.creatures.reduce((s, c) => s + pw(c), 0);
+  return dmg * 2 < me.life;
 }
 
 // Solitude + Ephemerate: con un blink istantaneo in mano conviene evocare
@@ -4002,6 +4013,7 @@ function pitchStep(me: Player, opp: Player, tm: TurnMana, log: Log) {
     if (combo === "wait") return;
     const t = opp.creatures
       .filter(combo === "go" ? comboTarget : pitchWorthy)
+      .filter((x) => !pushCovers(me, opp, x))
       .sort((a, b) => threatOf(b.p, opp) + pw(b) - (threatOf(a.p, opp) + pw(a)))[0];
     if (!t) return;
     if (!me.hand.includes(card)) continue;

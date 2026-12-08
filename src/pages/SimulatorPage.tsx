@@ -406,6 +406,8 @@ export default function SimulatorPage() {
           nameA={nameA}
           nameB={nameB}
           lookup={lookup}
+          listA={textA}
+          listB={textB}
         />
       )}
 
