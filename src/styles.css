@@ -8810,3 +8810,181 @@ button.primary.danger {
   hyphens: auto;
   hyphenate-limit-chars: 9 4 4;
 }
+
+/* ---- Gioca > Eventi ---- */
+.events-intro {
+  margin: 4px 0 12px;
+  font-size: 13px;
+}
+.events .panel {
+  margin-bottom: 12px;
+  padding: 14px;
+}
+.events .panel h2 {
+  margin-bottom: 8px;
+}
+.events-where-row {
+  gap: 8px;
+}
+.events-where-row select,
+.events-select select {
+  background: var(--panel-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 14px;
+}
+.events-small {
+  font-size: 12.5px;
+  margin: 8px 0 0;
+}
+.events-error {
+  color: var(--bad);
+  font-size: 13px;
+  margin: 8px 0 0;
+}
+.events-links {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 10px;
+}
+@media (max-width: 520px) {
+  .events-links {
+    grid-template-columns: 1fr;
+  }
+}
+.events-link {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel-2);
+  color: var(--text);
+  text-decoration: none;
+}
+.events-link:hover {
+  border-color: var(--accent);
+}
+.events-link-title {
+  font-weight: 600;
+  color: var(--accent);
+}
+.events-link-sub {
+  font-size: 12px;
+  color: var(--muted);
+}
+.events-heading {
+  font-size: 16px;
+  margin: 18px 0 8px;
+}
+.events-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.events-filter-row {
+  justify-content: space-between;
+  gap: 8px;
+}
+.events-select {
+  font-size: 13px;
+  color: var(--muted);
+}
+.events-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.events-card {
+  display: flex;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  border-radius: 10px;
+  background: var(--panel);
+}
+.events-card.kind-rc {
+  border-left-color: #c0392b;
+}
+.events-card.kind-spotlight {
+  border-left-color: var(--accent-2);
+}
+.events-card.kind-commandfest {
+  border-left-color: #2e9d5b;
+}
+.events-card.kind-pauper {
+  border-left-color: #8a6d3b;
+}
+.events-card-date {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  line-height: 1.1;
+}
+.events-day {
+  font-size: 22px;
+  font-weight: 700;
+}
+.events-month {
+  font-size: 12px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.events-card-body {
+  min-width: 0;
+  flex: 1;
+}
+.events-title {
+  font-weight: 600;
+  color: var(--text);
+  text-decoration: none;
+}
+.events-title:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.events-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.events-km {
+  color: var(--text);
+  font-weight: 600;
+}
+.events-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+.events-soon {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.events-source {
+  font-size: 11px;
+  color: var(--muted);
+  margin-left: auto;
+}
+.events-pauper-note {
+  margin-top: 12px;
+}
+.events-footer {
+  margin-top: 16px;
+}
