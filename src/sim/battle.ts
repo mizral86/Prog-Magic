@@ -1375,7 +1375,16 @@ function evokeStep(me: Player, opp: Player, tm: TurnMana, log: Log) {
     } else if (e.evokeCmc <= tm.left + fetchMana) {
       // Evocata: la modalità che vale di più tra quelle pagabili.
       const vB = canB && kill ? 4 + pw(kill) + tg(kill) + profileThreat(kill.p) : 0;
-      const vW = canW && back && backV >= 3 ? 2 + backV : 0;
+      // Rianimare un tutor (Recruiter of the Guard → Solitude) vale una
+      // creatura più una carta: spesso meglio dei -1/-1 su una pedina o Ocelot.
+      // Flickerwisp rianimato blinka la stessa Vacuità prima del sacrificio:
+      // resta in campo come 3/5. Emperor of Bones con altri 2 mana rianima
+      // a sua volta.
+      const wispSave = !!back?.tempExile?.creatures;
+      const vW =
+        canW && back && backV >= 3
+          ? 2 + backV + (back.tutor ? 5 : 0) + (wispSave ? 6 : 0) + (back.emperor && tm.left - e.evokeCmc >= 2 ? 4 : 0)
+          : 0;
       if (vB === 0 && vW === 0) continue;
       evoke = true;
       if (vB >= vW) useB = true;
@@ -1419,7 +1428,19 @@ function evokeStep(me: Player, opp: Player, tm: TurnMana, log: Log) {
       me.creatures.push(c);
       say(log, `${card.name}: ${back.name} torna in campo dal cimitero`, [card.name, back.name]);
       allyEnters(me, opp, back, log);
-      effects(back, me, opp, log, c);
+      if (evoke && back.tempExile?.creatures && me.creatures.includes(self)) {
+        // Flickerwisp esilia Vacuità in risposta al sacrificio dell'evoca:
+        // torna a fine turno come creatura 3/5 (senza mana speso, niente
+        // modalità) invece di finire nel cimitero.
+        me.creatures.splice(me.creatures.indexOf(self), 1);
+        MATCH.pending.push({ owner: me, creature: card, at: MATCH.turn + (MATCH.inEnd ? 1 : 0) });
+        say(
+          log,
+          `${back.name} esilia ${card.name} prima del sacrificio: rientrerà a fine turno come creatura`,
+          [back.name, card.name],
+        );
+        effects({ ...back, tempExile: undefined }, me, opp, log, c);
+      } else effects(back, me, opp, log, c);
     }
     if (evoke && me.creatures.includes(self)) {
       me.creatures.splice(me.creatures.indexOf(self), 1);
@@ -1572,7 +1593,7 @@ function emperorEndStep(me: Player, opp: Player, log: Log) {
       .map((c) => ({ c, v: emperorValue(c, opp) }))
       .sort((a, b) => b.v - a.v)[0];
     if (!pick || pick.v < 4) continue;
-    me.manaLeft -= e.cmc;
+    spendMana(me, e.cmc);
     const src = { ...me.srcLeft };
     for (const c of COLORS) src[c] -= e.pips[c] ?? 0;
     me.srcLeft = src;
@@ -1631,7 +1652,7 @@ function emperorBlock(def: Player, att: Player, attackers: Creature[], log: Log)
     };
     const pick = cands.sort((a, b) => score(b) - score(a))[0];
     if (score(pick) < 10) continue;
-    def.manaLeft -= e.cmc;
+    spendMana(def, e.cmc);
     const src = { ...def.srcLeft };
     for (const c of COLORS) src[c] -= e.pips[c] ?? 0;
     def.srcLeft = src;
@@ -2546,6 +2567,10 @@ function mainPhase(
       ]);
     }
     manaLeft -= cost.cmc;
+    // Le terre usate non danno più il loro colore: con Snow-Covered Mountain
+    // e Dalkovan Encampment c'è un solo {W}, non due Guide of Souls.
+    for (const c of COLORS)
+      src[c] = Math.max(0, Math.min(src[c] - (cost.pips[c] ?? 0), manaLeft));
 
     onCast(spell, me, opp, myColors, log);
     // Prospero: si attiva al lancio, anche se poi la magia viene neutralizzata.
@@ -2666,6 +2691,16 @@ function instantRemoval(c: Profile): boolean {
 
 // Mana per una magia istantanea nel turno avversario: se non basta, sacrifica
 // una fetch per avere una terra stappata.
+// Mana speso fuori dalla fase principale (risposte, lampo, blink): le fonti
+// di colore non possono superare il mana rimasto.
+function spendMana(p: Player, n: number) {
+  p.manaLeft -= n;
+  if (!p.srcLeft) return;
+  const s2 = { ...p.srcLeft };
+  for (const c of COLORS) s2[c] = Math.max(0, Math.min(s2[c], p.manaLeft));
+  p.srcLeft = s2;
+}
+
 function instantMana(me: Player, c: Profile, log: Log): boolean {
   if (canAfford(c, me.manaLeft, me.srcLeft)) return true;
   const src2 = { ...me.srcLeft };
@@ -2699,7 +2734,7 @@ function reactRemoval(
   if (i < 0 || !instantMana(def, def.hand[i], log))
     return tryPitch(def, att, threat, log, why);
   const spell = def.hand.splice(i, 1)[0];
-  def.manaLeft -= spell.cmc;
+  spendMana(def, spell.cmc);
   say(log, why);
   MATCH.prefer = threat;
   effects(spell, def, att, log);
@@ -2811,7 +2846,7 @@ function flashStep(me: Player, opp: Player, myColors: Color[], log: Log) {
     );
     if (i < 0 || !instantMana(me, me.hand[i], log)) break;
     const spell = me.hand.splice(i, 1)[0];
-    me.manaLeft -= spell.cmc;
+    spendMana(me, spell.cmc);
     say(log, `Fine turno di ${opp.name}, ${me.name} ha mana stappato:`);
     effects(spell, me, opp, log);
     toGraveyard(me, [spell], log);
@@ -2853,10 +2888,10 @@ function flashStep(me: Player, opp: Player, myColors: Color[], log: Log) {
       );
     if (i === -1) return;
     const spell = me.hand.splice(i, 1)[0];
-    me.manaLeft -= effCost(spell, me).cmc;
+    spendMana(me, effCost(spell, me).cmc);
     if (spell.meta?.xCounters) {
       MATCH.xPay = Math.max(0, me.manaLeft);
-      me.manaLeft -= MATCH.xPay;
+      spendMana(me, MATCH.xPay);
     }
     say(log, `Fine turno di ${opp.name}, ${me.name} ha mana stappato:`);
     resolve(spell, me, opp, myColors, log);
@@ -4103,7 +4138,7 @@ function pitchEvoke(
   );
   if (bi >= 0 && me.creatures.includes(self) && canCastNow(me)) {
     const b = me.hand.splice(bi, 1)[0];
-    me.manaLeft -= b.cmc;
+    spendMana(me, b.cmc);
     say(log, `${me.name} risponde al sacrificio con ${b.name}: ${card.name} esce e rientra e resta in campo`, [
       b.name,
       card.name,
@@ -4608,7 +4643,7 @@ function saveWithBlink(
   );
   if (i < 0) return false;
   const b = owner.hand.splice(i, 1)[0];
-  owner.manaLeft -= b.cmc;
+  spendMana(owner, b.cmc);
   say(
     log,
     `${owner.name} risponde a ${removal.name} con ${b.name}: ${target.p.name} esce e rientra, la rimozione va a vuoto`,
@@ -4904,7 +4939,7 @@ function combat(att: Player, def: Player, log: Log) {
       if (target && victim && !busy.has(fw)) {
         for (const [a, b] of [...blockOf]) if (b === fw) blockOf.delete(a);
         const spell = def.hand.splice(bi, 1)[0];
-        def.manaLeft -= spell.cmc;
+        spendMana(def, spell.cmc);
         noDamage.add(target);
         def.creatures.splice(def.creatures.indexOf(fw), 1);
         const nfw = newCreature(fw.p, def, true);
@@ -5300,7 +5335,7 @@ function playMatch(
           );
       if (bi >= 0 && canCastNow(ow)) {
         const b = ow.hand.splice(bi, 1)[0];
-        ow.manaLeft -= b.cmc;
+        spendMana(ow, b.cmc);
         say(log, `${ow.name} risponde al sacrificio con ${b.name}: ${c.p.name} esce e rientra e resta in campo`, [
           b.name,
           c.p.name,
@@ -6187,7 +6222,7 @@ function chantStep(caster: Player, active: Player, log: Log) {
   if (!spells && !attackers) return;
   const sc = caster.statics.find((s) => s.meta?.imprint);
   if (sc && caster.imprinted?.meta?.chant && caster.manaLeft >= 2) {
-    caster.manaLeft -= 2;
+    spendMana(caster, 2);
     applyChant(caster, active, caster.imprinted, caster.manaLeft >= 1 && !!caster.imprinted.meta.chant.kicker, log, sc.name);
     return;
   }
@@ -6197,9 +6232,9 @@ function chantStep(caster: Player, active: Player, log: Log) {
   if (i < 0) return;
   // Si usa quando l'avversario ha qualcosa da lanciare o attaccanti pericolosi.
   const c = caster.hand.splice(i, 1)[0];
-  caster.manaLeft -= c.cmc;
+  spendMana(caster, c.cmc);
   const kick = !!c.meta!.chant!.kicker && caster.manaLeft >= 1 && active.creatures.some((x) => pw(x) > 0);
-  if (kick) caster.manaLeft -= 1;
+  if (kick) spendMana(caster, 1);
   applyChant(caster, active, c, kick, log);
   toGraveyard(caster, [c], log);
 }
