@@ -2323,8 +2323,16 @@ function mainPhase(
   const push =
     removals.find((c) => c.cmc <= potential && threats.some((t) => canRemove(c, me, t))) ??
     removals[0];
+  // Un imminente con valore all'ingresso (Overlord a {1}{B}: macina e
+  // riprende) che usa tutto il mana vale più di tenere Push per una pedina o
+  // una creatura senza abilità: si tiene Push solo contro una minaccia vera.
+  const bigThreat = !!push && threats.some((t) => canRemove(push, me, t) && priorityThreat(t) >= 5);
+  const proactive = me.hand.some(
+    (c) => c.impending && etbValue(c, opp) > 0 && c.impending.cmc <= potential && c.impending.cmc > potential - (push?.cmc ?? 0),
+  );
   if (
     push &&
+    !(proactive && !bigThreat) &&
     (threats.some((t) => canRemove(push, me, t)) || potential >= 2) &&
     potential >= push.cmc
   ) {
@@ -2425,7 +2433,8 @@ function mainPhase(
             !instantRemoval(c) &&
             !(c.blink && c.isInstant && !c.isCreature) &&
             c.cmc > 0 &&
-            c.cmc <= manaLeft - reserved + 1 &&
+            // Overlord con imminente costa {1}{B}: conta il costo ridotto.
+            Math.min(c.cmc, c.impending?.cmc ?? c.cmc) <= manaLeft - reserved + 1 &&
             spellScore(c, me, opp) > 5,
         )
       ) {
