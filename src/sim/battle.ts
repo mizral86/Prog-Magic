@@ -2440,7 +2440,7 @@ function mainPhase(
     }
     // Lampo: la scelta migliore è una creatura con lampo, quindi si tiene il
     // mana per lanciarla a fine turno avversario (le altre magie usano il resto).
-    if (me.hand[best].flash) {
+    if (me.hand[best].flash && !wispImpending(me.hand[best], me)) {
       // …a meno che una magia più costosa usi meglio il mana di questo turno
       // (al turno 3 Flickerwisp invece di tenere 2 mana per Phelia).
       const f = me.hand[best];
@@ -3168,6 +3168,7 @@ function spellScore(c: Profile, me: Player, opp: Player): number {
       etbValue(c, opp) * 2 +
       (c.attackTempExile ? 3 : 0) +
       (c.emperor ? emperorBonus(opp) : 0) +
+      (wispImpending(c, me) ? 25 : 0) +
       // Con lampo è meglio tenere il mana aperto che lanciare una magia minore.
       (c.flash ? 6 : 0)
     );
@@ -3685,6 +3686,13 @@ function etbValue(c: Profile, opp?: Player): number {
   if (c.destroyEnch && opp)
     v += opp.statics.some((x) => x.types.includes("enchantment") || x.types.includes("artifact")) || opp.impending.length ? 6 : 0;
   return v;
+}
+
+// Flickerwisp in mano con un proprio permanente imminente (Overlord): va
+// lanciato nella propria fase principale, così l'Overlord rientra a fine
+// turno come creatura 5/5 e rifà il suo "quando entra".
+function wispImpending(c: Profile, me: Player): boolean {
+  return !!c.isCreature && !!c.tempExile?.others && me.impending.some((im) => im.p.isCreature);
 }
 
 // C'è un modo di far uscire e rientrare un permanente non creatura (Overlord
@@ -4385,7 +4393,7 @@ function tempExile(
     // Overlord imminente: torna a fine turno come creatura 5/5 (e macina).
     for (const im of me.impending)
       opts.push({
-        v: 9,
+        v: 9 + etbValue(im.p, opp),
         run: () => {
           me.impending.splice(me.impending.indexOf(im), 1);
           me.leftTurn = MATCH.turn;
@@ -5206,10 +5214,13 @@ function playMatch(
       say(log, `${c.p.name} torna in mano (scatto)`, [c.p.name]);
     }
     // Imminente: tolto un segnalino tempo; all'ultimo diventa una creatura.
-    for (const im of [...me.impending]) {
+    const copies = me.impending.length;
+    for (const [k, im] of [...me.impending].entries()) {
       im.n--;
       if (im.n > 0) {
-        detail(log, `${im.p.name}: ${im.n} segnalini tempo`);
+        // Con due copie imminenti ciascuna perde il suo segnalino: si dice quale.
+        const which = copies > 1 ? ` (${k + 1}ª copia)` : "";
+        detail(log, `${im.p.name}${which} perde 1 segnalino tempo, ne restano ${im.n}`);
         continue;
       }
       me.impending.splice(me.impending.indexOf(im), 1);
