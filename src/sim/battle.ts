@@ -4642,6 +4642,9 @@ function shouldAttack(
   teamPower: number,
 ): boolean {
   if (blockers.length === 0) return true; // nessun bloccante
+  // Sacrificata a fine turno (rianimata da Emperor of Bones con rapidità): non
+  // bloccherà mai, quindi attaccare non costa nulla (Solitude 3/2 legame vitale).
+  if (a.leavesAtEnd) return true;
   if (def.life <= teamPower) return true; // spinta per la vittoria / corsa
   // un bloccante uccide A e sopravvive? allora è un attacco svantaggioso
   const able = blockers.filter((b) => canBlock(b, a));
@@ -4686,7 +4689,8 @@ function combat(att: Player, def: Player, log: Log) {
         .sort((x, y) => y - x);
       let dmg = hitters.reduce((s, x) => s + Math.max(0, x), 0);
       // Ogni bloccante rimasto ferma uno degli attaccanti più forti.
-      for (let i = 0; i < home.filter((h) => !h.p.isPlaneswalker).length && i < hitters.length; i++)
+      // Chi se ne va a fine turno (segnalino finalità) non bloccherà.
+      for (let i = 0; i < home.filter((h) => !h.p.isPlaneswalker && !h.leavesAtEnd).length && i < hitters.length; i++)
         dmg -= Math.max(0, hitters[i]);
       return dmg + 2 < att.life;
     };
@@ -4694,7 +4698,7 @@ function combat(att: Player, def: Player, log: Log) {
     let home = att.creatures.filter((c) => !attackers.includes(c) || c.p.vigilance);
     while (order.length && !safe(home)) {
       const keep = order.shift()!;
-      if (keep.p.vigilance) continue;
+      if (keep.p.vigilance || keep.leavesAtEnd) continue;
       attackers = attackers.filter((x) => x !== keep);
       home = [...home, keep];
     }
