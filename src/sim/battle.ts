@@ -2431,7 +2431,10 @@ function mainPhase(
         mode = "dash";
       if (holdForProwess(c, me, opp)) continue;
       let s = spellScore(c, me, opp);
-      if (mode === "impending") s *= impendingBlink(me) ? 1.25 : etbValue(c, opp) > 0 ? 1.1 : 0.85;
+      // Overlord imminente presto (turno 2-3) dà un vantaggio enorme: prima
+      // di Emperor e delle altre creature da 2-3 mana.
+      if (mode === "impending")
+        s *= impendingBlink(me) ? 1.25 : etbValue(c, opp) > 0 ? (me.lands.length <= 3 ? 1.3 : 1.1) : 0.85;
       if (mode === "dash") s += 5;
       if (s > bestScore) {
         bestScore = s;
@@ -3204,6 +3207,9 @@ function spellScore(c: Profile, me: Player, opp: Player): number {
       etbValue(c, opp) * 2 +
       (c.attackTempExile ? 3 : 0) +
       (c.emperor ? emperorBonus(opp) : 0) +
+      // Emperor of Bones rende quando può subito adattarsi e rianimare (turno
+      // 4: lancio + {1}{B}); prima vale meno di un Overlord imminente.
+      (c.emperor && me.lands.length < c.cmc + 2 ? -8 : 0) +
       (wispImpending(c, me) ? 25 : 0) +
       // Con lampo è meglio tenere il mana aperto che lanciare una magia minore.
       (c.flash ? 6 : 0)
