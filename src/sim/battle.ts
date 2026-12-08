@@ -1078,7 +1078,7 @@ function addAbilities(
   if (prof.emptiness) prof.removal = false;
   const imp = allText.match(/(?:^|\n)impending (\d+)—((?:\{[^}]+\})+)/);
   if (imp) prof.impending = { n: parseInt(imp[1], 10), ...pipsOf(imp[2]) };
-  const mr = allText.match(/whenever this enters or attacks, mill (\w+) cards?, then you may return a [a-z-]* ?creature card[^.]*from your graveyard to your hand/);
+  const mr = allText.match(/whenever this(?: permanent| creature)? enters or attacks, mill (\w+) cards?, then you may return a [a-z-]* ?creature card[^.]*from your graveyard to your hand/);
   if (mr) prof.millReturn = wordNum(mr[1]);
 }
 
@@ -1501,10 +1501,11 @@ function emperorStep(me: Player, opp: Player, tm: TurnMana, log: Log) {
     // da rianimare a velocità istantanea nel turno avversario.
     for (const g of [me, opp])
       for (const c of g.graveyard)
-        if (c.isCreature && !c.isPlaneswalker && etbValue(c, opp) > 0)
+        if (c.isCreature && !c.isPlaneswalker && !c.emptiness && etbValue(c, opp) > 0)
           picks.push({ card: c, from: g, v: emperorValue(c, opp) * 0.6, reanimate: false });
+    // Rianimare solo per attaccare (sacrificata a fine turno) non vale 2 mana.
     const best = picks
-      .filter((x) => x.v >= (x.reanimate ? 1.5 : 0.5))
+      .filter((x) => x.v >= (x.reanimate ? 3 : 0.5))
       .sort((a, b) => b.v - a.v)[0];
     if (!best) continue;
     if (best.from) {
@@ -1544,8 +1545,10 @@ function emperorStep(me: Player, opp: Player, tm: TurnMana, log: Log) {
 
 // Quanto vale rimettere in campo una carta con Emperor of Bones (-1 = no).
 function emperorValue(c: Profile, opp: Player): number {
+  // Vacuità rimessa in campo senza essere lanciata: nessun effetto.
+  const etb = c.emptiness ? 0 : etbValue(c, opp);
   return c.isCreature && !c.isPlaneswalker
-    ? etbValue(c, opp) * 2 +
+    ? etb * 2 +
         (c.removal && opp.creatures.length > 0 ? 6 : 0) +
         (c.exileGy && opp.graveyard.length >= 3 ? 4 : 0) +
         c.power / 2
@@ -1621,7 +1624,7 @@ function emperorBlock(def: Player, att: Player, attackers: Creature[], log: Log)
     const score = (c: Profile) => {
       const tmp = newCreature(c, def, false);
       const kills = attackers.some((a) => canBlock(tmp, a) && duel(a, tmp).aDies);
-      return (kills ? 10 : 0) + etbValue(c, att) * 2 + c.toughness + (dmg * 2 >= def.life ? 5 : 0);
+      return (kills ? 10 : 0) + (c.emptiness ? 0 : etbValue(c, att) * 2) + c.toughness + (dmg * 2 >= def.life ? 5 : 0);
     };
     const pick = cands.sort((a, b) => score(b) - score(a))[0];
     if (score(pick) < 10) continue;
@@ -2366,7 +2369,15 @@ function mainPhase(
         if (c.impending && canAfford(c.impending, avail, withTreasures()))
           mode = "impending";
         else continue;
-      }
+      } else if (
+        c.impending &&
+        canAfford(c.impending, avail, withTreasures()) &&
+        impendingBlink(me)
+      )
+        // Con Phelia/Flickerwisp pronti: Overlord imminente costa poco, fa
+        // subito value (macina e riprende) e il blink lo fa tornare 5/5
+        // con un altro "quando entra".
+        mode = "impending";
       if (
         c.dash &&
         !second &&
@@ -2377,7 +2388,7 @@ function mainPhase(
         mode = "dash";
       if (holdForProwess(c, me, opp)) continue;
       let s = spellScore(c, me, opp);
-      if (mode === "impending") s *= 0.85;
+      if (mode === "impending") s *= impendingBlink(me) ? 1.1 : 0.85;
       if (mode === "dash") s += 5;
       if (s > bestScore) {
         bestScore = s;
@@ -3604,6 +3615,15 @@ function etbValue(c: Profile, opp?: Player): number {
   return v;
 }
 
+// C'è un modo di far uscire e rientrare un permanente non creatura (Overlord
+// imminente): Phelia in campo o Flickerwisp/Phelia in mano.
+function impendingBlink(me: Player): boolean {
+  return (
+    me.creatures.some((c) => c.p.attackTempExile?.others) ||
+    me.hand.some((c) => c.isCreature && (c.tempExile?.others || c.attackTempExile?.others))
+  );
+}
+
 // La propria creatura su cui conviene usare un blink (null se nessuna).
 function blinkTarget(
   spell: Profile,
@@ -4557,6 +4577,34 @@ function combat(att: Player, def: Player, log: Log) {
   let attackers = potential.filter((a) =>
     shouldAttack(a, blockers, def, potential.length, teamPower),
   );
+  // Contrattacco: chi attacca resta tappato nel turno avversario. Se senza
+  // quei bloccanti il contrattacco sarebbe letale (o quasi), si tengono a casa
+  // (prima le creature che fanno meno danni), a meno di vincere adesso.
+  if (attackers.length > 0 && def.life > teamPower) {
+    const safe = (home: Creature[]) => {
+      const hitters = def.creatures
+        .filter((c) => !c.p.isPlaneswalker && !c.p.defender)
+        .map((c) => pw(c) + (c.p.mobilize ?? 0))
+        .sort((x, y) => y - x);
+      let dmg = hitters.reduce((s, x) => s + Math.max(0, x), 0);
+      // Ogni bloccante rimasto ferma uno degli attaccanti più forti.
+      for (let i = 0; i < home.filter((h) => !h.p.isPlaneswalker).length && i < hitters.length; i++)
+        dmg -= Math.max(0, hitters[i]);
+      return dmg + 2 < att.life;
+    };
+    const order = [...attackers].sort((x, y) => hits(x) - hits(y));
+    let home = att.creatures.filter((c) => !attackers.includes(c) || c.p.vigilance);
+    while (order.length && !safe(home)) {
+      const keep = order.shift()!;
+      if (keep.p.vigilance) continue;
+      attackers = attackers.filter((x) => x !== keep);
+      home = [...home, keep];
+    }
+    if (attackers.length === 0) {
+      detail(log, `${att.name} non attacca: tiene i bloccanti per il contrattacco`);
+      return;
+    }
+  }
   if (attackers.length === 0) {
     detail(
       log,
