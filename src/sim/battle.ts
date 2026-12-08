@@ -2412,7 +2412,7 @@ function mainPhase(
         mode = "dash";
       if (holdForProwess(c, me, opp)) continue;
       let s = spellScore(c, me, opp);
-      if (mode === "impending") s *= impendingBlink(me) ? 1.1 : 0.85;
+      if (mode === "impending") s *= impendingBlink(me) ? 1.25 : etbValue(c, opp) > 0 ? 1.1 : 0.85;
       if (mode === "dash") s += 5;
       if (s > bestScore) {
         bestScore = s;
@@ -3081,11 +3081,17 @@ function castValue(
 ): number {
   let left = total;
   let used = 0;
-  for (const c of [...cards].sort((a, b) => b.cmc - a.cmc))
+  for (const c of [...cards].sort((a, b) => b.cmc - a.cmc)) {
     if (canAfford(c, left, src)) {
       left -= c.cmc;
       used += c.cmc;
+    } else if (c.impending && canAfford(c.impending, left, src)) {
+      // Overlord con imminente ({1}{B}): pagare 3 vita per Boggart Bog
+      // stappata al turno 2 vale la pena se così lo si lancia.
+      left -= c.impending.cmc;
+      used += c.impending.cmc;
     }
+  }
   return used;
 }
 
