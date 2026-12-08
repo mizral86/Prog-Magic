@@ -3927,20 +3927,27 @@ function pitchEvoke(
 ): boolean {
   if (!canCastNow(me, true)) return false;
   // Un blink che si può pagare non si esilia: serve a tenere la creatura.
+  // Anche una bifronte con retro terra del colore giusto (Witch Enchanter)
+  // si può esiliare: con abbastanza terre è la carta che vale meno.
+  const pitchOk = (c: Profile) =>
+    c.isLand ? !!c.spellSide?.colors?.includes(card.pitch!) : !!c.colors?.includes(card.pitch!);
+  const landsInHand = me.hand.filter((c) => c.isLand && !c.spellSide).length;
+  const fodderValue = (c: Profile) => {
+    if (c.isLand) return me.lands.length + landsInHand >= 4 ? 0 : 6;
+    return (
+      threatOf(c, me) +
+      (c.blink ? (c.isInstant ? 50 : 3) : 0) + // Ephemerate serve per la combo
+      (c.tutor ? 6 : 0) // Recruiter: va a prendere un pezzo dal mazzo
+    );
+  };
   const fodder = me.hand
     .filter(
       (c) =>
         c !== card &&
-        !c.isLand &&
-        c.colors?.includes(card.pitch!) &&
+        pitchOk(c) &&
         !(c.blink && c.isInstant && canAfford(c, me.manaLeft, me.srcLeft)),
     )
-    // Ephemerate si esilia solo se non c'è altro: serve per la combo.
-    .sort(
-      (a, b) =>
-        threatOf(a, me) + (a.blink ? (a.isInstant ? 50 : 3) : 0) -
-        (threatOf(b, me) + (b.blink ? (b.isInstant ? 50 : 3) : 0)),
-    )[0];
+    .sort((a, b) => fodderValue(a) - fodderValue(b))[0];
   if (!fodder) return false;
   me.hand.splice(me.hand.indexOf(card), 1);
   me.hand.splice(me.hand.indexOf(fodder), 1);
