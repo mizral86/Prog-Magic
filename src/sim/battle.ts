@@ -1347,6 +1347,7 @@ function castFromGraveyard(
 function evokeStep(me: Player, opp: Player, tm: TurnMana, log: Log) {
   for (let i = me.hand.length - 1; i >= 0; i--) {
     const card = me.hand[i];
+    if (!card) continue;
     const e = card.emptiness;
     if (!e) continue;
     const kill = [...opp.creatures]
@@ -1667,6 +1668,24 @@ function creaturesLeave(
   // Ajani: quando altri Gatti muoiono si esilia e torna trasformato.
   if (!exiled && cs.some(isCat))
     for (const a of owner.creatures.filter((c) => c.p.catFlip && !cs.includes(c))) {
+      // Il trigger di trasformazione si può rispondere: una rimozione
+      // istantanea (o Solitude evocata) toglie Ajani prima che torni
+      // planeswalker. Vale per ogni creatura che si trasforma così.
+      const opp = MATCH.players.find((p) => p !== owner);
+      // Solo nel turno di chi controlla Ajani (Galvanic Discharge sul proprio
+      // Gatto, blocchi nel suo attacco): nel nostro turno la mano è già in uso.
+      if (opp && !MATCH.flipResponse && MATCH.active === owner) {
+        MATCH.flipResponse = true;
+        reactRemoval(
+          opp,
+          owner,
+          a,
+          log,
+          `${a.p.name.split(" // ")[0]} sta per trasformarsi, ${opp.name} risponde:`,
+        );
+        MATCH.flipResponse = false;
+        if (!owner.creatures.includes(a)) continue;
+      }
       owner.creatures.splice(owner.creatures.indexOf(a), 1);
       const back = (a.p.backName ?? a.p.name.split(" // ")[1] ?? a.p.name).trim();
       const twin = owner.walkers.find((w) => w.name === back);
@@ -2711,7 +2730,9 @@ function tryPitch(
   // si spendono due carte per Solitude.
   if (pushCovers(def, att, threat)) return false;
   const combo = comboReady(def, att);
-  if (combo === "wait") return false;
+  // Ajani che sta per trasformarsi non si può aspettare: da planeswalker
+  // Solitude non lo prende più.
+  if (combo === "wait" && !MATCH.flipResponse) return false;
   if (!pitchWorthy(threat) && combo !== "go") return false;
   return pitchEvoke(def, att, card, log, threat, why);
 }
@@ -3790,6 +3811,8 @@ const MATCH = {
   /** Giocatore di turno e giocatori della partita. */
   active: null as Player | null,
   players: [] as Player[],
+  /** Si sta già rispondendo a un trigger di trasformazione (niente ricorsione). */
+  flipResponse: false,
 };
 
 // Blood Moon in campo: le terre non base sono Montagne.
