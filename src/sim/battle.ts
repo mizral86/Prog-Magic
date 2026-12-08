@@ -2677,6 +2677,18 @@ function reactRemoval(
   return true;
 }
 
+// Rispondendo a una creatura appena lanciata la rimozione va sulla minaccia
+// peggiore tra quelle in campo, non per forza su quella nuova (Fatal Push su
+// Ragavan già in campo invece che su Guide of Souls appena lanciata).
+function bestReactTarget(def: Player, att: Player, entered: Creature): Creature {
+  const spell = def.hand.find((c) => instantRemoval(c));
+  if (!spell) return entered;
+  let best = entered;
+  for (const t of att.creatures)
+    if (t !== best && canRemove(spell, def, t) && priorityThreat(t) > priorityThreat(best)) best = t;
+  return best;
+}
+
 function tryPitch(
   def: Player,
   att: Player,
@@ -3327,7 +3339,7 @@ function resolve(
     );
     const entered = me.creatures[me.creatures.length - 1];
     effects(spell, me, opp, log, entered);
-    if (me.creatures.includes(entered)) reactRemoval(opp, me, entered, log);
+    if (me.creatures.includes(entered)) reactRemoval(opp, me, bestReactTarget(opp, me, entered), log);
     return;
   }
 
