@@ -1351,13 +1351,18 @@ function evokeStep(me: Player, opp: Player, tm: TurnMana, log: Log) {
     if (!e) continue;
     const kill = [...opp.creatures]
       .filter((c) => tg(c) <= e.minus)
-      .sort((a, b) => pw(b) + tg(b) + etbValue(b.p) - (pw(a) + tg(a) + etbValue(a.p)))[0];
+      // La minaccia più pericolosa (Ragavan prima di Guide of Souls), non la
+      // somma di forza e costituzione.
+      .sort((a, b) => priorityThreat(b) + tg(b) / 2 - (priorityThreat(a) + tg(a) / 2))[0];
     const back = me.graveyard
       .filter((c) => c.isCreature && !c.isToken && c.cmc <= e.reanimMv)
       .sort((a, b) => etbValue(b, opp) * 2 + b.power - (etbValue(a, opp) * 2 + a.power))[0];
     const backV = back ? etbValue(back, opp) * 2 + back.power : 0;
-    const canW = tm.src.W >= 2;
-    const canB = tm.src.B >= 2;
+    // Una fetch ancora da sacrificare dà il mana che manca (turno 2: Godless
+    // Shrine + Marsh Flats → {B}{B} per evocare Vacuità su Ragavan).
+    const fetchMana = !moon() && me.lands.some((l) => l.fetch) ? 1 : 0;
+    const canW = tm.src.W + fetchMana >= 2;
+    const canB = tm.src.B + fetchMana >= 2;
     // Lanciata per intero: 6 mana, le modalità che le fonti permettono.
     const full = card.cmc <= tm.left && COLORS.every((c) => (card.pips[c] ?? 0) <= tm.src[c]);
     let useB = false;
@@ -1366,14 +1371,22 @@ function evokeStep(me: Player, opp: Player, tm: TurnMana, log: Log) {
     if (full) {
       useB = canB && !!kill;
       useW = canW && !!back;
-    } else if (e.evokeCmc <= tm.left) {
+    } else if (e.evokeCmc <= tm.left + fetchMana) {
       // Evocata: la modalità che vale di più tra quelle pagabili.
-      const vB = canB && kill ? 4 + pw(kill) + tg(kill) + etbValue(kill.p) : 0;
+      const vB = canB && kill ? 4 + pw(kill) + tg(kill) + profileThreat(kill.p) : 0;
       const vW = canW && back && backV >= 3 ? 2 + backV : 0;
       if (vB === 0 && vW === 0) continue;
       evoke = true;
       if (vB >= vW) useB = true;
       else useW = true;
+      const col: Color = useB ? "B" : "W";
+      if (tm.left < e.evokeCmc || tm.src[col] < 2) {
+        const r = crackFetch(me, log, "now");
+        if (!r?.ready) continue;
+        tm.left++;
+        for (const c of r.colors) tm.src[c]++;
+        if (tm.left < e.evokeCmc || tm.src[col] < 2) continue;
+      }
     } else continue;
     me.hand.splice(i, 1);
     tm.left -= evoke ? e.evokeCmc : card.cmc;
