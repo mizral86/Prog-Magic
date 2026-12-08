@@ -1488,8 +1488,10 @@ function emperorStep(me: Player, opp: Player, tm: TurnMana, log: Log) {
     };
     const picks: Pick[] = [];
     if (canAdapt) {
+      // Le carte esiliate nei turni precedenti si rianimano anche ora; una
+      // con "quando entra" senza bersagli adesso aspetta il turno avversario.
       for (const c of em.exiledWith)
-        if (etbValue(c, opp) <= 0 && !c.removal)
+        if ((etbValue(c, opp) <= 0 && !c.removal) || (c.removal && opp.creatures.length > 0))
           picks.push({ card: c, from: null, v: reanimValue(c), reanimate: true });
       for (const g of [me, opp])
         for (const c of g.graveyard)
@@ -2691,6 +2693,37 @@ function tryPitch(
   if (combo === "wait") return false;
   if (!pitchWorthy(threat) && combo !== "go") return false;
   return pitchEvoke(def, att, card, log, threat, why);
+}
+
+// Una propria creatura stappata blocca e uccide la minaccia restando viva
+// (Emperor of Bones 2/2 contro Ocelot Pride 1/1): Solitude non serve.
+function blockerCovers(me: Player, t: Creature, tm?: TurnMana): boolean {
+  if (pw(t) > 2 || flies(t)) return false;
+  // Chi fa valore senza attaccare (si trasforma, dà energia, zittisce le
+  // magie) va tolto comunque.
+  if (t.p.catFlip || t.p.silenceOpp || t.p.attackEnergy || t.p.onAllyEnterEnergy || t.p.mobilize)
+    return false;
+  // Ocelot Pride fa pedine a fine turno se il suo controllore guadagna vita:
+  // con Guide of Souls o legame vitale in campo è un motore, non un 1/1.
+  if (
+    t.p.phaseTrig.some((x) => x.token) &&
+    t.owner.creatures.some((o) => o !== t && (o.p.lifelink || o.p.onAllyEnterEnergy))
+  )
+    return false;
+  // Nella propria fase principale conta anche una creatura in mano che
+  // possiamo lanciare ora (Emperor of Bones 2/2 contro Ocelot Pride): Solitude
+  // resta per il turno avversario se serve davvero.
+  const fromHand = tm
+    ? me.hand
+        .filter((c) => c.isCreature && !c.pitch && canAfford(c, tm.left, tm.src))
+        .map((c) => newCreature(c, me, true))
+    : [];
+  return [...me.creatures, ...fromHand].some(
+    (b) => !b.p.isPlaneswalker && b !== t && canBlock(b, t) && (() => {
+      const d = duel(t, b);
+      return d.aDies && !d.bDies;
+    })(),
+  );
 }
 
 // In mano c'è una rimozione istantanea che toglie questa creatura: Solitude
@@ -3964,7 +3997,9 @@ function pitchEvoke(
     return (
       threatOf(c, me) +
       (c.blink ? (c.isInstant ? 50 : 3) : 0) + // Ephemerate serve per la combo
-      (c.tutor ? 6 : 0) // Recruiter: va a prendere un pezzo dal mazzo
+      (c.tutor ? 6 : 0) + // Recruiter: va a prendere un pezzo dal mazzo
+      (c.tempExile ? 10 : 0) + // Flickerwisp: una delle carte chiave del blink
+      (c.attackTempExile ? 5 : 0)
     );
   };
   const fodder = me.hand
@@ -4080,7 +4115,7 @@ function pitchStep(me: Player, opp: Player, tm: TurnMana, log: Log) {
     if (combo === "wait") return;
     const t = opp.creatures
       .filter(combo === "go" ? comboTarget : pitchWorthy)
-      .filter((x) => !pushCovers(me, opp, x))
+      .filter((x) => combo === "go" || (!pushCovers(me, opp, x) && !blockerCovers(me, x, tm)))
       .sort((a, b) => threatOf(b.p, opp) + pw(b) - (threatOf(a.p, opp) + pw(a)))[0];
     if (!t) return;
     if (!me.hand.includes(card)) continue;
