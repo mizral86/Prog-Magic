@@ -2361,10 +2361,24 @@ function mainPhase(
       if (c.pitch && c.flash) continue;
       // Leggendaria già in campo: la seconda copia non si lancia.
       if (c.legendary && (me.creatures.some((x) => x.p.name === c.name) || me.statics.some((x) => x.name === c.name))) continue;
-      const avail = manaLeft - reserved + me.treasures;
+      // Flickerwisp sulla propria terra: la terra torna stappata, quindi il
+      // mana tenuto per Fatal Push/Ephemerate resta disponibile.
+      const landTrick =
+        c.tempExile?.lands && reserved > 0 && me.lands.length > 0 &&
+        me.hand.some((x) => x !== c && !x.isLand && x.cmc > 0 && x.cmc <= 2)
+          ? 1
+          : 0;
+      const avail = manaLeft - reserved + me.treasures + landTrick;
       MATCH.manaNow = avail;
       let mode = "normal" as "normal" | "dash" | "impending";
-      if (!canAfford(effCost(c, me), avail, withTreasures())) {
+      const srcTrick = () => {
+        const s2 = withTreasures();
+        if (!landTrick) return s2;
+        const s3 = { ...s2 };
+        for (const col of COLORS) s3[col] += 1;
+        return s3;
+      };
+      if (!canAfford(effCost(c, me), avail, srcTrick())) {
         // Imminente (Overlord): costo ridotto, entra senza essere creatura.
         if (c.impending && canAfford(c.impending, avail, withTreasures()))
           mode = "impending";
@@ -2471,6 +2485,13 @@ function mainPhase(
       me.life -= lifePay;
       detail(log, `${me.name} paga ${lifePay} vita per il mana phyrexiano di ${spell.name}`);
     }
+    // Flickerwisp con la terra: per lanciarlo si usa anche il mana tenuto, che
+    // torna con la terra (bonusMana) e viene di nuovo riservato.
+    let trickHold = 0;
+    if (spell.tempExile?.lands && reserved > 0 && cost.cmc > manaLeft - reserved && cost.cmc <= manaLeft) {
+      trickHold = cost.cmc - (manaLeft - reserved);
+      reserved -= trickHold;
+    }
     // Mana che manca (o colore che manca): si sacrificano Tesori.
     let sac = Math.max(0, cost.cmc - (manaLeft - reserved));
     if (sac === 0 && !canAfford(cost, manaLeft - reserved, src)) sac = 1;
@@ -2551,6 +2572,7 @@ function mainPhase(
     } else if (born && !second) arenaHaste(me, opp, born, src, log);
     manaLeft += me.bonusMana;
     me.bonusMana = 0;
+    if (trickHold) reserved += Math.min(trickHold, Math.max(0, manaLeft));
   }
   tm.left = manaLeft;
   tm.oppLeft = oppManaLeft;
@@ -3460,8 +3482,13 @@ function effects(
     }
   }
   if (p.draw > 0) {
-    for (let k = 0; k < p.draw; k++) draw(me);
-    say(log, `${me.name} pesca ${p.draw} con ${p.name}`, [p.name]);
+    const got: string[] = [];
+    for (let k = 0; k < p.draw; k++) if (draw(me)) got.push(me.hand[me.hand.length - 1].name);
+    say(
+      log,
+      `${me.name} pesca ${got.length === 1 ? "una carta" : `${got.length} carte`} con ${p.name}${got.length ? `: ${got.join(", ")}` : ""}`,
+      [p.name, ...got],
+    );
   }
   if (pendingTokens > 0 && p.rummageTokens)
     makeTokens(me, opp, p.rummageTokens, log, p.name, pendingTokens);
@@ -4734,12 +4761,73 @@ function combat(att: Player, def: Player, log: Log) {
     }
   }
 
+  // Trucco in difesa: Flickerwisp blocca la creatura più forte, poi Ephemerate
+  // (blink istantaneo) lo fa uscire e rientrare: l'attaccante resta bloccato
+  // ma non infligge danni, Flickerwisp sopravvive e il suo ingresso esilia un
+  // altro attaccante (una pedina sparisce per sempre).
+  const noDamage = new Set<Creature>();
+  const declared = [...attackers];
+  let trickLog = null as (() => void) | null;
+  {
+    const bi = canCastNow(def)
+      ? def.hand.findIndex(
+          (c) => c.blink && c.isInstant && !c.isCreature && canAfford(c, def.manaLeft, def.srcLeft),
+        )
+      : -1;
+    const fw =
+      bi >= 0
+        ? def.creatures.find((c) => !c.tapped && !c.p.isPlaneswalker && c.p.tempExile?.creatures && def.creatures.includes(c))
+        : undefined;
+    if (fw && attackers.length >= 2) {
+      const busy = new Set([...blockOf.values()].filter((b) => b !== fw));
+      const blockedByOther = (a: Creature) => blockOf.has(a) && blockOf.get(a) !== fw;
+      const target = attackers
+        .filter((a) => !blockedByOther(a) && canBlock(fw, a))
+        .sort((x, y) => hits(y) + (x.p.isToken ? 1 : 0) - (hits(x) + (y.p.isToken ? 1 : 0)))[0];
+      const victim = target
+        ? attackers
+            .filter((a) => a !== target && !blockedByOther(a))
+            .sort((x, y) => (y.p.isToken ? 100 : 0) + hits(y) - ((x.p.isToken ? 100 : 0) + hits(x)))[0]
+        : undefined;
+      if (target && victim && !busy.has(fw)) {
+        for (const [a, b] of [...blockOf]) if (b === fw) blockOf.delete(a);
+        const spell = def.hand.splice(bi, 1)[0];
+        def.manaLeft -= spell.cmc;
+        noDamage.add(target);
+        def.creatures.splice(def.creatures.indexOf(fw), 1);
+        const nfw = newCreature(fw.p, def, true);
+        def.creatures.push(nfw);
+        att.creatures.splice(att.creatures.indexOf(victim), 1);
+        att.leftTurn = MATCH.turn;
+        attackers = attackers.filter((a) => a !== victim);
+        if (!victim.p.isToken) MATCH.pending.push({ owner: att, creature: victim.p, at: MATCH.turn });
+        if (spell.rebound) def.rebound.push(spell);
+        else toGraveyard(def, [spell], log);
+        trickLog = () => {
+          say(log, `${def.name} blocca ${target.p.name} con ${fw.p.name}, poi lancia ${spell.name} su ${fw.p.name}: esce e rientra, ${target.p.name} resta bloccato senza fare danni`, [
+            fw.p.name,
+            spell.name,
+          ]);
+          say(
+            log,
+            victim.p.isToken
+              ? `${fw.p.name} rientra ed esilia ${victim.p.name}: è una pedina, non torna più`
+              : `${fw.p.name} rientra ed esilia ${victim.p.name} fino a fine turno`,
+            [fw.p.name],
+          );
+        };
+        allyEnters(def, att, fw.p, log);
+      }
+    }
+  }
+
   // risoluzione danni
   let faceDamage = 0;
   const dead: Creature[] = [];
   let attLink = 0;
   let defLink = 0;
   for (const a of attackers) {
+    if (noDamage.has(a)) continue;
     const b = blockOf.get(a);
     if (b) {
       const d = duel(a, b);
@@ -4757,18 +4845,18 @@ function combat(att: Player, def: Player, log: Log) {
   if (faceDamage > 0) def.life -= faceDamage;
   // "Quando infligge danno da combattimento a un giocatore" (Ragavan).
   const hitters = attackers.filter(
-    (a) => !blockOf.has(a) && a.p.onHit && pw(a) > 0,
+    (a) => !blockOf.has(a) && !noDamage.has(a) && a.p.onHit && pw(a) > 0,
   );
   gainLife(att, attLink);
   gainLife(def, defLink);
   att.creatures = att.creatures.filter((c) => !dead.includes(c));
   def.creatures = def.creatures.filter((c) => !dead.includes(c));
   if (log.on) {
-    const names = attackers.map((a) => `${a.p.name} ${pw(a)}/${tg(a)}`);
+    const names = declared.map((a) => `${a.p.name} ${pw(a)}/${tg(a)}`);
     say(
       log,
       `${att.name} attacca con ${names.join(", ")}`,
-      attackers.map((a) => a.p.name),
+      declared.map((a) => a.p.name),
     );
     for (const [a, b] of blockOf) {
       const res = [
@@ -4783,6 +4871,7 @@ function combat(att: Player, def: Player, log: Log) {
         [b.p.name],
       );
     }
+    trickLog?.();
     if (faceDamage > 0)
       say(log, `${faceDamage} danni a ${def.name} (vita ${def.life})`);
     if (attLink > 0)
