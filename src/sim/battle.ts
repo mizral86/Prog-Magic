@@ -897,7 +897,7 @@ function profileOfCard(card: CardInfo): Profile {
       const m = allText.match(/((?:\{[^}]+\})+): adapt (\d+)/);
       if (
         !m ||
-        !/counters are put on this, put a creature card exiled with this onto the battlefield/.test(
+        !/counters are put on this(?: creature)?, put a creature card exiled with this(?: creature)? onto the battlefield/.test(
           allText,
         )
       )
@@ -1216,6 +1216,10 @@ interface Creature {
   exiledWith?: Profile[];
   /** Rianimata da Emperor: sacrificata a fine turno (esiliata: finalità). */
   leavesAtEnd?: boolean;
+  /** Carte dell'avversario tra quelle esiliate da Emperor of Bones. */
+  exiledOpp?: Set<Profile>;
+  /** Carta dell'avversario rianimata da Emperor: con un blink torna a lui. */
+  stolen?: boolean;
   /** Mezzo-turno in cui è entrata (MATCH.turn). */
   born: number;
   /** Segnalino volare (Guide of Souls). */
@@ -1438,13 +1442,10 @@ function emperorStep(me: Player, opp: Player, tm: TurnMana, log: Log) {
       em.plus === 0 &&
       e.cmc <= tm.left &&
       COLORS.every((c) => (e.pips[c] ?? 0) <= tm.src[c]);
-    const reanimValue = (c: Profile) =>
-      c.isCreature && !c.isPlaneswalker
-        ? etbValue(c, opp) * 2 +
-          (c.removal && opp.creatures.length > 0 ? 6 : 0) +
-          (c.exileGy && opp.graveyard.length >= 3 ? 4 : 0) +
-          c.power / 2
-        : -1;
+    // Una carta già esiliata con un "quando entra" (Solitude) si tiene per la
+    // fine del turno avversario: lì resta in campo fino alla nostra sottofase
+    // finale (vedi emperorEndStep). Qui si rianima solo dal cimitero.
+    const reanimValue = (c: Profile) => emperorValue(c, opp);
     // Contro goyf e delirio conta togliere un tipo di carta che c'è una
     // volta sola nel cimitero avversario.
     const typeCount = opp.graveyard.length
@@ -1475,13 +1476,20 @@ function emperorStep(me: Player, opp: Player, tm: TurnMana, log: Log) {
     const picks: Pick[] = [];
     if (canAdapt) {
       for (const c of em.exiledWith)
-        picks.push({ card: c, from: null, v: reanimValue(c), reanimate: true });
+        if (etbValue(c, opp) <= 0 && !c.removal)
+          picks.push({ card: c, from: null, v: reanimValue(c), reanimate: true });
       for (const g of [me, opp])
         for (const c of g.graveyard)
           picks.push({ card: c, from: g, v: reanimValue(c), reanimate: true });
     }
     for (const c of opp.graveyard)
       picks.push({ card: c, from: opp, v: denyValue(c), reanimate: false });
+    // Si mette da parte una creatura con un "quando entra" (anche avversaria)
+    // da rianimare a velocità istantanea nel turno avversario.
+    for (const g of [me, opp])
+      for (const c of g.graveyard)
+        if (c.isCreature && !c.isPlaneswalker && etbValue(c, opp) > 0)
+          picks.push({ card: c, from: g, v: emperorValue(c, opp) * 0.6, reanimate: false });
     const best = picks
       .filter((x) => x.v >= (x.reanimate ? 1.5 : 0.5))
       .sort((a, b) => b.v - a.v)[0];
@@ -1489,29 +1497,129 @@ function emperorStep(me: Player, opp: Player, tm: TurnMana, log: Log) {
     if (best.from) {
       best.from.graveyard.splice(best.from.graveyard.indexOf(best.card), 1);
       em.exiledWith.push(best.card);
+      if (best.from === opp) (em.exiledOpp ??= new Set()).add(best.card);
       say(
         log,
         `${em.p.name}: inizio combattimento, esilia ${best.card.name} dal cimitero di ${best.from.name}`,
         [em.p.name, best.card.name],
       );
+    } else {
+      // Rianima una carta esiliata in un turno precedente: il trigger di
+      // inizio combattimento esilia comunque un'altra carta dal cimitero.
+      const deny = opp.graveyard
+        .map((c) => ({ c, v: denyValue(c) }))
+        .filter((x) => x.v >= 0.5)
+        .sort((a, b) => b.v - a.v)[0];
+      if (deny) {
+        opp.graveyard.splice(opp.graveyard.indexOf(deny.c), 1);
+        em.exiledWith.push(deny.c);
+        (em.exiledOpp ??= new Set()).add(deny.c);
+        say(
+          log,
+          `${em.p.name}: inizio combattimento, esilia ${deny.c.name} dal cimitero di ${opp.name}`,
+          [em.p.name, deny.c.name],
+        );
+      }
     }
     if (!best.reanimate) continue;
-    // Adattarsi: segnalini +1/+1 → la creatura esiliata entra con rapidità.
     tm.left -= e.cmc;
-    em.plus += e.n;
-    em.exiledWith.splice(em.exiledWith.indexOf(best.card), 1);
-    const back = newCreature(best.card, me, false);
-    back.leavesAtEnd = true;
-    allyEnters(me, opp, best.card, log);
-    me.creatures.push(back);
-    say(
-      log,
-      `${em.p.name} si adatta (${pw(em)}/${tg(em)}): ${best.card.name} entra con rapidità fino a fine turno`,
-      [em.p.name, best.card.name],
-    );
-    effects(best.card, me, opp, log, back);
+    for (const c of COLORS) tm.src[c] -= e.pips[c] ?? 0;
+    emperorAdapt(me, opp, em, best.card, log);
   }
   me.manaLeft = tm.left;
+}
+
+// Quanto vale rimettere in campo una carta con Emperor of Bones (-1 = no).
+function emperorValue(c: Profile, opp: Player): number {
+  return c.isCreature && !c.isPlaneswalker
+    ? etbValue(c, opp) * 2 +
+        (c.removal && opp.creatures.length > 0 ? 6 : 0) +
+        (c.exileGy && opp.graveyard.length >= 3 ? 4 : 0) +
+        c.power / 2
+    : -1;
+}
+
+// Emperor of Bones si adatta a velocità istantanea: alla fine del turno
+// avversario rimette in campo una creatura esiliata con lui (Solitude che
+// esilia una creatura, anche dell'avversario). Il sacrificio è "all'inizio
+// della prossima sottofase finale": quella di questo turno è già iniziata,
+// quindi resta in campo per tutto il nostro turno.
+function emperorEndStep(me: Player, opp: Player, log: Log) {
+  for (const em of [...me.creatures]) {
+    const e = em.p.emperor;
+    if (!e || em.plus > 0 || !em.exiledWith?.length) continue;
+    if (e.cmc > me.manaLeft || !COLORS.every((c) => (e.pips[c] ?? 0) <= me.srcLeft[c])) continue;
+    const pick = em.exiledWith
+      .map((c) => ({ c, v: emperorValue(c, opp) }))
+      .sort((a, b) => b.v - a.v)[0];
+    if (!pick || pick.v < 4) continue;
+    me.manaLeft -= e.cmc;
+    const src = { ...me.srcLeft };
+    for (const c of COLORS) src[c] -= e.pips[c] ?? 0;
+    me.srcLeft = src;
+    say(log, `Fine turno di ${opp.name}, ${me.name} ha mana stappato:`);
+    emperorAdapt(me, opp, em, pick.c, log);
+  }
+}
+
+// Mana da tenere aperto per adattare Emperor of Bones nel turno avversario.
+function emperorReserve(me: Player, opp: Player): number {
+  for (const em of me.creatures) {
+    const e = em.p.emperor;
+    if (!e || em.plus > 0) continue;
+    if (em.exiledWith?.some((c) => emperorValue(c, opp) >= 4)) return e.cmc;
+  }
+  return 0;
+}
+
+// Adattarsi (Emperor of Bones): segnalini +1/+1 → una creatura esiliata con
+// lui entra con rapidità e segnalino finalità; si sacrifica alla prossima
+// sottofase finale (anche nel turno avversario, se usata per bloccare).
+function emperorAdapt(me: Player, opp: Player, em: Creature, card: Profile, log: Log): Creature {
+  em.plus += em.p.emperor!.n;
+  em.exiledWith!.splice(em.exiledWith!.indexOf(card), 1);
+  const back = newCreature(card, me, false);
+  back.leavesAtEnd = true;
+  back.stolen = em.exiledOpp?.has(card) ?? false;
+  em.exiledOpp?.delete(card);
+  allyEnters(me, opp, card, log);
+  me.creatures.push(back);
+  say(
+    log,
+    `${em.p.name} si adatta (${pw(em)}/${tg(em)}): ${card.name} entra con rapidità e segnalino finalità fino alla prossima sottofase finale`,
+    [em.p.name, card.name],
+  );
+  effects(card, me, opp, log, back);
+  return back;
+}
+
+// Nel turno avversario, prima dei blocchi: chi ha Emperor of Bones e 2 mana
+// aperti può adattarsi per rimettere in campo un bloccante esiliato prima.
+function emperorBlock(def: Player, att: Player, attackers: Creature[], log: Log): Creature[] {
+  const out: Creature[] = [];
+  for (const em of def.creatures) {
+    const e = em.p.emperor;
+    if (!e || em.plus > 0 || !em.exiledWith?.length) continue;
+    if (e.cmc > def.manaLeft || !COLORS.every((c) => (e.pips[c] ?? 0) <= def.srcLeft[c])) continue;
+    const cands = em.exiledWith.filter((c) => c.isCreature && !c.isPlaneswalker);
+    if (!cands.length) continue;
+    const dmg = attackers.reduce((s, a) => s + hits(a), 0);
+    // Vale la pena se il bloccante uccide un attaccante o se i danni sono tanti.
+    const score = (c: Profile) => {
+      const tmp = newCreature(c, def, false);
+      const kills = attackers.some((a) => canBlock(tmp, a) && duel(a, tmp).aDies);
+      return (kills ? 10 : 0) + etbValue(c, att) * 2 + c.toughness + (dmg * 2 >= def.life ? 5 : 0);
+    };
+    const pick = cands.sort((a, b) => score(b) - score(a))[0];
+    if (score(pick) < 10) continue;
+    def.manaLeft -= e.cmc;
+    const src = { ...def.srcLeft };
+    for (const c of COLORS) src[c] -= e.pips[c] ?? 0;
+    def.srcLeft = src;
+    say(log, `${att.name} attacca, ${def.name} risponde:`);
+    out.push(emperorAdapt(def, att, em, pick, log));
+  }
+  return out;
 }
 
 // Creature che lasciano il campo: vanno al cimitero (se non esiliate) e un
@@ -1523,6 +1631,14 @@ function creaturesLeave(
   exiled = false,
 ) {
   if (cs.length > 0) owner.leftTurn = MATCH.turn;
+  // Segnalino finalità (rianimate da Emperor of Bones): se morirebbero
+  // vengono esiliate, niente cimitero e niente "quando muore".
+  if (!exiled) {
+    const fin = cs.filter((c) => c.leavesAtEnd);
+    for (const c of fin)
+      detail(log, `${c.p.name} ha un segnalino finalità: viene esiliata invece di andare al cimitero`);
+    if (fin.length) cs = cs.filter((c) => !c.leavesAtEnd);
+  }
   if (!exiled)
     toGraveyard(
       owner,
@@ -2197,6 +2313,10 @@ function mainPhase(
     held.add(push);
     reserved += push.cmc;
   }
+  // Emperor of Bones con Solitude (o simili) esiliata: 2 mana per adattarsi
+  // a fine turno avversario.
+  const empRes = emperorReserve(me, opp);
+  if (empRes > 0 && manaLeft - reserved >= empRes) reserved += empRes;
   while (true) {
     // scegli la magia migliore lanciabile
     let best = -1;
@@ -3444,7 +3564,9 @@ function blinkTarget(
   let bv = 0;
   for (const c of me.creatures) {
     if (c === self || (spell.blinkOther && c.p === spell)) continue;
-    const v = etbValue(c.p, opp);
+    if (c.stolen) continue; // tornerebbe all'avversario
+    // Rianimata da Emperor of Bones: il blink la salva dal sacrificio.
+    const v = etbValue(c.p, opp) + (c.leavesAtEnd ? pw(c) + tg(c) + 2 : 0);
     if (v > bv) {
       bv = v;
       best = c;
@@ -3460,6 +3582,11 @@ function flicker(c: Creature, me: Player, opp: Player, log: Log) {
   if (i < 0) return;
   me.creatures.splice(i, 1);
   me.leftTurn = MATCH.turn;
+  // Rianimata da Emperor of Bones con una carta avversaria: torna al
+  // proprietario. Una propria invece rientra senza segnalino finalità e resta.
+  if (c.stolen) [me, opp] = [opp, me];
+  else if (c.leavesAtEnd)
+    say(log, `${c.p.name} rientra come nuovo oggetto: niente più segnalino finalità, resta in campo`, [c.p.name]);
   allyEnters(me, opp, c.p, log);
   const back = newCreature(c.p, me, !c.p.haste);
   me.creatures.push(back);
@@ -4032,13 +4159,15 @@ function tempExile(
   const opts: Opt[] = [];
   if (te.creatures) {
     for (const c of me.creatures) {
-      if (c === self || attacking?.has(c)) continue;
+      if (c === self || attacking?.has(c) || c.stolen) continue;
       // Flickerwisp fatto rientrare nella sottofase finale: il suo esilio
       // dura tutto il turno avversario (anche una terra).
       const lock = c.p.tempExile?.lands && !MATCH.inEnd ? 3 : 0;
       // Nella sottofase finale resta fuori per tutto il turno avversario.
       const away = MATCH.inEnd ? (pw(c) + tg(c)) / 2 : 0;
-      const v = etbValue(c.p, opp) + lock - away;
+      // Rianimata da Emperor of Bones: tornando perde il segnalino finalità.
+      const save = c.leavesAtEnd ? pw(c) + tg(c) + 2 : 0;
+      const v = etbValue(c.p, opp) + lock - away + save;
       if (v > 0)
         opts.push({
           v: v + 1,
@@ -4449,6 +4578,9 @@ function combat(att: Player, def: Player, log: Log) {
     );
   attackers = attackers.filter((a) => att.creatures.includes(a));
   if (attackers.length === 0) return;
+  blockers.push(...emperorBlock(def, att, attackers, log));
+  attackers = attackers.filter((a) => att.creatures.includes(a));
+  if (attackers.length === 0) return;
   blockers = blockers.filter((b) => def.creatures.includes(b));
   const usedBlocker = new Set<Creature>();
   const blockOf = new Map<Creature, Creature>();
@@ -4836,8 +4968,29 @@ function playMatch(
     }
     bombardLethal(me, opp, log);
     // Le creature rianimate da Emperor of Bones se ne vanno (finalità: esilio).
-    for (const c of me.creatures.filter((x) => x.leavesAtEnd)) {
-      me.creatures.splice(me.creatures.indexOf(c), 1);
+    for (const c of [...me.creatures, ...opp.creatures].filter((x) => x.leavesAtEnd)) {
+      const ow = me.creatures.includes(c) ? me : opp;
+      // In risposta al sacrificio un blink istantaneo (Ephemerate) la fa
+      // rientrare come nuovo oggetto: resta in campo (solo una carta propria,
+      // quella avversaria tornerebbe al proprietario).
+      const bi = c.stolen
+        ? -1
+        : ow.hand.findIndex(
+            (x) => x.blink && x.isInstant && !x.isCreature && canAfford(x, ow.manaLeft, ow.srcLeft),
+          );
+      if (bi >= 0 && canCastNow(ow)) {
+        const b = ow.hand.splice(bi, 1)[0];
+        ow.manaLeft -= b.cmc;
+        say(log, `${ow.name} risponde al sacrificio con ${b.name}: ${c.p.name} esce e rientra e resta in campo`, [
+          b.name,
+          c.p.name,
+        ]);
+        flicker(c, ow, ow === me ? opp : me, log);
+        if (b.rebound) ow.rebound.push(b);
+        else toGraveyard(ow, [b], log);
+        continue;
+      }
+      ow.creatures.splice(ow.creatures.indexOf(c), 1);
       say(
         log,
         `${c.p.name} viene sacrificata ed esiliata (segnalino finalità)`,
@@ -4846,6 +4999,7 @@ function playMatch(
     }
     if ((end = over())) return end;
     flashStep(opp, me, activeIsA ? colorsB : colorsA, log);
+    emperorEndStep(opp, me, log);
     MATCH.inEnd = false;
     const all = [...me.creatures, ...opp.creatures];
     if (all.some((c) => c.pump > 0))
