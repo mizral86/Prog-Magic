@@ -2315,6 +2315,9 @@ function mainPhase(
   }
   // Emperor of Bones con Solitude (o simili) esiliata: 2 mana per adattarsi
   // a fine turno avversario.
+  // Solitude + Ephemerate in mano: si tiene il mana del blink.
+  const cb = comboBlink(me);
+  if (cb && manaLeft - reserved >= cb.cmc) reserved += cb.cmc;
   const empRes = emperorReserve(me, opp);
   if (empRes > 0 && manaLeft - reserved >= empRes) reserved += empRes;
   while (true) {
@@ -2633,10 +2636,34 @@ function tryPitch(
   log: Log,
   why: string,
 ): boolean {
-  if (!pitchWorthy(threat)) return false;
   const card = def.hand.find((c) => c.pitch && c.removal);
   if (!card) return false;
+  const combo = comboReady(def, att);
+  if (combo === "wait") return false;
+  if (!pitchWorthy(threat) && combo !== "go") return false;
   return pitchEvoke(def, att, card, log, threat, why);
+}
+
+// Solitude + Ephemerate: con un blink istantaneo in mano conviene evocare
+// Solitude quando l'avversario ha almeno 2 creature da togliere: la prima con
+// l'ingresso, la seconda con Ephemerate in risposta al sacrificio, e una terza
+// col rimbalzo al proprio mantenimento (prima della pescata).
+function comboBlink(me: Player): Profile | undefined {
+  if (!me.hand.some((c) => c.pitch && c.removal)) return undefined;
+  return me.hand.find((c) => c.blink && c.isInstant && !c.isCreature);
+}
+const comboTarget = (t: Creature) => pitchWorthy(t) || (!t.p.isToken && pw(t) >= 1);
+function comboReady(me: Player, opp: Player): "go" | "wait" | null {
+  const b = comboBlink(me);
+  if (!b) return null;
+  const ok = canAfford(b, me.manaLeft, me.srcLeft);
+  if (ok && opp.creatures.filter(comboTarget).length >= 2) return "go";
+  // Si aspetta il secondo pezzo (o il mana per Ephemerate) solo se non si
+  // rischia troppo.
+  const dmg = opp.creatures.reduce((s, c) => s + pw(c), 0);
+  if (dmg * 3 >= me.life) return null;
+  if (opp.creatures.some((t) => pw(t) + tg(t) >= 7 || t.plus >= 3)) return null;
+  return "wait";
 }
 
 function flashStep(me: Player, opp: Player, myColors: Color[], log: Log) {
@@ -3864,7 +3891,12 @@ function pitchEvoke(
         c.colors?.includes(card.pitch!) &&
         !(c.blink && c.isInstant && canAfford(c, me.manaLeft, me.srcLeft)),
     )
-    .sort((a, b) => threatOf(a, me) + (a.blink ? 3 : 0) - (threatOf(b, me) + (b.blink ? 3 : 0)))[0];
+    // Ephemerate si esilia solo se non c'è altro: serve per la combo.
+    .sort(
+      (a, b) =>
+        threatOf(a, me) + (a.blink ? (a.isInstant ? 50 : 3) : 0) -
+        (threatOf(b, me) + (b.blink ? (b.isInstant ? 50 : 3) : 0)),
+    )[0];
   if (!fodder) return false;
   me.hand.splice(me.hand.indexOf(card), 1);
   me.hand.splice(me.hand.indexOf(fodder), 1);
@@ -3964,8 +3996,12 @@ function walkersStep(me: Player, opp: Player, log: Log) {
 function pitchStep(me: Player, opp: Player, tm: TurnMana, log: Log) {
   for (const card of me.hand.filter((c) => c.pitch && c.removal)) {
     if (canAfford(card, tm.left, tm.src)) continue;
+    me.manaLeft = tm.left;
+    me.srcLeft = tm.src;
+    const combo = comboReady(me, opp);
+    if (combo === "wait") return;
     const t = opp.creatures
-      .filter(pitchWorthy)
+      .filter(combo === "go" ? comboTarget : pitchWorthy)
       .sort((a, b) => threatOf(b.p, opp) + pw(b) - (threatOf(a.p, opp) + pw(a)))[0];
     if (!t) return;
     if (!me.hand.includes(card)) continue;
