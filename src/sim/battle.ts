@@ -3951,9 +3951,18 @@ function modalTrigger(
 // "Quando entra o attacca: macina N, poi riprendi una creatura" (Overlord).
 function millReturn(src: Profile, me: Player, log: Log) {
   millCards(me, src, src.millReturn!, log);
+  // Anche le bifronti creatura // terra (Witch Enchanter): nel cimitero sono
+  // carte creatura, e ripresa in mano può servire come terra se ne mancano.
+  const front = (c: Profile) => c.spellSide ?? c;
+  const value = (c: Profile) => {
+    const f = front(c);
+    let v = etbValue(f) * 2 + f.power + f.cmc;
+    if (c.spellSide && c.isLand) v += me.lands.length + countLands(me.hand) < 5 ? 8 : 2;
+    return v;
+  };
   const best = me.graveyard
-    .filter((c) => c.isCreature && !c.isToken && !c.subtypes?.includes("avatar"))
-    .sort((a, b) => etbValue(b) * 2 + b.power + b.cmc - (etbValue(a) * 2 + a.power + a.cmc))[0];
+    .filter((c) => front(c).isCreature && !c.isToken && !front(c).subtypes?.includes("avatar"))
+    .sort((a, b) => value(b) - value(a))[0];
   if (!best) return;
   me.graveyard.splice(me.graveyard.indexOf(best), 1);
   me.hand.push(best);
