@@ -34,7 +34,8 @@ import {
 } from "../onlineGame";
 import { useTableNet } from "../useTableNet";
 import { TableState } from "../tabletop";
-import { IconAuto, IconLearn, IconLife, IconLimited, IconTable } from "../components/PlayModeIcons";
+import { IconAuto, IconEvents, IconLearn, IconLife, IconLimited, IconTable } from "../components/PlayModeIcons";
+import { Events } from "../components/Events";
 
 /** Partita in due in corso. */
 interface OnlineSession {
@@ -134,12 +135,13 @@ export default function PlayPage() {
   const [turnIdx, setTurnIdx] = useState(0); // 0 = solo mano iniziale
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [mode, setMode] = useState<"interactive" | "auto" | "life" | "learn" | "limited">(() => {
+  const [mode, setMode] = useState<"interactive" | "auto" | "life" | "learn" | "limited" | "events">(() => {
     if (params.get("sfida") || params.get("partita")) return "interactive";
     if (params.has("impara")) return "learn";
     if (params.get("draft")) return "limited";
+    if (params.has("eventi")) return "events";
     const m = sessionStorage.getItem("mm.gioca.mode");
-    return m === "life" || m === "learn" || m === "limited" ? m : "interactive";
+    return m === "life" || m === "learn" || m === "limited" || m === "events" ? m : "interactive";
   });
   // Invito al draft con amici (link dalla chat): "?draft=ID&da=HOST".
   const [draftJoin, setDraftJoin] = useState<{ id: string; host: string } | null>(null);
@@ -334,7 +336,8 @@ export default function PlayPage() {
         <strong>Segnapunti</strong> = punti vita e segnalini per giocare dal
         vivo con gli amici, un solo telefono al centro del tavolo;{" "}
         <strong>Limited</strong> = sealed e draft con buste virtuali, poi il mazzo da 40;{" "}
-        <strong>Impara</strong> = le regole di Magic in brevi lezioni con esempi e quiz.
+        <strong>Impara</strong> = le regole di Magic in brevi lezioni con esempi e quiz;{" "}
+        <strong>Eventi</strong> = tornei dal vivo vicino a te (RCQ, Fanfinity, Paupergeddon).
       </p>
 
       <div className="segmented play-modes" style={{ marginBottom: 10 }}>
@@ -374,13 +377,20 @@ export default function PlayPage() {
           </span>
           <span className="pm-label">Impara</span>
         </button>
+        <button className={mode === "events" ? "on" : ""} onClick={() => setMode("events")}>
+          <span className="pm-icon-wrap" aria-hidden="true">
+            <IconEvents />
+          </span>
+          <span className="pm-label">Eventi</span>
+        </button>
       </div>
 
       {mode === "life" && <LifeSetup />}
       {mode === "learn" && <Learn start={learnStart} />}
       {mode === "limited" && <Limited join={draftJoin} />}
+      {mode === "events" && <Events />}
 
-      {mode !== "life" && mode !== "learn" && mode !== "limited" && (
+      {mode !== "life" && mode !== "learn" && mode !== "limited" && mode !== "events" && (
       <>
 
       {mode === "interactive" && saved && !online && !invite && (

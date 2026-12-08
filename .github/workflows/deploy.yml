@@ -5,7 +5,8 @@ on:
     branches: [main]
   workflow_dispatch:
   # Ogni giorno alle 04:30 UTC (05:30 in Italia, 06:30 con l'ora legale):
-  # ricalcola i mazzi del meta e, se sono cambiati, ripubblica il sito.
+  # ricalcola i mazzi del meta e gli eventi (Gioca > Eventi) e, se sono
+  # cambiati, ripubblica il sito.
   schedule:
     - cron: "30 4 * * *"
 
@@ -41,17 +42,21 @@ jobs:
           git clone -q --depth 1 https://github.com/Badaro/MTGOFormatData /tmp/formats
       - name: Ricalcola i mazzi del meta
         run: node scripts/update-meta.mjs /tmp/decks /tmp/formats
+      - name: Aggiorna gli eventi (Fanfinity, Paupergeddon)
+        # Se un sito non risponde restano gli eventi di prima: non blocca il resto.
+        continue-on-error: true
+        run: node scripts/update-events.mjs
       - id: commit
         name: Salva se sono cambiati
         run: |
-          if git diff --quiet -- public/meta.json; then
-            echo "Nessuna novità nei mazzi del meta."
+          if git diff --quiet -- public/meta.json public/events.json; then
+            echo "Nessuna novità nei mazzi del meta né negli eventi."
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
             git config user.name "github-actions[bot]"
             git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
-            git add public/meta.json
-            git commit -m "Mazzi del meta aggiornati ($(date -u +%Y-%m-%d))"
+            git add public/meta.json public/events.json
+            git commit -m "Mazzi del meta ed eventi aggiornati ($(date -u +%Y-%m-%d))"
             git push
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi

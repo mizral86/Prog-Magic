@@ -150,6 +150,20 @@ export function IconDraftBot() {
   );
 }
 
+/** Eventi: segnaposto sulla mappa con una stella. */
+export function IconEvents() {
+  return (
+    <Svg>
+      <path d="M12 21.5s-6.5-6.1-6.5-11.2a6.5 6.5 0 0 1 13 0c0 5.1-6.5 11.2-6.5 11.2z" />
+      <path
+        d="M12 6.6l1.1 2.2 2.4.3-1.75 1.7.42 2.4L12 12.1l-2.17 1.1.42-2.4L8.5 9.1l2.4-.3z"
+        fill="currentColor"
+        strokeWidth="1"
+      />
+    </Svg>
+  );
+}
+
 /** Draft con amici: due amici con una carta. */
 export function IconDraftFriends() {
   return (

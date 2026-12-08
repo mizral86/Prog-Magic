@@ -968,6 +968,7 @@ Segnapunti ⇒ Life counter
 = punti vita e segnalini per giocare dal vivo con gli amici, un solo telefono al centro del tavolo; ⇒ = life totals and counters to play in person with friends, one phone in the middle of the table;
 Impara ⇒ Learn
 = le regole di Magic in brevi lezioni con esempi e quiz. ⇒ = the rules of Magic in short lessons with examples and quizzes.
+= le regole di Magic in brevi lezioni con esempi e quiz; ⇒ = the rules of Magic in short lessons with examples and quizzes;
 🎓 Impara ⇒ 🎓 Learn
 🃏 Tavolo ⇒ 🃏 Table
 👁 Automatico ⇒ 👁 Automatic
@@ -1523,7 +1524,6 @@ Partita salvata nel diario del mazzo (Mazzi → Partite). ⇒ Game saved to the 
 📊 Diario del mazzo ⇒ 📊 Deck log
 ✓ Salvata nel diario del mazzo ⇒ ✓ Saved to the deck log
 vittorie ⇒ wins
-1 partita ⇒ 1 game
 {0} partite ⇒ {0} games
 🔥 {0} vittorie di fila ⇒ 🔥 {0} wins in a row
 {0} sconfitte di fila ⇒ {0} losses in a row
@@ -1549,7 +1549,6 @@ Tavolo in due ⇒ Two-player table
 · pescavo io ⇒ · on the draw
 · mulligan {0} ⇒ · mulligan {0}
 · {0} turni ⇒ · {0} turns
-Mostra tutte ({0}) ⇒ Show all ({0})
 Tutti i tuoi mazzi ⇒ All your decks
 {0} (eliminato) ⇒ {0} (deleted)
 
@@ -1577,7 +1576,6 @@ Versione dell'app, browser, dimensione dello schermo e ultimi errori. Niente ema
 📋 Copia il testo della segnalazione ⇒ 📋 Copy the report text
 ✓ Copiato ⇒ ✓ Copied
 📋 Copia il testo da mandare in altro modo ⇒ 📋 Copy the text to send another way
-Invia segnalazione ⇒ Send report
 Vai sulla schermata col problema e tocca 🐞 ⇒ Go to the screen with the problem and tap 🐞
 Qualcosa non funziona o hai un'idea per l'app? Puoi allegare una schermata: tocca ⇒ Something not working, or have an idea for the app? You can attach a screenshot: tap
 , vai dove c'è il problema e premi il pulsante 🐞 che compare in basso. ⇒ , go where the problem is and press the 🐞 button that appears at the bottom.
@@ -1637,7 +1635,6 @@ Draft con amici in corso ⇒ Draft with friends in progress
 Ci sei dentro: puoi rientrare. ⇒ You're in it: you can rejoin.
 Rientra ⇒ Rejoin
 Accedi dal profilo (in alto a destra) per giocare con i tuoi amici. ⇒ Sign in from your profile (top right) to play with your friends.
-Timer per scelta ⇒ Timer per pick
 Posti vuoti ⇒ Empty seats
 li prendono i bot ⇒ bots take them
 Invita amici ⇒ Invite friends
@@ -1652,3 +1649,53 @@ Apri Limited ⇒ Open Limited
 🎁 Entra nel draft ⇒ 🎁 Join the draft
 🎁 Invito a un draft ⇒ 🎁 Draft invite
 🎁 Ti invito a un draft di «{0}»! ⇒ 🎁 I invite you to a «{0}» draft!
+
+// ── Gioca > Eventi ──
+Eventi ⇒ Events
+= tornei dal vivo vicino a te (RCQ, Fanfinity, Paupergeddon). ⇒ = live tournaments near you (RCQ, Fanfinity, Paupergeddon).
+Grandi tornei di Magic dal vivo: Regional Championship, Magic Spotlight e CommandFest di Fanfinity in tutta Europa e il Paupergeddon. Per gli RCQ nei negozi vicini c'è il riquadro qui sotto. ⇒ Big live Magic tournaments: Fanfinity's Regional Championships, Magic Spotlights and CommandFests all over Europe, plus Paupergeddon. For RCQs in stores near you, see the box below.
+Dove sei ⇒ Where you are
+Cerco la posizione… ⇒ Finding your location…
+📍 Usa la mia posizione ⇒ 📍 Use my location
+Città ⇒ City
+Scegli la città… ⇒ Pick a city…
+La posizione resta solo su questo telefono: serve a calcolare le distanze. ⇒ Your location stays on this phone only: it's used to work out distances.
+RCQ vicino a te ⇒ RCQs near you
+Gli RCQ (Regional Championship Qualifier) si giocano nei negozi e cambiano ogni settimana. Wizards non offre un elenco pubblico che l'app possa leggere, quindi li trovi aggiornati su questi siti: cerca ⇒ RCQs (Regional Championship Qualifiers) are played in stores and change every week. Wizards offers no public list the app can read, so you'll find them up to date on these sites: search for
+la tua città ⇒ your city
+e scegli "Regional Championship Qualifier". ⇒ and choose "Regional Championship Qualifier".
+Locator ufficiale Wizards ↗ ⇒ Official Wizards locator ↗
+Tutti gli RCQ e i tornei dei negozi WPN, con la mappa ⇒ All RCQs and WPN store tournaments, with a map
+RCQ e tornei in Italia, Svizzera e Germania, filtro per distanza ⇒ RCQs and tournaments in Italy, Switzerland and Germany, with a distance filter
+Grandi eventi ⇒ Big events
+Tutti ⇒ All
+Qualificazione ⇒ Qualifier
+Per data ⇒ By date
+Più vicini ⇒ Nearest
+Prima indica dove sei ⇒ First tell us where you are
+Nessun evento con questi filtri. ⇒ No events match these filters.
+meno di 10 km ⇒ under 10 km
+: la prossima edizione non è ancora annunciata. ⇒ : the next edition hasn't been announced yet.
+Elenco aggiornato ogni giorno da ⇒ List updated daily from
+. Controlla sempre date e iscrizioni sul sito dell'evento. ⇒ . Always check dates and registration on the event's website.
+Controlla sempre date e iscrizioni sul sito dell'evento. ⇒ Always check dates and registration on the event's website.
+e ⇒ and
+(ultimo aggiornamento {0}) ⇒ (last updated {0})
+Zagabria ⇒ Zagreb
+Praga ⇒ Prague
+Lione ⇒ Lyon
+Parigi ⇒ Paris
+Barcellona ⇒ Barcelona
+Anversa ⇒ Antwerp
+Bruxelles ⇒ Brussels
+Londra ⇒ London
+Colonia ⇒ Cologne
+Monaco di Baviera ⇒ Munich
+Varsavia ⇒ Warsaw
+Breslavia ⇒ Wroclaw
+Cracovia ⇒ Krakow
+Lisbona ⇒ Lisbon
+Copenaghen ⇒ Copenhagen
+Atene ⇒ Athens
+Ginevra ⇒ Geneva
+Zurigo ⇒ Zurich
