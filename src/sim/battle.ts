@@ -2359,7 +2359,9 @@ function mainPhase(
   const fetchMana = !moon() && me.lands.some((l) => l.fetch) ? 1 : 0;
   const potential = manaLeft + fetchMana;
   const threats = opp.creatures;
-  const removals = me.hand.filter(instantRemoval);
+  // Le carte esiliate da Ragavan si lanciano solo in questo turno: non si
+  // tiene il mana per loro.
+  const removals = me.hand.filter((c) => instantRemoval(c) && !me.exiled.includes(c));
   const push =
     removals.find((c) => c.cmc <= potential && threats.some((t) => canRemove(c, me, t))) ??
     removals[0];
@@ -2406,7 +2408,9 @@ function mainPhase(
       if (c.blink && c.isInstant && !c.isCreature) continue;
       // Rimozione istantanea (Fatal Push): si usa nel turno avversario.
       // (Un "scegli uno" senza bersagli validi si usa per un altro modo.)
-      if (instantRemoval(c) && !(c.meta?.chooseOne && opp.creatures.length > 0 && !opp.creatures.some((t) => canRemove(c, me, t)))) continue;
+      // Rimozione esiliata da Ragavan: va lanciata ora, se ha un bersaglio.
+      if (instantRemoval(c) && me.exiled.includes(c) && !opp.creatures.some((t) => canRemove(c, me, t))) continue;
+      if (instantRemoval(c) && !me.exiled.includes(c) && !(c.meta?.chooseOne && opp.creatures.length > 0 && !opp.creatures.some((t) => canRemove(c, me, t)))) continue;
       // Solitude: meglio tenerla per il lampo / l'evocazione.
       if (c.pitch && c.flash) continue;
       // Leggendaria già in campo: la seconda copia non si lancia.
@@ -2477,7 +2481,8 @@ function mainPhase(
             !(c.blink && c.isInstant && !c.isCreature) &&
             c.cmc > 0 &&
             // Overlord con imminente costa {1}{B}: conta il costo ridotto.
-            Math.min(c.cmc, c.impending?.cmc ?? c.cmc) <= manaLeft - reserved + 1 &&
+            // Contano anche i Tesori (Ragavan).
+            Math.min(c.cmc, c.impending?.cmc ?? c.cmc) <= manaLeft - reserved + me.treasures + 1 &&
             spellScore(c, me, opp) > 5,
         )
       ) {
