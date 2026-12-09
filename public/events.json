@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-08",
+ "updated": "2026-12-09",
  "events": [
   {
    "id": "ff-commandfest-lille-2027",
@@ -12,7 +12,6 @@
    "country": "FR",
    "lat": 50.6292,
    "lng": 3.0573,
-   "format": "Commander",
    "url": "https://www.fanfinity.gg/event/commandfest-lille-2027/"
   },
   {
@@ -22,25 +21,19 @@
    "title": "Magic Spotlight: Star Trek",
    "start": "2027-01-08",
    "end": "2027-01-10",
-   "city": "Lille",
-   "country": "FR",
-   "lat": 50.6292,
-   "lng": 3.0573,
-   "format": "Limited",
    "url": "https://www.fanfinity.gg/event/magic-spotlight-star-trek/"
   },
   {
    "id": "ff-ultimate-guard-european-magic-series-regional-championship-bilbao-2027",
    "source": "fanfinity",
    "kind": "rc",
-   "title": "Ultimate Guard European Magic Series – Regional Championship Bilbao 2027",
+   "title": "Ultimate Guard European Magic Series - Regional Championship Bilbao 2027",
    "start": "2027-02-12",
    "end": "2027-02-14",
    "city": "Bilbao",
    "country": "ES",
    "lat": 43.263,
    "lng": -2.935,
-   "format": "Standard",
    "url": "https://www.fanfinity.gg/event/ultimate-guard-european-magic-series-regional-championship-bilbao-2027/"
   },
   {
@@ -54,7 +47,6 @@
    "country": "HR",
    "lat": 45.815,
    "lng": 15.9819,
-   "format": "Commander",
    "url": "https://www.fanfinity.gg/event/commandfest-zagreb-2027/"
   },
   {
@@ -68,21 +60,19 @@
    "country": "HR",
    "lat": 45.815,
    "lng": 15.9819,
-   "format": "Limited",
    "url": "https://www.fanfinity.gg/event/magic-spotlight-nauctis-zagreb/"
   },
   {
    "id": "ff-ultimate-guard-european-magic-series-regional-championship-prague-2027",
    "source": "fanfinity",
    "kind": "rc",
-   "title": "Ultimate Guard European Magic Series – Regional Championship Prague 2027",
+   "title": "Ultimate Guard European Magic Series - Regional Championship Prague 2027",
    "start": "2027-04-23",
    "end": "2027-04-25",
    "city": "Praga",
    "country": "CZ",
    "lat": 50.0755,
    "lng": 14.4378,
-   "format": "Pioneer",
    "url": "https://www.fanfinity.gg/event/ultimate-guard-european-magic-series-regional-championship-prague-2027/"
   },
   {
@@ -96,7 +86,6 @@
    "country": "NL",
    "lat": 52.0907,
    "lng": 5.1214,
-   "format": "Commander",
    "url": "https://www.fanfinity.gg/event/commandfest-utrecht-2027/"
   },
   {
@@ -110,7 +99,6 @@
    "country": "NL",
    "lat": 52.0907,
    "lng": 5.1214,
-   "format": "Team Limited",
    "url": "https://www.fanfinity.gg/event/magic-spotlight-series-utrecht/"
   },
   {
@@ -124,7 +112,6 @@
    "country": "ES",
    "lat": 39.4699,
    "lng": -0.3763,
-   "format": "Commander",
    "url": "https://www.fanfinity.gg/event/commandfest-valencia-2027/"
   },
   {
@@ -138,7 +125,6 @@
    "country": "ES",
    "lat": 39.4699,
    "lng": -0.3763,
-   "format": "Pioneer",
    "url": "https://www.fanfinity.gg/event/magic-spotlight-zhalfir-valencia/"
   }
  ]
