@@ -2258,8 +2258,9 @@ function startTurnMana(me: Player, opp: Player, log: Log): TurnMana {
 // creature senza rapidità (non attaccano comunque), burn che non serve a
 // liberare la strada (dopo i danni del combattimento può finire una creatura
 // ferita o il giocatore), pescate e vita.
-function betterInMain2(c: Profile, opp: Player, landPlayed: boolean) {
+function betterInMain2(c: Profile, opp: Player, landPlayed: boolean, me?: Player) {
   if (c.manaAbility || c.removal || c.boardwipe || c.pump > 0) return false;
+  if (me && attackBlinkReady(c, me, opp)) return false;
   // Rapidità per tutti / mana in più / Tomb Raider: prima del combattimento.
   if (c.meta?.bushwhack || c.meta?.rallyHaste || c.meta?.etbMana || c.meta?.tombRaider || c.meta?.ouro) return false;
   if (c.isCreature)
@@ -2497,7 +2498,11 @@ function mainPhase(
     }
     // Lampo: la scelta migliore è una creatura con lampo, quindi si tiene il
     // mana per lanciarla a fine turno avversario (le altre magie usano il resto).
-    if (me.hand[best].flash && !wispImpending(me.hand[best], me)) {
+    if (
+      me.hand[best].flash &&
+      !wispImpending(me.hand[best], me) &&
+      !(!second && attackBlinkReady(me.hand[best], me, opp))
+    ) {
       // …a meno che una magia più costosa usi meglio il mana di questo turno
       // (al turno 3 Flickerwisp invece di tenere 2 mana per Phelia).
       const f = me.hand[best];
@@ -2527,7 +2532,7 @@ function mainPhase(
     if (
       !second &&
       bestMode !== "dash" &&
-      betterInMain2(me.hand[best].spellSide ?? me.hand[best], opp, tm.landPlayed)
+      betterInMain2(me.hand[best].spellSide ?? me.hand[best], opp, tm.landPlayed, me)
     )
       break;
 
@@ -2727,7 +2732,9 @@ function reactRemoval(
   att: Player,
   threat: Creature,
   log: Log,
-  why = `Nel turno di ${att.name}, ${def.name} risponde:`,
+  why = MATCH.active === def
+    ? `${def.name} risponde:`
+    : `Nel turno di ${(MATCH.active ?? att).name}, ${def.name} risponde:`,
 ): boolean {
   if (pw(threat) + tg(threat) < 3 && etbValue(threat.p) <= 0 && !flies(threat))
     return false;
@@ -3777,6 +3784,18 @@ function wispImpending(c: Profile, me: Player): boolean {
   return !!c.isCreature && !!c.tempExile?.others && me.impending.some((im) => im.p.isCreature);
 }
 
+// Creatura con un "quando entra" da rifare (Flickerwisp) e in campo una
+// creatura pronta ad attaccare che la fa uscire e rientrare quando attacca
+// (Phelia): va lanciata prima del combattimento, così Phelia la esilia,
+// rientra a fine turno (esiliando una terra avversaria per tutto il suo
+// turno) e Phelia prende il segnalino +1/+1.
+function attackBlinkReady(c: Profile, me: Player, opp: Player): boolean {
+  if (!c.isCreature || c.isPlaneswalker || etbValue(c, opp) <= 0) return false;
+  return me.creatures.some(
+    (x) => x.p.attackTempExile?.creatures && !x.sick && !x.tapped && pw(x) > 0 && x.p !== c,
+  );
+}
+
 // C'è un modo di far uscire e rientrare un permanente non creatura (Overlord
 // imminente): Phelia in campo o Flickerwisp/Phelia in mano.
 function impendingBlink(me: Player): boolean {
@@ -4452,9 +4471,12 @@ function tempExile(
         });
     }
     // In attacco: toglie di mezzo il bloccante migliore per questo combattimento.
-    if (attacking)
-      for (const c of opp.creatures) {
-        if (c.tapped) continue;
+    // Fuori dall'attacco (Flickerwisp che entra) solo le pedine avversarie:
+    // esiliate non tornano più, è una rimozione vera.
+    for (const c of opp.creatures) {
+        if (!attacking && !c.p.isToken) continue;
+        if (attacking && c.tapped) continue;
+        if (!attacking && c.sacAtEnd) continue; // mobilitare: se ne va comunque
         // Una pedina esiliata non torna più: rimozione vera.
         const v =
           (pw(c) + tg(c)) / 2 - etbValue(c.p) + (c.p.isToken ? pw(c) + tg(c) : 0);
@@ -4546,6 +4568,21 @@ function tempExile(
           },
         });
     }
+    // Nella propria fase principale: una terra avversaria fuori fino a fine
+    // turno (niente mana per rispondere nel nostro turno, es. Galvanic Discharge).
+    if (!MATCH.inEnd && MATCH.active === me && opp.manaLeft > 0 && opp.lands.some((l) => !l.fetch))
+      opts.push({
+        v: 0.5,
+        run: () => {
+          const i = opp.lands.findIndex((l) => !l.fetch && l.colors.length > 0);
+          const land = opp.lands.splice(i >= 0 ? i : opp.lands.findIndex((l) => !l.fetch), 1)[0];
+          MATCH.pending.push({ owner: opp, land, at });
+          opp.manaLeft--;
+          opp.srcLeft = { ...opp.srcLeft };
+          for (const col of land.colors) if (opp.srcLeft[col] > 0) opp.srcLeft[col]--;
+          say(log, `${src.name} esilia una terra di ${opp.name} fino a fine turno: un mana in meno per rispondere`, [src.name]);
+        },
+      });
     // Nella sottofase finale: una terra avversaria resta fuori per il suo turno.
     if (MATCH.inEnd && opp.lands.length > 0)
       opts.push({
@@ -4607,6 +4644,15 @@ function returnPending(A: Player, B: Player, log: Log) {
       x.owner.statics.push(x.perm);
       say(log, `${x.perm.name} torna in campo (${x.owner.name})`, [x.perm.name]);
     }
+    if (x.creature) {
+      const back = newCreature(x.creature, x.owner, !x.creature.haste);
+      allyEnters(x.owner, foe, x.creature, log);
+      x.owner.creatures.push(back);
+      say(log, `${x.creature.name} torna in campo (${x.owner.name})`, [
+        x.creature.name,
+      ]);
+      effects(x.creature, x.owner, foe, log, back);
+    }
     if (
       x.bonusTo &&
       x.bonusTo.owner === x.owner &&
@@ -4616,15 +4662,6 @@ function returnPending(A: Player, B: Player, log: Log) {
       say(log, `${x.bonusTo.p.name} prende un segnalino +1/+1 (${pw(x.bonusTo)}/${tg(x.bonusTo)})`, [
         x.bonusTo.p.name,
       ]);
-    }
-    if (x.creature) {
-      const back = newCreature(x.creature, x.owner, !x.creature.haste);
-      allyEnters(x.owner, foe, x.creature, log);
-      x.owner.creatures.push(back);
-      say(log, `${x.creature.name} torna in campo (${x.owner.name})`, [
-        x.creature.name,
-      ]);
-      effects(x.creature, x.owner, foe, log, back);
     }
   }
 }
@@ -4740,6 +4777,63 @@ function shouldAttack(
   if (!badBlock) return true; // attacco sicuro
   // rischioso: attacca solo se possiamo sommergere i bloccanti (più attaccanti)
   return teamCount > blockers.length;
+}
+
+// Creatura con lampo lanciata dopo la dichiarazione degli attaccanti, per
+// bloccare (Phelia blocca e uccide una pedina 1/1 invece di entrare a fine
+// turno): solo se può uccidere un attaccante e sopravvivere, che i bloccanti
+// già in campo non fermano, oppure se il danno in arrivo è letale.
+function ambushBlock(
+  def: Player,
+  att: Player,
+  attackers: Creature[],
+  blockers: Creature[],
+  log: Log,
+): Creature[] {
+  const out: Creature[] = [];
+  if (!canCastNow(def)) return out;
+  const wins = (b: Creature, a: Creature) => {
+    if (!canBlock(b, a)) return false;
+    const d = duel(a, b);
+    return d.aDies && !d.bDies;
+  };
+  for (let guard = 0; guard < 3; guard++) {
+    const have = [...blockers, ...out];
+    const open = attackers.filter(
+      (a) => att.creatures.includes(a) && !have.some((b) => wins(b, a)),
+    );
+    const incoming = attackers.reduce((s, a) => s + hits(a), 0);
+    let pick = -1;
+    for (let i = 0; i < def.hand.length; i++) {
+      const c = def.hand[i];
+      if (!c.flash || !c.isCreature || c.isPlaneswalker) continue;
+      if (c.legendary && def.creatures.some((x) => x.p.name === c.name)) continue;
+      if (c.meta?.xCounters) continue;
+      const cost = effCost(c, def);
+      if (!canAfford(cost, def.manaLeft, def.srcLeft)) continue;
+      const fake = newCreature(c, def, false);
+      const good = open.some((a) => wins(fake, a));
+      const lethal = incoming - have.length >= def.life && attackers.some((a) => canBlock(fake, a));
+      if (good || lethal) {
+        pick = i;
+        break;
+      }
+    }
+    if (pick < 0) break;
+    const spell = def.hand.splice(pick, 1)[0];
+    spendMana(def, effCost(spell, def).cmc);
+    say(
+      log,
+      `${att.name} dichiara l'attacco con ${attackers.filter((a) => att.creatures.includes(a)).map((a) => a.p.name).join(", ")}: ${def.name} lancia una creatura con lampo per bloccare`,
+    );
+    resolve(spell, def, att, [], log);
+    def.manaLeft += def.bonusMana;
+    def.bonusMana = 0;
+    const nc = [...def.creatures].reverse().find((x) => x.p === spell);
+    if (!nc) break; // rimossa in risposta
+    out.push(nc);
+  }
+  return out;
 }
 
 function combat(att: Player, def: Player, log: Log) {
@@ -4877,6 +4971,9 @@ function combat(att: Player, def: Player, log: Log) {
   attackers = attackers.filter((a) => att.creatures.includes(a));
   if (attackers.length === 0) return;
   blockers = blockers.filter((b) => def.creatures.includes(b));
+  blockers.push(...ambushBlock(def, att, attackers, blockers, log));
+  attackers = attackers.filter((a) => att.creatures.includes(a));
+  if (attackers.length === 0) return;
   const usedBlocker = new Set<Creature>();
   const blockOf = new Map<Creature, Creature>();
 
