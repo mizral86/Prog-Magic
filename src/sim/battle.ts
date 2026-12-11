@@ -2501,7 +2501,8 @@ function mainPhase(
     if (
       me.hand[best].flash &&
       !wispImpending(me.hand[best], me) &&
-      !(!second && attackBlinkReady(me.hand[best], me, opp))
+      !(!second && attackBlinkReady(me.hand[best], me, opp)) &&
+      !(second && wispUntap(me.hand[best], me))
     ) {
       // …a meno che una magia più costosa usi meglio il mana di questo turno
       // (al turno 3 Flickerwisp invece di tenere 2 mana per Phelia).
@@ -3780,6 +3781,17 @@ function etbValue(c: Profile, opp?: Player): number {
 // Flickerwisp in mano con un proprio permanente imminente (Overlord): va
 // lanciato nella propria fase principale, così l'Overlord rientra a fine
 // turno come creatura 5/5 e rifà il suo "quando entra".
+// Dopo il combattimento: Flickerwisp fa rientrare stappata (a fine turno) una
+// creatura propria che ha attaccato e ha un "quando entra" (Overlord).
+function wispUntap(c: Profile, me: Player): boolean {
+  return (
+    !!c.isCreature &&
+    !!c.tempExile?.creatures &&
+    !c.attackTempExile &&
+    me.creatures.some((x) => x.tapped && wispWorth(x))
+  );
+}
+
 function wispImpending(c: Profile, me: Player): boolean {
   return !!c.isCreature && !!c.tempExile?.others && me.impending.some((im) => im.p.isCreature);
 }
@@ -3864,6 +3876,8 @@ interface Pending {
 const MATCH = {
   /** Mana ancora disponibile nella fase principale in corso (per i rituali). */
   manaNow: 0,
+  /** Mana rimasto per la seconda fase principale durante il proprio combattimento (-1 fuori). */
+  combatMana: -1,
   /** Mana pagato per l'ultimo counter (0 = gratis). */
   counterPaid: 0,
   /** Mana speso per X (Wan Shi Tong, Guiding Hydra, Traumatic Critique). */
@@ -4061,6 +4075,17 @@ function millReturn(src: Profile, me: Player, log: Log) {
     const f = front(c);
     let v = etbValue(f) * 2 + f.power + f.cmc;
     if (c.spellSide && c.isLand) v += me.lands.length + countLands(me.hand) < 5 ? 8 : 2;
+    // Attaccando: Flickerwisp ripreso ora si lancia dopo il combattimento e fa
+    // rientrare stappato l'Overlord, che riprende un'altra carta (Solitude).
+    if (
+      MATCH.combatMana >= f.cmc &&
+      MATCH.active === me &&
+      f.tempExile?.creatures &&
+      !f.attackTempExile &&
+      !me.hand.some((x) => x.tempExile?.creatures && x.isCreature) &&
+      me.creatures.some((x) => x.tapped && wispWorth(x))
+    )
+      v += 30;
     return v;
   };
   const best = me.graveyard
@@ -4449,7 +4474,9 @@ function tempExile(
       const away = MATCH.inEnd ? (pw(c) + tg(c)) / 2 : 0;
       // Rianimata da Emperor of Bones: tornando perde il segnalino finalità.
       const save = c.leavesAtEnd ? pw(c) + tg(c) + 2 : 0;
-      const v = etbValue(c.p, opp) + lock - away + save;
+      // Ha attaccato nel nostro turno: rientra stappato e blocca di nuovo.
+      const untap = c.tapped && !MATCH.inEnd && MATCH.active === me ? (pw(c) + tg(c)) / 2 : 0;
+      const v = etbValue(c.p, opp) + lock - away + save + untap;
       if (v > 0)
         opts.push({
           v: v + 1,
@@ -4836,6 +4863,25 @@ function ambushBlock(
   return out;
 }
 
+// Creatura propria da far uscire e rientrare dopo aver attaccato: torna
+// stappata a fine turno e rifà il suo "quando entra" (Overlord).
+function wispWorth(c: Creature): boolean {
+  return !c.p.isToken && !c.stolen && !c.leavesAtEnd && etbValue(c.p) > 0;
+}
+
+// Flickerwisp (esilio temporaneo di creature) lanciabile nella seconda fase
+// principale: in mano, oppure nel cimitero se un attaccante lo riprende quando
+// attacca (Overlord of the Balemurk). Solo nel proprio combattimento.
+function wispBack(me: Player, going: Creature[]): Profile | undefined {
+  if (MATCH.combatMana < 0 || MATCH.active !== me) return undefined;
+  const ok = (c: Profile) =>
+    c.isCreature && !!c.tempExile?.creatures && !c.attackTempExile && c.cmc <= MATCH.combatMana;
+  const inHand = me.hand.find(ok);
+  if (inHand) return inHand;
+  if (!going.some((c) => c.p.millReturn)) return undefined;
+  return me.graveyard.find(ok);
+}
+
 function combat(att: Player, def: Player, log: Log) {
   if (att.noAttackTurn === MATCH.turn) {
     say(log, `${att.name} non può attaccare in questo turno (Orim's Chant)`);
@@ -4868,7 +4914,13 @@ function combat(att: Player, def: Player, log: Log) {
       let dmg = hitters.reduce((s, x) => s + Math.max(0, x), 0);
       // Ogni bloccante rimasto ferma uno degli attaccanti più forti.
       // Chi se ne va a fine turno (segnalino finalità) non bloccherà.
-      for (let i = 0; i < home.filter((h) => !h.p.isPlaneswalker && !h.leavesAtEnd).length && i < hitters.length; i++)
+      // Flickerwisp da lanciare dopo il combattimento (in mano, o ripreso dal
+      // cimitero da Overlord che attacca): blocca lui e fa rientrare stappato
+      // un attaccante con "quando entra" (Overlord), che blocca di nuovo.
+      const going = att.creatures.filter((c) => !home.includes(c));
+      const wb = wispBack(att, going);
+      const extra = wb ? 1 + (going.some((c) => wispWorth(c)) ? 1 : 0) : 0;
+      for (let i = 0; i < home.filter((h) => !h.p.isPlaneswalker && !h.leavesAtEnd).length + extra && i < hitters.length; i++)
         dmg -= Math.max(0, hitters[i]);
       return dmg + 2 < att.life;
     };
@@ -5357,7 +5409,9 @@ function playMatch(
     if ((end = over())) return end;
     enterPhase(log, "combat");
     emperorStep(me, opp, tm, log);
+    MATCH.combatMana = tm.left;
     combat(me, opp, log);
+    MATCH.combatMana = -1;
     if ((end = over())) return end;
     // Delirio (Fear of Missing Out): se ha attaccato e nel cimitero ci sono 4
     // tipi di carta, stappa la creatura più forte e si combatte di nuovo.
@@ -5376,6 +5430,13 @@ function playMatch(
       if ((end = over())) return end;
     }
     enterPhase(log, "main2");
+    // Solitude evocata prima che l'Overlord rientri (con Flickerwisp o già in
+    // attesa): il suo "quando entra" la riprende dal cimitero.
+    if (
+      me.hand.some((c) => wispUntap(c, me) && canAfford(effCost(c, me), tm.left, tm.src)) ||
+      MATCH.pending.some((x) => x.owner === me && x.creature?.millReturn && x.at <= MATCH.turn)
+    )
+      pitchStep(me, opp, tm, log);
     mainPhase(me, opp, myColors, log, tm, true);
     postMain(me, opp, tm, log);
     cycleStep(me, tm, log);
