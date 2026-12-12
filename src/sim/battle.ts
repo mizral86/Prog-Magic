@@ -2366,43 +2366,9 @@ function mainPhase(
   // Creature con lampo per cui si tiene il mana aperto (fine turno avversario).
   const held = new Set<Profile>();
   let reserved = 0;
-  // Con una rimozione istantanea in mano si tiene aperto il suo mana per il
-  // turno avversario (se c'è già una minaccia o il mana non è poco).
-  // Il mana conta anche una fetch ancora da sacrificare: al turno 1 in pescata
-  // contro Ragavan si tiene Fatal Push invece di sacrificare la fetch per
-  // Thoughtseize. Se c'è una minaccia si tiene la rimozione che la toglie.
-  const fetchMana = !moon() && me.lands.some((l) => l.fetch) ? 1 : 0;
-  const potential = manaLeft + fetchMana;
-  const threats = opp.creatures;
-  // Le carte esiliate da Ragavan si lanciano solo in questo turno: non si
-  // tiene il mana per loro.
-  const removals = me.hand.filter((c) => instantRemoval(c) && !me.exiled.includes(c));
-  const push =
-    removals.find((c) => c.cmc <= potential && threats.some((t) => canRemove(c, me, t))) ??
-    removals[0];
-  // Un imminente con valore all'ingresso (Overlord a {1}{B}: macina e
-  // riprende) che usa tutto il mana vale più di tenere Push per una pedina o
-  // una creatura senza abilità: si tiene Push solo contro una minaccia vera.
-  const bigThreat = !!push && threats.some((t) => canRemove(push, me, t) && priorityThreat(t) >= 5);
-  const proactive = me.hand.some(
-    (c) => c.impending && etbValue(c, opp) > 0 && c.impending.cmc <= potential && c.impending.cmc > potential - (push?.cmc ?? 0),
-  );
-  if (
-    push &&
-    !(proactive && !bigThreat) &&
-    (threats.some((t) => canRemove(push, me, t)) || potential >= 2) &&
-    potential >= push.cmc
-  ) {
-    held.add(push);
-    reserved += push.cmc;
-  }
-  // Emperor of Bones con Solitude (o simili) esiliata: 2 mana per adattarsi
-  // a fine turno avversario.
-  // Solitude + Ephemerate in mano: si tiene il mana del blink.
-  const cb = comboBlink(me);
-  if (cb && manaLeft - reserved >= cb.cmc) reserved += cb.cmc;
-  const empRes = emperorReserve(me, opp);
-  if (empRes > 0 && manaLeft - reserved >= empRes) reserved += empRes;
+  const plan = holdPlan(me, opp, manaLeft);
+  if (plan.push) held.add(plan.push);
+  reserved += plan.reserved;
   while (true) {
     // scegli la magia migliore lanciabile
     let best = -1;
@@ -3139,6 +3105,68 @@ function crackFetch(
 
 // Shockland: si pagano le vite solo se, stappata, permette di lanciare
 // subito una magia che altrimenti non si potrebbe lanciare.
+// Mana tenuto aperto per il turno avversario: rimozione istantanea (Fatal
+// Push), blink con Solitude (Ephemerate), adattarsi di Emperor of Bones.
+// Usato dalla fase principale e per decidere se pagare vita per una terra
+// stappata (shockPays).
+function holdPlan(
+  me: Player,
+  opp: Player,
+  manaLeft: number,
+): { push?: Profile; blink?: Profile; reserved: number } {
+  let reserved = 0;
+  let held: Profile | undefined;
+  // Voice of Victory (o simili) in campo avversario: nel suo turno non si
+  // possono lanciare magie, quindi non si tiene mana per Push/Ephemerate
+  // (resta solo l'adattarsi di Emperor, che è un'abilità).
+  if (opp.creatures.some((c) => c.p.silenceOpp)) {
+    const empRes = emperorReserve(me, opp);
+    return { reserved: empRes > 0 && manaLeft >= empRes ? empRes : 0 };
+  }
+  // Con una rimozione istantanea in mano si tiene aperto il suo mana per il
+  // turno avversario (se c'è già una minaccia o il mana non è poco).
+  // Il mana conta anche una fetch ancora da sacrificare: al turno 1 in pescata
+  // contro Ragavan si tiene Fatal Push invece di sacrificare la fetch per
+  // Thoughtseize. Se c'è una minaccia si tiene la rimozione che la toglie.
+  const fetchMana = !moon() && me.lands.some((l) => l.fetch) ? 1 : 0;
+  const potential = manaLeft + fetchMana;
+  const threats = opp.creatures;
+  // Le carte esiliate da Ragavan si lanciano solo in questo turno: non si
+  // tiene il mana per loro.
+  const removals = me.hand.filter((c) => instantRemoval(c) && !me.exiled.includes(c));
+  const push =
+    removals.find((c) => c.cmc <= potential && threats.some((t) => canRemove(c, me, t))) ??
+    removals[0];
+  // Un imminente con valore all'ingresso (Overlord a {1}{B}: macina e
+  // riprende) che usa tutto il mana vale più di tenere Push per una pedina o
+  // una creatura senza abilità: si tiene Push solo contro una minaccia vera.
+  const bigThreat = !!push && threats.some((t) => canRemove(push, me, t) && priorityThreat(t) >= 5);
+  const proactive = me.hand.some(
+    (c) => c.impending && etbValue(c, opp) > 0 && c.impending.cmc <= potential && c.impending.cmc > potential - (push?.cmc ?? 0),
+  );
+  if (
+    push &&
+    !(proactive && !bigThreat) &&
+    (threats.some((t) => canRemove(push, me, t)) || potential >= 2) &&
+    potential >= push.cmc
+  ) {
+    held = push;
+    reserved += push.cmc;
+  }
+  // Emperor of Bones con Solitude (o simili) esiliata: 2 mana per adattarsi
+  // a fine turno avversario.
+  // Solitude + Ephemerate in mano: si tiene il mana del blink.
+  const cb = comboBlink(me);
+  let blink: Profile | undefined;
+  if (cb && manaLeft - reserved >= cb.cmc) {
+    blink = cb;
+    reserved += cb.cmc;
+  }
+  const empRes = emperorReserve(me, opp);
+  if (empRes > 0 && manaLeft - reserved >= empRes) reserved += empRes;
+  return { push: held, blink, reserved };
+}
+
 function shockPays(me: Player, opp: Player, land: Profile): boolean {
   if (land.shockLife <= 0 || me.life <= land.shockLife + 3) return false;
   const { total, src } = mana(me);
@@ -3154,8 +3182,17 @@ function shockPays(me: Player, opp: Player, land: Profile): boolean {
       !(c.blink && !c.isCreature && !blinkTarget(c, me, opp)),
   );
   // Con un mana in più si lancia di più? (anche due magie da 1 invece di una:
-  // Guide of Souls + Ocelot Pride al turno 2)
-  return castValue(useful, total + 1, src2) > castValue(useful, total, src);
+  // Guide of Souls + Ocelot Pride al turno 2). Il mana tenuto aperto per il
+  // turno avversario (Fatal Push, Ephemerate con Solitude) conta una volta
+  // sola: se le altre terre bastano a tenerlo, pagare vita non serve (Witch-
+  // Blessed Meadow stappata al turno 3 e poi niente lanciato perché i 3 mana
+  // erano Recruiter da 3 ma uno andava tenuto per Ephemerate).
+  const plan = holdPlan(me, opp, total + 1);
+  const main = useful.filter((c) => c !== plan.push && c !== plan.blink);
+  const R = plan.reserved;
+  const value = (n: number, sr: Record<Color, number>) =>
+    castValue(main, Math.max(0, n - R), sr) + Math.min(R, n);
+  return value(total + 1, src2) > value(total, src);
 }
 
 // Quanto mana si riesce a spendere bene con `total` mana (scelta golosa dalle
