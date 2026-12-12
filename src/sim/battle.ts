@@ -1385,9 +1385,23 @@ function evokeStep(me: Player, opp: Player, tm: TurnMana, log: Log) {
         canW && back && backV >= 3
           ? 2 + backV + (back.tutor ? 5 : 0) + (wispSave ? 6 : 0) + (back.emperor && tm.left - e.evokeCmc >= 2 ? 4 : 0)
           : 0;
-      if (vB === 0 && vW === 0) continue;
+      // Una rimozione istantanea più economica in mano (Fatal Push da 1) che
+      // toglie lo stesso bersaglio: non si spendono due carte (evoca) per una.
+      const cheaper =
+        vB > 0 &&
+        !!kill &&
+        me.hand.some(
+          (c) =>
+            c !== card &&
+            instantRemoval(c) &&
+            c.cmc < e.evokeCmc &&
+            canAfford(c, tm.left + fetchMana, tm.src) &&
+            canRemove(c, me, kill),
+        );
+      const vB2 = cheaper ? 0 : vB;
+      if (vB2 === 0 && vW === 0) continue;
       evoke = true;
-      if (vB >= vW) useB = true;
+      if (vB2 >= vW) useB = true;
       else useW = true;
       const col: Color = useB ? "B" : "W";
       if (tm.left < e.evokeCmc || tm.src[col] < 2) {
@@ -4561,8 +4575,11 @@ function tempExile(
           );
         },
       });
-    // Una propria terra già usata torna stappata: un mana in più adesso
-    // (serve solo se c'è qualcosa di economico da lanciare, es. Ephemerate).
+    // Una propria terra già usata torna stappata a fine turno: un mana aperto
+    // per il turno avversario (serve solo se c'è qualcosa di economico da
+    // lanciare, es. Fatal Push o Ephemerate). Si sceglie una terra che dia il
+    // colore di quella magia (per Fatal Push una che faccia {B}, non
+    // Witch-Blessed Meadow che fa solo {W}).
     if (
       me.lands.length > 0 &&
       me.hand.some((c) => !c.isLand && c.cmc > 0 && c.cmc <= 2)
@@ -4570,15 +4587,25 @@ function tempExile(
       opts.push({
         v: 1,
         run: () => {
+          const cheap = me.hand
+            .filter((c) => !c.isLand && c.cmc > 0 && c.cmc <= 2)
+            .sort((a, b) => Number(instantRemoval(b)) - Number(instantRemoval(a)));
+          const need = COLORS.filter((col) => cheap.some((c) => (c.pips[col] ?? 0) > 0));
+          const fits = (l: Land) => need.filter((col) => landColors(l).includes(col)).length;
           let li = me.lands.length - 1;
           while (li > 0 && me.lands[li].fetch) li--;
+          for (let k = me.lands.length - 1; k >= 0; k--) {
+            const l = me.lands[k];
+            if (l.fetch) continue;
+            if (fits(l) > fits(me.lands[li])) li = k;
+          }
           const land = me.lands[li];
           me.lands.splice(li, 1);
           MATCH.pending.push({ owner: me, land, at });
           me.bonusMana++;
           say(
             log,
-            `${src.name} fa uscire e rientrare (a fine turno) una terra di ${me.name}: un mana in più adesso`,
+            `${src.name} fa uscire e rientrare (a fine turno) una terra di ${me.name}: tornerà stappata, un mana aperto per il turno di ${opp.name}`,
             [src.name],
           );
         },
