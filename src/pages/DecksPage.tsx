@@ -9,6 +9,32 @@ import { formatMoney } from "../prices";
 import { parseAndResolve } from "../deckIO";
 import { DeckEditor } from "../components/DeckEditor";
 import { MetaPanel } from "../components/MetaPanel";
+import { ManaSymbol } from "../components/ManaSymbol";
+import { COLORS } from "../types";
+import type { SavedDeck } from "../decks";
+
+const COLOR_NAME: Record<string, string> = {
+  W: "Bianco",
+  U: "Blu",
+  B: "Nero",
+  R: "Rosso",
+  G: "Verde",
+  C: "Incolore",
+};
+
+/** Colori del mazzo (WUBRG): quelli delle magie del main. Se il main non ha
+ *  magie colorate si guarda l'identità di colore (es. mazzo di sole terre);
+ *  un mazzo con carte ma senza colori è incolore. */
+function deckColors(d: SavedDeck): string[] {
+  const main = d.cards.filter((c) => c.board === "main");
+  const found = new Set<string>();
+  for (const c of main) if (!c.isLand) for (const col of c.colors ?? []) found.add(col);
+  if (found.size === 0)
+    for (const c of main) for (const col of c.colorIdentity ?? []) found.add(col);
+  const out: string[] = COLORS.filter((c) => found.has(c));
+  if (out.length === 0 && main.length > 0) out.push("C");
+  return out;
+}
 
 const FORMAT_LABEL: Record<Format, string> = {
   standard: "Standard",
@@ -93,6 +119,7 @@ export default function DecksPage() {
                 {group.map((d) => {
                   const s = deckStats(d);
                   const cover = deckCoverUrl(d);
+                  const colors = deckColors(d);
                   return (
                     <button
                       key={d.id}
@@ -110,6 +137,16 @@ export default function DecksPage() {
                       )}
                       <div className="dci-main">
                         <div className="dci-name">{d.name}</div>
+                        {colors.length > 0 && (
+                          <div
+                            className="dci-colors"
+                            aria-label={colors.map((c) => COLOR_NAME[c]).join(", ")}
+                          >
+                            {colors.map((c) => (
+                              <ManaSymbol key={c} sym={c} size={17} title={COLOR_NAME[c]} />
+                            ))}
+                          </div>
+                        )}
                         <div className="muted small">
                           {s.mainCount} main
                           {s.sideCount > 0 && ` · ${s.sideCount} side`}

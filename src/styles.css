@@ -778,6 +778,19 @@ body {
 .deck-card-item .dci-main {
   flex: 1;
 }
+/* Simboli dei colori del mazzo, sotto il nome */
+.dci-colors {
+  display: flex;
+  gap: 3px;
+  margin: 3px 0 2px;
+}
+/* "Ricerca avanzata" nei pannelli Aggiungi carta (Mazzi, Collezione) */
+.add-card-adv {
+  margin-top: 6px;
+}
+.adv-search-btn {
+  margin-top: 8px;
+}
 
 /* Gruppi per formato nella lista Mazzi */
 .format-group {
