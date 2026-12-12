@@ -22,6 +22,7 @@ import { useCollection } from "../collection";
 import { useWishlist } from "../wishlist";
 import { formatPrice } from "../prices";
 import { CardDetail } from "./CardDetail";
+import { AdvancedFilters, buildQuery, emptyFilters, Filters } from "./AdvancedFilters";
 import { dayKey } from "../priceHistory";
 
 const AUTO_KEY = "pm.prices.lastAuto";
@@ -171,16 +172,20 @@ function AddCardPanel() {
   const [results, setResults] = useState<CardInfo[] | null>(null);
   const [selected, setSelected] = useState<CardInfo | null>(null);
   const [lastAdded, setLastAdded] = useState<string | null>(null);
+  // Ricerca avanzata: gli stessi filtri della pagina Cerca.
+  const [advanced, setAdvanced] = useState(false);
+  const [filters, setFilters] = useState<Filters>(emptyFilters);
+  const composed = advanced ? buildQuery(q, filters) : q.trim();
 
   async function search(e?: FormEvent) {
     e?.preventDefault();
-    const query = q.trim();
+    const query = composed;
     if (!query) return;
     setBusy(true);
     setError(null);
     try {
       const r = await searchCards(query);
-      setResults(r.slice(0, 30));
+      setResults(r.slice(0, advanced ? 60 : 30));
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
       setResults(null);
@@ -206,10 +211,28 @@ function AddCardPanel() {
           placeholder="Nome della carta, anche in italiano…"
           aria-label="Cerca una carta da aggiungere"
         />
-        <button type="submit" className="primary" disabled={busy || !q.trim()}>
+        <button type="submit" className="primary" disabled={busy || !composed}>
           {busy ? "Cerco…" : "Cerca"}
         </button>
       </form>
+      <div className="search-tools add-card-adv">
+        <button
+          type="button"
+          className="link-btn"
+          onClick={() => setAdvanced((v) => !v)}
+          aria-expanded={advanced}
+        >
+          {advanced ? "▾ Ricerca avanzata" : "▸ Ricerca avanzata"}
+        </button>
+      </div>
+      {advanced && (
+        <form onSubmit={search}>
+          <AdvancedFilters filters={filters} setFilters={setFilters} composed={composed} />
+          <button className="primary adv-search-btn" type="submit" disabled={busy || !composed}>
+            {busy ? "Cerco…" : "Cerca con i filtri"}
+          </button>
+        </form>
+      )}
       <p className="muted small" style={{ margin: "6px 0 0" }}>
         <strong>+1</strong> aggiunge la stampa mostrata. Tocca la carta per scegliere
         un'altra edizione.

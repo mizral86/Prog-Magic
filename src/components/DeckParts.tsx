@@ -10,6 +10,7 @@ import { formatPrice } from "../prices";
 import { useCollection } from "../collection";
 import { ManaCost } from "./ManaSymbol";
 import { CardDetail } from "./CardDetail";
+import { AdvancedFilters, buildQuery, emptyFilters, Filters } from "./AdvancedFilters";
 
 export const BOARD_TITLE: Record<Board, string> = {
   main: "Main",
@@ -28,6 +29,10 @@ export function AddCardSearch({ deckId, onClose }: { deckId: string; onClose?: (
   const [error, setError] = useState<string | null>(null);
   const [lastAdded, setLastAdded] = useState<string | null>(null);
   const [opened, setOpened] = useState<CardInfo | null>(null);
+  // Ricerca avanzata: gli stessi filtri della pagina Cerca.
+  const [advanced, setAdvanced] = useState(false);
+  const [filters, setFilters] = useState<Filters>(emptyFilters);
+  const composed = advanced ? buildQuery(query, filters) : query.trim();
   function closeSearch() {
     setQuery("");
     setResults(null);
@@ -38,12 +43,12 @@ export function AddCardSearch({ deckId, onClose }: { deckId: string; onClose?: (
 
   async function doSearch(e?: FormEvent) {
     e?.preventDefault();
-    const q = query.trim();
+    const q = composed;
     if (!q) return;
     setSearching(true);
     setError(null);
     try {
-      setResults((await searchCards(q)).slice(0, 30));
+      setResults((await searchCards(q)).slice(0, advanced ? 60 : 30));
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
       setResults(null);
@@ -76,7 +81,7 @@ export function AddCardSearch({ deckId, onClose }: { deckId: string; onClose?: (
           placeholder="Nome della carta, anche in italiano…"
           aria-label="Cerca una carta da aggiungere al mazzo"
         />
-        <button className="primary" type="submit" disabled={searching || !query.trim()}>
+        <button className="primary" type="submit" disabled={searching || !composed}>
           {searching ? "Cerco…" : "Cerca"}
         </button>
         {(results || query || onClose) && (
@@ -91,6 +96,24 @@ export function AddCardSearch({ deckId, onClose }: { deckId: string; onClose?: (
           </button>
         )}
       </form>
+      <div className="search-tools add-card-adv">
+        <button
+          type="button"
+          className="link-btn"
+          onClick={() => setAdvanced((v) => !v)}
+          aria-expanded={advanced}
+        >
+          {advanced ? "▾ Ricerca avanzata" : "▸ Ricerca avanzata"}
+        </button>
+      </div>
+      {advanced && (
+        <form onSubmit={doSearch}>
+          <AdvancedFilters filters={filters} setFilters={setFilters} composed={composed} />
+          <button className="primary adv-search-btn" type="submit" disabled={searching || !composed}>
+            {searching ? "Cerco…" : "Cerca con i filtri"}
+          </button>
+        </form>
+      )}
       {results && (
         <p className="muted small" style={{ margin: "6px 0 0" }}>
           <strong>+Main</strong>, <strong>+Side</strong> o <strong>+Maybe</strong> aggiungono

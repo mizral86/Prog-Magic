@@ -1699,3 +1699,4 @@ Copenaghen ⇒ Copenhagen
 Atene ⇒ Athens
 Ginevra ⇒ Geneva
 Zurigo ⇒ Zurich
+Cerca con i filtri ⇒ Search with filters
