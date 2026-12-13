@@ -102,6 +102,9 @@ export function CardStatsPanel({ c, ratings, fmt }: { c: LCard; ratings: SetRati
   const pairs = st?.p
     ? Object.entries(st.p)
         .filter((x): x is [string, number] => x[1] != null)
+        // Solo coppie con i colori della carta: negli altri mazzi è uno "splash"
+        // (pochi mazzi, percentuali poco affidabili).
+        .filter(([p]) => c.colors.every((col) => p.includes(col)))
         .sort((a, b) => b[1] - a[1])
         .slice(0, 3)
     : [];
