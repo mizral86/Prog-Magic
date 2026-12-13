@@ -2,11 +2,11 @@
 // (Mazzi → Meta → Tabella scontri): % vittorie del mazzo in riga contro
 // quello in colonna, dai turni dei tornei. Caselle chiare = poche partite.
 
-import { useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { CONSTRUCTED_FORMATS, Format } from "../decks";
 import { archetypePath, useMetaDetails } from "../metagame";
 import { META_FORMAT_LABEL } from "../components/MetaBits";
+import { useSessionState } from "../sessionState";
 
 const isFormat = (f: string | undefined): f is Format =>
   !!f && (CONSTRUCTED_FORMATS as readonly string[]).includes(f);
@@ -31,7 +31,7 @@ export default function MetaMatchupsPage() {
   const details = useMetaDetails(format);
   const navigate = useNavigate();
   const location = useLocation();
-  const [size, setSize] = useState(8);
+  const [size, setSize] = useSessionState(`mm.matrix.${format}`, 8);
   const back = () => {
     if (location.key !== "default") navigate(-1);
     else navigate("/mazzi", { replace: true });

@@ -4,7 +4,7 @@
 // side), scontri migliori/peggiori e liste recenti dei tornei.
 
 import { useEffect, useMemo, useState } from "react";
-import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useNavigationType, useParams } from "react-router-dom";
 import { ownedByName, useCollection } from "../collection";
 import { CONSTRUCTED_FORMATS, Format } from "../decks";
 import {
@@ -22,6 +22,7 @@ import {
 import { useCreateDeckFromList } from "../metaDeck";
 import { formatMoney } from "../prices";
 import { resolveCards } from "../scryfall";
+import { useSessionState } from "../sessionState";
 import { CardCategory, CardInfo } from "../types";
 import { useWishlist } from "../wishlist";
 import { CardDetail } from "../components/CardDetail";
@@ -77,9 +78,11 @@ export default function MetaArchetypePage() {
     else navigate("/mazzi", { replace: true });
   };
 
+  // Pagina nuova: dall'inizio. Col tasto Indietro la posizione la rimette il Layout.
+  const navType = useNavigationType();
   useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [name]);
+    if (navType !== "POP") window.scrollTo(0, 0);
+  }, [name, navType]);
 
   const arch =
     details.status === "ok" ? details.data.archetypes.find((a) => a.name === name) : undefined;
@@ -102,7 +105,7 @@ export default function MetaArchetypePage() {
         <p className="muted">{`Questo mazzo non è più tra i più giocati in ${META_FORMAT_LABEL[format]}.`}</p>
       )}
       {details.status === "ok" && arch && (
-        <ArchetypeView format={format} a={arch} data={details.data} />
+        <ArchetypeView key={arch.name} format={format} a={arch} data={details.data} />
       )}
     </div>
   );
@@ -117,6 +120,8 @@ function ArchetypeView({ format, a, data }: { format: Format; a: MetaArchetypeSt
   const cards = useCards(names);
   const card = (n: string) => cards.get(n.toLowerCase());
   const [open, setOpen] = useState<CardInfo | null>(null);
+  // Scelte della pagina (Main/Side, filtri, elenchi aperti): restano tornando indietro.
+  const skey = `mm.arch.${format}.${a.name}.`;
 
   return (
     <>
@@ -146,11 +151,11 @@ function ArchetypeView({ format, a, data }: { format: Format; a: MetaArchetypeSt
 
       <CollectionBox format={format} a={a} list={list} card={card} />
 
-      <CardsSection list={list} card={card} onOpen={setOpen} />
+      <CardsSection skey={skey} list={list} card={card} onOpen={setOpen} />
       <CurveSection a={a} card={card} />
-      <StatsSection title="Quanto si gioca ogni carta" cards={a.main.filter((c) => !c.l && !card(c.n)?.isLand)} card={card} />
-      {a.side.length > 0 && <StatsSection title="Sideboard" cards={a.side} card={card} />}
-      <MatchupsSection format={format} a={a} data={data} />
+      <StatsSection skey={skey + "main"} title="Quanto si gioca ogni carta" cards={a.main.filter((c) => !c.l && !card(c.n)?.isLand)} card={card} />
+      {a.side.length > 0 && <StatsSection skey={skey + "side"} title="Sideboard" cards={a.side} card={card} />}
+      <MatchupsSection skey={skey} format={format} a={a} data={data} />
       <RecentSection format={format} a={a} />
 
       {open && <CardDetail card={open} onClose={() => setOpen(null)} />}
@@ -277,16 +282,18 @@ const GROUPS: { key: string; label: string; test: (c: CardCategory[]) => boolean
 ];
 
 function CardsSection({
+  skey,
   list,
   card,
   onOpen,
 }: {
+  skey: string;
   list: List;
   card: (n: string) => CardInfo | undefined;
   onOpen: (c: CardInfo) => void;
 }) {
-  const [board, setBoard] = useState<"main" | "side">("main");
-  const [filter, setFilter] = useState("all");
+  const [board, setBoard] = useSessionState<"main" | "side">(skey + "board", "main");
+  const [filter, setFilter] = useSessionState(skey + "filter", "all");
   const rows = board === "main" ? list.main : list.side;
   const groupOf = (n: string) => {
     const c = card(n);
@@ -373,15 +380,17 @@ function CurveSection({ a, card }: { a: MetaArchetypeStats; card: (n: string) =>
 }
 
 function StatsSection({
+  skey,
   title,
   cards,
   card,
 }: {
+  skey: string;
   title: string;
   cards: MetaCardStat[];
   card: (n: string) => CardInfo | undefined;
 }) {
-  const [all, setAll] = useState(false);
+  const [all, setAll] = useSessionState(skey + "All", false);
   const shown = all ? cards : cards.slice(0, 12);
   return (
     <div className="panel meta-section">
@@ -398,7 +407,7 @@ function StatsSection({
         </div>
       ))}
       {cards.length > 12 && (
-        <button type="button" className="link-btn" style={{ marginTop: 6 }} onClick={() => setAll((v) => !v)}>
+        <button type="button" className="link-btn" style={{ marginTop: 6 }} onClick={() => setAll(!all)}>
           {all ? "Mostra meno" : `Mostra tutte (${cards.length})`}
         </button>
       )}
@@ -407,8 +416,18 @@ function StatsSection({
   );
 }
 
-function MatchupsSection({ format, a, data }: { format: Format; a: MetaArchetypeStats; data: MetaDetails }) {
-  const [all, setAll] = useState(false);
+function MatchupsSection({
+  skey,
+  format,
+  a,
+  data,
+}: {
+  skey: string;
+  format: Format;
+  a: MetaArchetypeStats;
+  data: MetaDetails;
+}) {
+  const [all, setAll] = useSessionState(skey + "mu", false);
   const navigate = useNavigate();
   const rows = Object.entries(a.matchups).map(([opp, [w, n]]) => ({ opp, w, n, r: winInterval(w, n).rate }));
   if (rows.length === 0) {
@@ -447,7 +466,7 @@ function MatchupsSection({ format, a, data }: { format: Format; a: MetaArchetype
           {worst.map((m) => <Row key={m.opp} m={m} />)}
         </>
       )}
-      <button type="button" className="link-btn" style={{ marginTop: 8 }} onClick={() => setAll((v) => !v)}>
+      <button type="button" className="link-btn" style={{ marginTop: 8 }} onClick={() => setAll(!all)}>
         {all ? "Nascondi gli altri scontri" : `Tutti gli scontri (${rows.length})`}
       </button>
       {all && [...rows].sort((x, y) => y.n - x.n).map((m) => <Row key={m.opp} m={m} />)}

@@ -22,6 +22,7 @@ import {
   useMetaDetails,
 } from "../metagame";
 import { useCreateDeckFromList } from "../metaDeck";
+import { useSessionState } from "../sessionState";
 import { ColorPips, FormatChips, pctLabel, TierBadge, Trend, WinBar } from "./MetaBits";
 
 const FORMAT_KEY = "mm.metaFormat";
@@ -29,26 +30,6 @@ const FORMAT_KEY = "mm.metaFormat";
 const OPEN_KEY = "mm.metaOpen";
 const ALL_KEY = "mm.metaAll";
 
-/** Stato sì/no che resta per la sessione (sessionStorage). */
-function useSessionFlag(key: string): [boolean, (v: boolean) => void] {
-  const [v, setV] = useState(() => {
-    try {
-      return sessionStorage.getItem(key) === "1";
-    } catch {
-      return false;
-    }
-  });
-  const set = (next: boolean) => {
-    setV(next);
-    try {
-      if (next) sessionStorage.setItem(key, "1");
-      else sessionStorage.removeItem(key);
-    } catch {
-      /* ignora */
-    }
-  };
-  return [v, set];
-}
 
 function initialFormat(): Format {
   try {
@@ -61,7 +42,7 @@ function initialFormat(): Format {
 }
 
 export function MetaPanel() {
-  const [open, setOpen] = useSessionFlag(OPEN_KEY);
+  const [open, setOpen] = useSessionState(OPEN_KEY, false);
   const [format, setFormatState] = useState<Format>(initialFormat);
   const setFormat = (f: Format) => {
     setFormatState(f);
@@ -189,7 +170,7 @@ export function MetaPanel() {
 
 function MetaOverview({ format, data }: { format: Format; data: MetaDetails }) {
   const navigate = useNavigate();
-  const [all, setAll] = useSessionFlag(ALL_KEY);
+  const [all, setAll] = useSessionState(ALL_KEY, false);
   const archs = data.archetypes;
   const withDelta = archs.filter((a) => shareDelta(a) != null && a.lists >= 3);
   const up = [...withDelta].sort((a, b) => shareDelta(b)! - shareDelta(a)!).filter((a) => shareDelta(a)! > 0.004).slice(0, 3);
@@ -201,21 +182,6 @@ function MetaOverview({ format, data }: { format: Format; data: MetaDetails }) {
         {`Ultimi ${data.days} giorni · ${data.lists} liste · ${data.matches} scontri in ${data.events} tornei`}
         {data.muDays !== data.days ? ` (vittorie e scontri: ultimi ${data.muDays} giorni)` : ""}
       </p>
-
-      <button
-        type="button"
-        className="meta-matrix-btn"
-        onClick={() => navigate(`/mazzi/scontri/${format}`)}
-      >
-        <span aria-hidden="true">⚔️</span>
-        <span className="mmb-text">
-          <b>Tabella scontri</b>
-          <span className="muted small">Chi batte chi tra i mazzi più giocati</span>
-        </span>
-        <span className="mar-chev" aria-hidden="true">
-          ›
-        </span>
-      </button>
 
       {(up.length > 0 || down.length > 0) && (
         <div className="meta-radar">
