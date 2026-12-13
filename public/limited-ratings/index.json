@@ -1,0 +1,128 @@
+{
+ "blb": {
+  "updated": "2026-12-13",
+  "formats": [
+   "draft",
+   "sealed"
+  ]
+ },
+ "dft": {
+  "updated": "2026-12-13",
+  "formats": [
+   "draft",
+   "sealed"
+  ]
+ },
+ "dsk": {
+  "updated": "2026-12-13",
+  "formats": [
+   "draft",
+   "sealed"
+  ]
+ },
+ "ecl": {
+  "updated": "2026-12-13",
+  "formats": [
+   "draft",
+   "sealed"
+  ]
+ },
+ "eoe": {
+  "updated": "2026-12-13",
+  "formats": [
+   "draft",
+   "sealed"
+  ]
+ },
+ "fdn": {
+  "updated": "2026-12-13",
+  "formats": [
+   "draft",
+   "sealed"
+  ]
+ },
+ "fin": {
+  "updated": "2026-12-13",
+  "formats": [
+   "draft",
+   "sealed"
+  ]
+ },
+ "fra": {
+  "updated": "2026-12-13",
+  "formats": [
+   "draft",
+   "sealed"
+  ]
+ },
+ "hob": {
+  "updated": "2026-12-13",
+  "formats": [
+   "draft",
+   "sealed"
+  ]
+ },
+ "mh3": {
+  "updated": "2026-12-13",
+  "formats": [
+   "draft",
+   "sealed"
+  ]
+ },
+ "mkm": {
+  "updated": "2026-12-13",
+  "formats": [
+   "draft",
+   "sealed"
+  ]
+ },
+ "msh": {
+  "updated": "2026-12-13",
+  "formats": [
+   "draft",
+   "sealed"
+  ]
+ },
+ "otj": {
+  "updated": "2026-12-13",
+  "formats": [
+   "draft",
+   "sealed"
+  ]
+ },
+ "sos": {
+  "updated": "2026-12-13",
+  "formats": [
+   "draft",
+   "sealed"
+  ]
+ },
+ "tdm": {
+  "updated": "2026-12-13",
+  "formats": [
+   "draft",
+   "sealed"
+  ]
+ },
+ "tla": {
+  "updated": "2026-12-13",
+  "formats": [
+   "draft",
+   "sealed"
+  ]
+ },
+ "tmt": {
+  "updated": "2026-12-13",
+  "formats": [
+   "draft",
+   "sealed"
+  ]
+ },
+ "trk": {
+  "updated": "2026-12-13",
+  "formats": [
+   "draft",
+   "sealed"
+  ]
+ }
+}
