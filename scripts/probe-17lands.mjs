@@ -17,15 +17,12 @@ async function show(url) {
   await new Promise((r) => setTimeout(r, 1500));
 }
 const B = "https://www.17lands.com";
-await show(`${B}/data/expansions`);
-await show(`${B}/data/formats`);
-await show(`${B}/card_ratings/data?expansion=FDN&format=PremierDraft`);
-await show(`${B}/card_ratings/data?expansion=FDN&format=PremierDraft&start_date=2024-11-12&end_date=2026-12-13`);
-await show(`${B}/card_ratings/data?expansion=FDN&format=PremierDraft&start_date=2024-11-12`);
-await show(`${B}/card_ratings/data?expansion=TLA&format=PremierDraft`);
-await show(`${B}/card_ratings/data?expansion=ECL&format=PremierDraft`);
-await show(`${B}/card_ratings/data?expansion=TRK&format=PremierDraft`);
-await show(`${B}/card_ratings/data?expansion=FIN&format=PremierDraft&start_date=2025-06-10`);
-await show(`${B}/card_ratings/data?expansion=FIN&format=PremierDraft&start_date=2016-01-01`);
-await show(`${B}/card_ratings/data?expansion=DSK&format=TradDraft`);
-await show(`${B}/color_ratings/data?expansion=FDN&event_type=PremierDraft&combine_splash=true`);
+await show(`${B}/card_ratings/data?expansion=FIN&format=PremierDraft&start_date=2025-06-10&end_date=2025-07-10`);
+await show(`${B}/card_ratings/data?expansion=FDN&format=PremierDraft&start_date=2024-11-12&end_date=2025-01-31`);
+await show(`${B}/card_ratings/data?expansion=FDN&format=PremierDraft&start_date=2025-01-01&end_date=2025-01-31`);
+await show(`${B}/card_ratings/data?expansion=TLA&format=PremierDraft&start_date=2025-11-18&end_date=2025-12-31`);
+await show(`${B}/card_ratings/data?expansion=ECL&format=Sealed&start_date=2026-01-20&end_date=2026-03-01`);
+await show(`${B}/card_ratings/data?expansion=TRK&format=PremierDraft&start_date=2026-11-01&end_date=2026-12-13`);
+for (const u of ["https://17lands-public.s3.amazonaws.com/analysis_data/game_data/game_data_public.FDN.PremierDraft.csv.gz","https://17lands-public.s3.amazonaws.com/analysis_data/draft_data/draft_data_public.FDN.PremierDraft.csv.gz"]) {
+  const r = await fetch(u, { method: "HEAD" }); console.log(r.status, u, r.headers.get("content-length"));
+}
