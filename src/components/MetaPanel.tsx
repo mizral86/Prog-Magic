@@ -25,6 +25,30 @@ import { useCreateDeckFromList } from "../metaDeck";
 import { ColorPips, FormatChips, pctLabel, TierBadge, Trend, WinBar } from "./MetaBits";
 
 const FORMAT_KEY = "mm.metaFormat";
+// Pannello aperto e "Mostra tutti": restano tornando indietro da un archetipo.
+const OPEN_KEY = "mm.metaOpen";
+const ALL_KEY = "mm.metaAll";
+
+/** Stato sì/no che resta per la sessione (sessionStorage). */
+function useSessionFlag(key: string): [boolean, (v: boolean) => void] {
+  const [v, setV] = useState(() => {
+    try {
+      return sessionStorage.getItem(key) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const set = (next: boolean) => {
+    setV(next);
+    try {
+      if (next) sessionStorage.setItem(key, "1");
+      else sessionStorage.removeItem(key);
+    } catch {
+      /* ignora */
+    }
+  };
+  return [v, set];
+}
 
 function initialFormat(): Format {
   try {
@@ -37,7 +61,7 @@ function initialFormat(): Format {
 }
 
 export function MetaPanel() {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useSessionFlag(OPEN_KEY);
   const [format, setFormatState] = useState<Format>(initialFormat);
   const setFormat = (f: Format) => {
     setFormatState(f);
@@ -73,7 +97,7 @@ export function MetaPanel() {
       <button
         type="button"
         className="link-btn"
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => setOpen(!open)}
         aria-expanded={open}
       >
         {open ? "▾ " : "▸ "}
@@ -165,7 +189,7 @@ export function MetaPanel() {
 
 function MetaOverview({ format, data }: { format: Format; data: MetaDetails }) {
   const navigate = useNavigate();
-  const [all, setAll] = useState(false);
+  const [all, setAll] = useSessionFlag(ALL_KEY);
   const archs = data.archetypes;
   const withDelta = archs.filter((a) => shareDelta(a) != null && a.lists >= 3);
   const up = [...withDelta].sort((a, b) => shareDelta(b)! - shareDelta(a)!).filter((a) => shareDelta(a)! > 0.004).slice(0, 3);
@@ -196,7 +220,7 @@ function MetaOverview({ format, data }: { format: Format; data: MetaDetails }) {
       </div>
       <div className="row" style={{ gap: 8, margin: "8px 0 12px", flexWrap: "wrap" }}>
         {archs.length > 10 && (
-          <button type="button" className="ghost" onClick={() => setAll((v) => !v)}>
+          <button type="button" className="ghost" onClick={() => setAll(!all)}>
             {all ? "Mostra meno" : `Mostra tutti (${archs.length})`}
           </button>
         )}

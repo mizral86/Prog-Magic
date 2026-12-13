@@ -4,7 +4,7 @@ import { useAuth } from "../auth";
 import { useFriends } from "../friendsContext";
 import { useOpenReports } from "../moderation";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation, useNavigationType } from "react-router-dom";
 import ErrorBoundary, { clearChunkReloadFlag } from "./ErrorBoundary";
 import StorageWarning from "./StorageWarning";
 import { applyTheme, getTheme, isDark, ThemeChoice } from "../theme";
@@ -33,15 +33,54 @@ const TABS: Tab[] = [
 ];
 
 const SCROLL_KEY = "mm.scroll";
+/** Ultima posizione di ogni pagina visitata, per il tasto Indietro. */
+const SCROLL_MAP_KEY = "mm.scrollByPath";
+
+function readScrollMap(): Record<string, number> {
+  try {
+    return JSON.parse(sessionStorage.getItem(SCROLL_MAP_KEY) ?? "{}") as Record<string, number>;
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Riporta la pagina alla posizione `top` appena il contenuto è abbastanza
+ * lungo (immagini e dati arrivano dopo). Smette se l'utente tocca o scorre.
+ */
+function scrollBackTo(top: number): () => void {
+  let stop = false;
+  const quit = () => (stop = true);
+  window.addEventListener("touchstart", quit, { once: true, passive: true });
+  window.addEventListener("wheel", quit, { once: true, passive: true });
+  const started = Date.now();
+  let timer = 0;
+  const tick = () => {
+    if (stop) return;
+    window.scrollTo(0, top);
+    if (Math.abs(window.scrollY - top) < 2 || Date.now() - started > 4000) return;
+    timer = window.setTimeout(tick, 120);
+  };
+  tick();
+  return () => {
+    stop = true;
+    window.clearTimeout(timer);
+    window.removeEventListener("touchstart", quit);
+    window.removeEventListener("wheel", quit);
+  };
+}
 
 /**
  * Posizione di scorrimento della pagina: si ricorda (per sezione, solo in
- * questa sessione) e, se la pagina viene ricaricata, si torna allo stesso
- * punto appena il contenuto è pronto (immagini e dati arrivano dopo).
+ * questa sessione). Se la pagina viene ricaricata, o se ci si torna col tasto
+ * Indietro (es. dalla pagina di un archetipo al Meta in Mazzi), si torna allo
+ * stesso punto appena il contenuto è pronto.
  */
 function useRestoreScroll(path: string) {
   const pathRef = useRef(path);
   pathRef.current = path;
+  const navType = useNavigationType();
+  const first = useRef(true);
 
   // Al primo avvio della pagina: ripristino della posizione salvata.
   useEffect(() => {
@@ -52,28 +91,20 @@ function useRestoreScroll(path: string) {
       /* niente da ripristinare */
     }
     if (saved.path !== pathRef.current || !saved.top) return;
-    const top = saved.top;
-    let stop = false;
-    const quit = () => (stop = true);
-    // Se l'utente tocca o scorre, non lo si sposta più.
-    window.addEventListener("touchstart", quit, { once: true, passive: true });
-    window.addEventListener("wheel", quit, { once: true, passive: true });
-    const started = Date.now();
-    let timer = 0;
-    const tick = () => {
-      if (stop) return;
-      window.scrollTo(0, top);
-      if (Math.abs(window.scrollY - top) < 2 || Date.now() - started > 4000) return;
-      timer = window.setTimeout(tick, 120);
-    };
-    tick();
-    return () => {
-      stop = true;
-      window.clearTimeout(timer);
-      window.removeEventListener("touchstart", quit);
-      window.removeEventListener("wheel", quit);
-    };
+    return scrollBackTo(saved.top);
   }, []);
+
+  // Tasto Indietro/Avanti: posizione che aveva quella pagina.
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    if (navType !== "POP") return;
+    const top = readScrollMap()[path];
+    if (!top) return;
+    return scrollBackTo(top);
+  }, [path, navType]);
 
   // Salvataggio mentre si scorre.
   useEffect(() => {
@@ -82,11 +113,12 @@ function useRestoreScroll(path: string) {
       if (raf) return;
       raf = window.requestAnimationFrame(() => {
         raf = 0;
+        const top = Math.round(window.scrollY);
         try {
-          sessionStorage.setItem(
-            SCROLL_KEY,
-            JSON.stringify({ path: pathRef.current, top: Math.round(window.scrollY) }),
-          );
+          sessionStorage.setItem(SCROLL_KEY, JSON.stringify({ path: pathRef.current, top }));
+          const map = readScrollMap();
+          map[pathRef.current] = top;
+          sessionStorage.setItem(SCROLL_MAP_KEY, JSON.stringify(map));
         } catch {
           /* ignora */
         }
