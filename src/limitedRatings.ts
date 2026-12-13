@@ -220,6 +220,16 @@ export const PAIR_NAMES: Record<string, string> = {
   BR: "Rakdos",
   BG: "Golgari",
   RG: "Gruul",
+  WUG: "Bant",
+  WUB: "Esper",
+  UBR: "Grixis",
+  BRG: "Jund",
+  WRG: "Naya",
+  WBG: "Abzan",
+  WUR: "Jeskai",
+  UBG: "Sultai",
+  WBR: "Mardu",
+  URG: "Temur",
 };
 
 export function pairColors(p: string): Color[] {

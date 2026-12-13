@@ -14,7 +14,7 @@
 //   o pescata). È il numero più usato per i voti nel Limited.
 // - IWD: GIH WR meno la % di vittorie quando era nel mazzo ma non è stata vista.
 // - le partite con la carta in mano (per scartare le carte con pochi dati);
-// - la GIH WR per coppia di colori del mazzo (WU, WB, …).
+// - la GIH WR per colori principali del mazzo (WU, WB, …, e i trii WUG, …).
 // (Le API "card_ratings" di 17lands ormai danno solo pochi giorni di dati,
 // per questo usiamo i dataset completi.)
 //
@@ -123,7 +123,8 @@ async function crunch(url) {
     if (f.length !== head.length) f = splitCsv(line);
     if (f.length !== head.length) continue;
     const won = f[iWon] === "True" || f[iWon] === "true" || f[iWon] === "1";
-    const pair = iCols >= 0 && f[iCols].length === 2 ? f[iCols] : null;
+    // Colori principali del mazzo (2 o 3, senza lo splash), in ordine WUBRG.
+    const pair = iCols >= 0 && (f[iCols].length === 2 || f[iCols].length === 3) ? f[iCols] : null;
     games++;
     for (const c of cards) {
       if (f[c.deck] === "0" || f[c.deck] === "") continue;
@@ -211,7 +212,8 @@ async function main() {
         .map((ev) => datasets.find((d) => d.expansion === set.code.toUpperCase() && d.event_type === ev && d.urls?.game))
         .find(Boolean);
       if (!ds) continue;
-      const stamp = `${ds.event_type}@${ds.last_updated}`;
+      // "v2": anche i mazzi a 3 colori (cambiando versione si ricalcola tutto).
+      const stamp = `v2:${ds.event_type}@${ds.last_updated}`;
       if (!only.length && out.sources[key] === stamp) continue;
       try {
         const t0 = Date.now();
