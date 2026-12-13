@@ -421,13 +421,13 @@ export default function SimulatorPage() {
             ? "Scegli i due mazzi"
             : "Avvia simulazione"}
       </button>
-      {statusText && (
+      {mode === "goldfish" && statusText && (
         <div className={`status-line ${status === "error" ? "error" : ""}`} style={{ marginTop: 8 }}>
           {statusText}
         </div>
       )}
 
-      {(status === "sim-pre" || status === "sim-post") && (
+      {mode === "goldfish" && (status === "sim-pre" || status === "sim-post") && (
         <div className="progress-wrap">
           <div className="progress">
             <div style={{ width: `${progressA * 100}%` }} />
@@ -438,19 +438,19 @@ export default function SimulatorPage() {
         </div>
       )}
 
-      {battleStatus === "error" && (
+      {mode === "battle" && battleStatus === "error" && (
         <div className="status-line error" style={{ marginTop: 8 }}>
           {battleError}
         </div>
       )}
-      {battleBusy && (
+      {mode === "battle" && battleBusy && (
         <div className="progress-wrap">
           <div className="progress">
             <div style={{ width: `${battleProgress * 100}%` }} />
           </div>
         </div>
       )}
-      {battleResult && (
+      {mode === "battle" && battleResult && (
         <BattleResultView
           result={battleResult}
           nameA={shortName(nameA, "A")}
@@ -461,7 +461,7 @@ export default function SimulatorPage() {
         />
       )}
 
-      {haveResults && comparison && (
+      {mode === "goldfish" && haveResults && comparison && (
         <>
           <ComparisonView
             comparison={comparison}
@@ -476,7 +476,7 @@ export default function SimulatorPage() {
         </>
       )}
 
-      {postComparison && comparison && (
+      {mode === "goldfish" && postComparison && comparison && (
         <ComparisonView
           comparison={postComparison}
           nameA={resultA!.deck.name}
@@ -486,7 +486,7 @@ export default function SimulatorPage() {
         />
       )}
 
-      {haveResults && adviceA && adviceB && (
+      {mode === "goldfish" && haveResults && adviceA && adviceB && (
         <>
           <h2 className="section-title">Suggerimenti & sideboard</h2>
           <p className="section-sub">
@@ -509,7 +509,7 @@ export default function SimulatorPage() {
         </>
       )}
 
-      {haveResults && (
+      {mode === "goldfish" && haveResults && (
         <div className="results">
           <h2 className="section-title">Statistiche di consistenza</h2>
           <div className="results-grid">
@@ -567,7 +567,7 @@ export default function SimulatorPage() {
         />
       )}
 
-      {haveResults && (
+      {mode === "goldfish" && haveResults && (
       <div className="footer-note">
         <strong>Come leggere i numeri.</strong> Le simulazioni sono "goldfish":
         ogni mazzo gioca da solo, senza avversario. Misurano consistenza, salute
