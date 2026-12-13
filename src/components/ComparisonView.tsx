@@ -1,6 +1,7 @@
 // Confronto tra due mazzi: percentuale stimata + spiegazione dei fattori.
 
 import { Comparison } from "../compare";
+import { WinRing } from "./WinRing";
 
 interface ComparisonViewProps {
   comparison: Comparison;
@@ -9,6 +10,8 @@ interface ComparisonViewProps {
   title: string;
   /** probabilità A del confronto precedente, per mostrare il delta (post-side). */
   prevProbA?: number;
+  /** Mostra l'avviso "non è una win-rate reale" (una volta sola nella pagina). */
+  showNote?: boolean;
 }
 
 export function ComparisonView({
@@ -17,6 +20,7 @@ export function ComparisonView({
   nameB,
   title,
   prevProbA,
+  showNote,
 }: ComparisonViewProps) {
   const a = Math.round(comparison.probAFavored * 100);
   const b = 100 - a;
@@ -27,36 +31,21 @@ export function ComparisonView({
 
   return (
     <div className="comparison">
-      <h2 style={{ marginTop: 0 }}>{title}</h2>
-      <div className="versus">
-        <div className="side">
-          <div className="pct" style={{ color: "var(--accent)" }}>
-            {a}%
-          </div>
-          <div style={{ fontSize: 13 }}>{nameA}</div>
-        </div>
-        <div className="vs">
-          vs
-          {delta !== undefined && delta !== 0 && (
-            <div
-              className={delta > 0 ? "delta-up" : "delta-down"}
-              style={{ fontSize: 12, marginTop: 4 }}
-            >
-              {delta > 0 ? "▲" : "▼"} {Math.abs(delta)}% post-side
-            </div>
-          )}
-        </div>
-        <div className="side">
-          <div className="pct" style={{ color: "var(--accent-2)" }}>
-            {b}%
-          </div>
-          <div style={{ fontSize: 13 }}>{nameB}</div>
-        </div>
-      </div>
-      <div className="prob-bar">
-        <div className="a" style={{ width: `${a}%` }} />
-        <div className="b" style={{ width: `${b}%` }} />
-      </div>
+      <h2 className="sim-h">{title}</h2>
+      <WinRing
+        pctA={a}
+        nameA={nameA}
+        nameB={nameB}
+        valueA={`${a}%`}
+        valueB={`${b}%`}
+        note={
+          delta !== undefined && delta !== 0 ? (
+            <span className={delta > 0 ? "delta-up" : "delta-down"}>
+              {`${delta > 0 ? "▲" : "▼"} ${Math.abs(delta)}% per ${nameA} dopo il side`}
+            </span>
+          ) : undefined
+        }
+      />
 
       <details className="explain">
         <summary>Perché questi numeri? (fattori del confronto)</summary>
@@ -115,14 +104,14 @@ export function ComparisonView({
         </div>
       </details>
 
+      {showNote && (
       <div className="disclaimer">
-        <strong>⚠️ Non è una win-rate reale.</strong> È una stima che combina la
-        velocità/consistenza in solitaria (goldfish) con l'interazione sulla
-        carta (rimozioni, counter, spazzavia vs minacce). Non simula la partita
-        vera con blocchi, sequenze e decisioni: usala per confrontare i motori e
-        capire il matchup, non come previsione dell'esito. Il mana include ora
-        terre e ramp (mana dork/rock e ricerca terre), in modo semplificato.
+        <strong>⚠️ È una stima, non una win-rate reale.</strong> Confronta
+        velocità e consistenza dei mazzi giocati da soli con le risposte che
+        hanno sulla carta. Per le vittorie partita per partita usa Partite
+        reali.
       </div>
+      )}
     </div>
   );
 }
