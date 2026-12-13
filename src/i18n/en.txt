@@ -609,6 +609,70 @@ Mazzi aggiornati al ⇒ Decks updated on
 importa la lista completa giocata nel torneo indicato. ⇒ imports the full list played in the tournament shown.
 Controllo… ⇒ Checking…
 Controlla ora ⇒ Check now
+Meta: mazzi più giocati per formato ⇒ Meta: most played decks by format
+Tocca un mazzo per la sua pagina: carte, scontri, liste recenti e quanto ti manca dalla collezione. ⇒ Tap a deck for its page: cards, matchups, recent lists and what you're missing from your collection.
+Carico le statistiche del meta… ⇒ Loading meta statistics…
+Carico le statistiche… ⇒ Loading statistics…
+Statistiche non disponibili (sei offline?). ⇒ Statistics not available (are you offline?).
+Ultimi {0} giorni · {1} liste · {2} scontri in {3} tornei ⇒ Last {0} days · {1} lists · {2} matches in {3} tournaments
+(vittorie e scontri: ultimi {0} giorni) ⇒ (wins and matchups: last {0} days)
+📡 Radar ⇒ 📡 Radar
+In crescita ⇒ Rising
+In calo ⇒ Falling
+Quota degli ultimi 7 giorni rispetto ai 7 precedenti, in punti. ⇒ Share in the last 7 days compared with the 7 before, in points.
+Quota degli ultimi 7 giorni rispetto ai 7 precedenti, in punti ⇒ Share in the last 7 days compared with the 7 before, in points
+Quota stabile ⇒ Stable share
+del meta ⇒ of the meta
+Mostra tutti ({0}) ⇒ Show all ({0})
+Tabella scontri › ⇒ Matchup table ›
+Tabella scontri ⇒ Matchup table
+nessuna partita ⇒ no matches
+{0}–{1}% · {2} partite · pochi dati ⇒ {0}–{1}% · {2} matches · little data
+{0}–{1}% · {2} partite ⇒ {0}–{1}% · {2} matches
+{0} partite · pochi dati ⇒ {0} matches · little data
+Vittorie ⇒ Wins
+Quota del meta ⇒ Meta share
+{0} liste in {1} giorni ⇒ {0} lists in {1} days
+📦 Dalla tua collezione ⇒ 📦 From your collection
+Hai già tutte le {0} carte della lista! ⇒ You already own all {0} cards of the list!
+Hai {0} carte su {1}. Ti mancano {2} carte ⇒ You own {0} of {1} cards. You're missing {2} cards
+, circa ⇒ , about
+(+{0} senza prezzo) ⇒ (+{0} without price)
+(calcolo il prezzo…) ⇒ (calculating the price…)
+＋ Crea mazzo ⇒ ＋ Create deck
+Copia lista ⇒ Copy list
+Mancanti in wishlist ⇒ Missing to wishlist
+Lista copiata. ⇒ List copied.
+Non riesco a copiare: il browser non lo permette. ⇒ Can't copy: the browser doesn't allow it.
+{0} carte aggiunte alla wishlist. ⇒ {0} cards added to the wishlist.
+Carte non ancora caricate: riprova tra un attimo. ⇒ Cards not loaded yet: try again in a moment.
+Lista "media": le carte in ordine di quante liste le giocano, con le copie medie. Le terre vanno sistemate a mano. ⇒ "Average" list: cards ordered by how many lists play them, with the average copies. Adjust the lands by hand.
+Tutte ({0}) ⇒ All ({0})
+Creature ({0}) ⇒ Creatures ({0})
+Planeswalker ({0}) ⇒ Planeswalkers ({0})
+Istantanei ({0}) ⇒ Instants ({0})
+Stregonerie ({0}) ⇒ Sorceries ({0})
+Artefatti ({0}) ⇒ Artifacts ({0})
+Incantesimi ({0}) ⇒ Enchantments ({0})
+Terre ({0}) ⇒ Lands ({0})
+Curva di mana media ⇒ Average mana curve
+Carte non terra per costo, nella lista media del mazzo. ⇒ Nonland cards by cost, in the deck's average list.
+Quanto si gioca ogni carta ⇒ How often each card is played
+% = liste che la giocano · ×N = copie medie quando c'è ⇒ % = lists that play it · ×N = average copies when present
+Scontri ⇒ Matchups
+Migliori ⇒ Best
+Peggiori ⇒ Worst
+Tutti gli scontri ({0}) ⇒ All matchups ({0})
+Nascondi gli altri scontri ⇒ Hide the other matchups
+Ancora nessuno scontro registrato per questo mazzo negli ultimi {0} giorni. ⇒ No matches recorded for this deck in the last {0} days yet.
+Partite nei tornei degli ultimi {0} giorni (cartacei su melee.gg e top 8 dei Challenge MTGO), specchi esclusi. Con meno di {1} partite il numero è indicativo: guarda la barra. ⇒ Tournament matches from the last {0} days (paper on melee.gg and top 8 of MTGO Challenges), mirrors excluded. With fewer than {1} matches the number is only indicative: look at the bar.
+Liste recenti ⇒ Recent lists
+＋ Mazzo ⇒ ＋ Deck
+· {0} giocatori ⇒ · {0} players
+Questo mazzo non è più tra i più giocati in {0}. ⇒ This deck is no longer among the most played in {0}.
+{0} · % vittorie del mazzo in riga contro quello in colonna · ultimi {1} giorni, {2} scontri ⇒ {0} · win % of the row deck against the column deck · last {1} days, {2} matches
+Primi {0} ⇒ Top {0}
+Il numero piccolo è quante partite. Caselle sbiadite = meno di 5 partite, "–" = nessuna partita. Dati dai tornei cartacei su melee.gg e dalla top 8 dei Challenge MTGO, specchi esclusi. Tocca un mazzo per la sua pagina. ⇒ The small number is how many matches. Faded cells = fewer than 5 matches, "–" = no matches. Data from paper tournaments on melee.gg and the top 8 of MTGO Challenges, mirrors excluded. Tap a deck for its page.
 
 // ── Simulazione ──
 Risoluzione carte su Scryfall… ⇒ Resolving cards on Scryfall…

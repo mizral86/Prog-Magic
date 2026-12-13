@@ -29,6 +29,7 @@
 // Se una fonte manca o i dati sono troppo pochi, il formato tiene i dati di
 // prima: il file non viene mai svuotato.
 
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -39,6 +40,11 @@ if (!decksRoot || !formatsRoot) {
 }
 
 const OUT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../public/meta.json");
+// Statistiche complete di ogni formato (pagina archetipo, scontri, radar):
+// un file per formato, scaricato dall'app solo quando serve.
+const DETAILS_DIR = path.resolve(path.dirname(OUT), "meta");
+const DETAILS_TOP = 20; // archetipi con pagina dettagliata
+const MU_DAYS = 30; // finestra per vittorie e scontri (servono più partite)
 const TOP = 8; // archetipi mostrati per formato
 const MIN_DECKS = 30; // sotto questa soglia il formato non viene toccato
 
@@ -221,7 +227,16 @@ function loadTournaments(since) {
     }
     if (!Array.isArray(t.Decks) || t.Decks.length === 0) continue;
     const site = file.includes("mtgo.com") ? "mtgo" : "paper";
-    out.push({ date, site, info: t.Tournament ?? {}, decks: t.Decks, standings: t.Standings ?? [] });
+    out.push({
+      date,
+      site,
+      info: t.Tournament ?? {},
+      decks: t.Decks,
+      standings: t.Standings ?? [],
+      // Turni con gli scontri (chi ha battuto chi): completi nei tornei
+      // melee.gg, solo la top 8 nei Challenge MTGO.
+      rounds: Array.isArray(t.Rounds) ? t.Rounds : [],
+    });
   }
   return out;
 }
@@ -363,6 +378,169 @@ function buildFormat(key, tournaments, today, banned) {
   };
 }
 
+// --- Statistiche per la pagina archetipo -------------------------------------
+//
+// Per ogni formato: quota (e andamento ultimi 7 giorni contro i 7 prima),
+// vittorie e scontri tra archetipi (dai turni dei tornei, specchi esclusi),
+// quanto si gioca ogni carta (in main e side, con copie medie) e le liste
+// recenti con il piazzamento migliore.
+
+const round = (x, d = 3) => Math.round(x * 10 ** d) / 10 ** d;
+
+/** "2-1-0" → [2, 1]; null se non leggibile. */
+function gameScore(result) {
+  const m = String(result ?? "").match(/^(\d+)-(\d+)/);
+  return m ? [Number(m[1]), Number(m[2])] : null;
+}
+
+const BASICS = new Set(["Plains", "Island", "Swamp", "Mountain", "Forest", "Wastes"]);
+
+function cardStats(list, board, min, max, fmt) {
+  const n = list.length;
+  const m = new Map();
+  for (const { deck } of list) {
+    const seen = new Map();
+    for (const c of deck[board] ?? []) seen.set(c.CardName, (seen.get(c.CardName) ?? 0) + (c.Count ?? 0));
+    for (const [name, q] of seen) {
+      const v = m.get(name) ?? [0, 0];
+      v[0]++;
+      v[1] += q;
+      m.set(name, v);
+    }
+  }
+  return [...m.entries()]
+    .map(([name, [k, q]]) => {
+      const c = { n: name, p: round(k / n), a: round(q / k, 1) };
+      // Terra (dalle regole dei colori di MTGOFormatData): non è una "carta chiave".
+      if (fmt.lands.has(name) || BASICS.has(name) || name.startsWith("Snow-Covered ")) c.l = 1;
+      return c;
+    })
+    .filter((c) => c.p >= min)
+    .sort((a, b) => b.p - a.p || b.a - a.a || a.n.localeCompare(b.n))
+    .slice(0, max);
+}
+
+function buildDetails(key, tournaments, today, banned) {
+  const cfg = FORMATS[key];
+  const fmt = loadFormat(cfg.dir);
+  const iso = (days) => new Date(today.getTime() - days * 86400000).toISOString().slice(0, 10);
+  const since = iso(cfg.days);
+  const muSince = iso(Math.max(cfg.days, MU_DAYS));
+  const week = iso(7);
+  const twoWeeks = iso(14);
+
+  const byArch = new Map(); // liste nella finestra del formato
+  let total = 0;
+  let lastWeek = 0;
+  let prevWeek = 0;
+  const lastBy = new Map();
+  const prevBy = new Map();
+  const mu = new Map(); // archetipo → avversario → [vinte, giocate]
+  let matches = 0;
+  let events = 0;
+
+  for (const t of tournaments) {
+    if (formatOf(t) !== key || t.date < muSince) continue;
+    const players = new Map();
+    for (const deck of t.decks) {
+      const main = deck.Mainboard ?? [];
+      const side = deck.Sideboard ?? [];
+      if (main.length === 0) continue;
+      if (banned.size && [...main, ...side].some((c) => banned.has(c.CardName))) continue;
+      const name = detect(main, side, fmt);
+      if (name) players.set(deck.Player, name);
+      if (t.date < since) continue;
+      total++;
+      if (t.date >= week) lastWeek++;
+      else if (t.date >= twoWeeks) prevWeek++;
+      if (!name) continue;
+      if (t.date >= week) lastBy.set(name, (lastBy.get(name) ?? 0) + 1);
+      else if (t.date >= twoWeeks) prevBy.set(name, (prevBy.get(name) ?? 0) + 1);
+      if (!byArch.has(name)) byArch.set(name, []);
+      byArch.get(name).push({ deck, t });
+    }
+    let counted = false;
+    for (const r of t.rounds) {
+      for (const m of r.Matches ?? []) {
+        const a = players.get(m.Player1);
+        const b = players.get(m.Player2);
+        const g = gameScore(m.Result);
+        if (!a || !b || a === b || !g || g[0] === g[1]) continue;
+        const aWon = g[0] > g[1];
+        for (const [x, y, w] of [[a, b, aWon], [b, a, !aWon]]) {
+          if (!mu.has(x)) mu.set(x, new Map());
+          const v = mu.get(x).get(y) ?? [0, 0];
+          v[0] += w ? 1 : 0;
+          v[1]++;
+          mu.get(x).set(y, v);
+        }
+        matches++;
+        counted = true;
+      }
+    }
+    if (counted) events++;
+  }
+  if (total < MIN_DECKS) return null;
+
+  const top = [...byArch.entries()].sort((a, b) => b[1].length - a[1].length).slice(0, DETAILS_TOP);
+  const topNames = new Set(top.map(([n]) => n));
+  const archetypes = top.map(([name, list]) => {
+    const vs = mu.get(name) ?? new Map();
+    let wins = 0;
+    let games = 0;
+    for (const [w, n] of vs.values()) {
+      wins += w;
+      games += n;
+    }
+    // Scontri solo contro gli archetipi con pagina (gli altri sono pochi e sparsi).
+    const matchups = Object.fromEntries(
+      [...vs.entries()].filter(([opp]) => topNames.has(opp)).sort((a, b) => b[1][1] - a[1][1]),
+    );
+    const seen = new Set();
+    const recent = [...list]
+      .sort((a, b) => deckScore(b) - deckScore(a) || b.t.date.localeCompare(a.t.date))
+      .filter((e) => {
+        const k = `${e.deck.Player}|${e.t.info.Name}|${e.t.date}`;
+        if (seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      })
+      .slice(0, 5)
+      .map((e) => ({
+        player: e.deck.Player,
+        event: e.t.info.Name ?? "Torneo",
+        date: e.t.date,
+        result: resultLabel(e.deck, e.t),
+        players: e.t.decks.length,
+        online: e.t.site === "mtgo",
+        deck: deckText(e.deck),
+      }));
+    return {
+      name,
+      colors: deckColor(list[0].deck.Mainboard ?? [], list[0].deck.Sideboard ?? [], fmt),
+      lists: list.length,
+      share: round(list.length / total, 4),
+      shareLast: lastWeek ? round((lastBy.get(name) ?? 0) / lastWeek, 4) : null,
+      sharePrev: prevWeek ? round((prevBy.get(name) ?? 0) / prevWeek, 4) : null,
+      wins,
+      games,
+      matchups,
+      main: cardStats(list, "Mainboard", 0.03, 60, fmt),
+      side: cardStats(list, "Sideboard", 0.03, 30, fmt),
+      recent,
+    };
+  });
+
+  return {
+    days: cfg.days,
+    muDays: Math.max(cfg.days, MU_DAYS),
+    lists: total,
+    matches,
+    events,
+    archetypes,
+  };
+}
+
 // --- Commander da EDHREC --------------------------------------------------------
 
 async function buildCommander() {
@@ -423,6 +601,23 @@ for (const key of Object.keys(FORMATS)) {
   if (!f) {
     console.warn(`${key}: troppo poche liste, tengo i dati precedenti.`);
     continue;
+  }
+  // Statistiche dettagliate: file a parte; nel meta.json resta solo
+  // un'impronta, così l'app sa quando riscaricarlo.
+  try {
+    const det = buildDetails(key, tournaments, today, bannedSet(banned[key]));
+    if (det) {
+      const text = JSON.stringify(det) + "\n";
+      fs.mkdirSync(DETAILS_DIR, { recursive: true });
+      fs.writeFileSync(path.join(DETAILS_DIR, `${key}.json`), text);
+      f.details = crypto.createHash("sha1").update(text).digest("hex").slice(0, 10);
+      console.log(`   dettagli: ${det.archetypes.length} archetipi, ${det.matches} scontri in ${det.events} tornei`);
+    } else if (old.formats[key]?.details) {
+      f.details = old.formats[key].details;
+    }
+  } catch (err) {
+    console.warn(`${key}: statistiche non calcolate (${err.message}).`);
+    if (old.formats[key]?.details) f.details = old.formats[key].details;
   }
   formats[key] = f;
   changed.push(key);

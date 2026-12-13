@@ -6,7 +6,6 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { deckCoverUrl, FORMATS, Format, useDecks } from "../decks";
 import { deckStats } from "../deckStats";
 import { formatMoney } from "../prices";
-import { parseAndResolve } from "../deckIO";
 import { DeckEditor } from "../components/DeckEditor";
 import { MetaPanel } from "../components/MetaPanel";
 import { ManaSymbol } from "../components/ManaSymbol";
@@ -164,31 +163,7 @@ export default function DecksPage() {
         })
       )}
 
-      <MetaPanel
-        onCreateDeck={(name, format, deck) => {
-          const id = decks.create(name, format);
-          setSelected(id);
-          if (deck) {
-            parseAndResolve(deck)
-              .then(({ cards, unresolved }) => {
-                decks.replaceCards(id, cards);
-                // Le carte non trovate non spariscono in silenzio: le scriviamo
-                // nelle note del mazzo (scheda Info), da aggiungere a mano.
-                if (unresolved.length) {
-                  decks.setNotes(
-                    id,
-                    tr("Carte non trovate durante l'importazione:", "Cards not found during import:") +
-                      "\n" +
-                      unresolved.join("\n"),
-                  );
-                }
-              })
-              .catch(() => {
-                /* import fallito: resta il mazzo vuoto, l'utente riprova */
-              });
-          }
-        }}
-      />
+      <MetaPanel />
     </div>
   );
 }

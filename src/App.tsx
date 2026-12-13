@@ -10,6 +10,8 @@ const ScanPage = lazy(() => import("./pages/ScanPage"));
 const AccountPage = lazy(() => import("./pages/AccountPage"));
 const FriendsPage = lazy(() => import("./pages/FriendsPage"));
 const GroupsPage = lazy(() => import("./pages/GroupsPage"));
+const MetaArchetypePage = lazy(() => import("./pages/MetaArchetypePage"));
+const MetaMatchupsPage = lazy(() => import("./pages/MetaMatchupsPage"));
 
 export default function App() {
   return (
@@ -20,6 +22,8 @@ export default function App() {
         <Route path="/collezione" element={<CollectionPage />} />
         <Route path="/mazzi" element={<DecksPage />} />
         <Route path="/mazzi/:deckId" element={<DecksPage />} />
+        <Route path="/mazzi/meta/:format/:arch" element={<MetaArchetypePage />} />
+        <Route path="/mazzi/scontri/:format" element={<MetaMatchupsPage />} />
         <Route path="/simula" element={<SimulatorPage />} />
         <Route path="/gioca" element={<PlayPage />} />
         <Route path="/scansiona" element={<ScanPage />} />
