@@ -1766,3 +1766,32 @@ Atene ⇒ Athens
 Ginevra ⇒ Geneva
 Zurigo ⇒ Zurich
 Cerca con i filtri ⇒ Search with filters
+Scegli due mazzi e falli sfidare: partite giocate turno per turno oppure una stima veloce del matchup. ⇒ Pick two decks and make them fight: games played turn by turn or a quick matchup estimate.
+Scegli un mazzo ⇒ Choose a deck
+Scegli ⇒ Choose
+Cambia ⇒ Change
+📊 Stima veloce ⇒ 📊 Quick estimate
+In gioco per primo ⇒ On the play
+Simulazione in corso… ⇒ Simulating…
+Scegli i due mazzi ⇒ Choose the two decks
+Avvia simulazione ⇒ Start simulation
+Scegli entrambi i mazzi. ⇒ Choose both decks.
+{0} · {1} carte · {2} terre ⇒ {0} · {1} cards · {2} lands
+{0} carte · {1} terre ⇒ {0} cards · {1} lands
+{0} · {1} carte ⇒ {0} · {1} cards
+Stima pre-side ⇒ Pre-sideboard estimate
+Stima post-side ⇒ Post-sideboard estimate
+▲ {0}% per {1} dopo il side ⇒ ▲ {0}% for {1} after sideboarding
+▼ {0}% per {1} dopo il side ⇒ ▼ {0}% for {1} after sideboarding
+⚠️ È una stima, non una win-rate reale. ⇒ ⚠️ This is an estimate, not a real win rate.
+Confronta velocità e consistenza dei mazzi giocati da soli con le risposte che hanno sulla carta. Per le vittorie partita per partita usa Partite reali. ⇒ It compares the speed and consistency of each deck played alone with the answers it has on paper. For game-by-game wins use Real games.
+Partite reali ⇒ Real games
+{0} partite · {1} pareggi · {2} turni medi ⇒ {0} games · {1} draws · {2} average turns
+{0} partite · {1} turni medi ⇒ {0} games · {1} average turns
+Vittorie di ⇒ Wins of
+Inizia ⇒ Play
+Partita {0} · vince {1} · T{2} ⇒ Game {0} · {1} wins · T{2}
+Partita {0} · pareggio · T{1} ⇒ Game {0} · draw · T{1}
+Vince {0} al turno {1} · inizia {2} ⇒ {0} wins on turn {1} · {2} on the play
+Pareggio al turno {0} · inizia {1} ⇒ Draw on turn {0} · {1} on the play
+Turno {0} · ⇒ Turn {0} ·

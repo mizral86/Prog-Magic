@@ -12,6 +12,7 @@ import {
 } from "../sim/battle";
 import { CardInfo } from "../types";
 import { CardThumb } from "./CardThumb";
+import { WinRing } from "./WinRing";
 import { useAuth } from "../auth";
 import { isAdmin } from "../moderation";
 
@@ -124,7 +125,6 @@ function CopyLogButton(props: {
 
 export function BattleResultView({ result, nameA, nameB, lookup, listA, listB }: Props) {
   const a = Math.round(result.winRateA * 100);
-  const b = 100 - a;
   const [pick, setPick] = useState(0);
   useEffect(() => setPick(0), [result]);
   const scenarios = result.scenarios ?? [];
@@ -173,66 +173,51 @@ export function BattleResultView({ result, nameA, nameB, lookup, listA, listB }:
       ),
     );
 
-  return (
-    <div className="comparison">
-      <h2 style={{ marginTop: 0 }}>Win-rate simulata (partite interattive)</h2>
-      <div className="versus">
-        <div className="side">
-          <div className="pct" style={{ color: "var(--accent)" }}>
-            {a}%
-          </div>
-          <div style={{ fontSize: 13 }}>{nameA}</div>
-        </div>
-        <div className="vs">vs</div>
-        <div className="side">
-          <div className="pct" style={{ color: "var(--accent-2)" }}>
-            {b}%
-          </div>
-          <div style={{ fontSize: 13 }}>{nameB}</div>
-        </div>
-      </div>
-      <div className="prob-bar">
-        <div className="a" style={{ width: `${a}%` }} />
-        <div className="b" style={{ width: `${b}%` }} />
-      </div>
+  // Log come chat: le azioni di A a sinistra, quelle di B a destra.
+  const items = chatItems(lines, detailed);
+  const scenLabel = (sc: (typeof scenarios)[number], i: number) =>
+    sc.winner === "draw"
+      ? `Partita ${i + 1} · pareggio · T${sc.turns}`
+      : `Partita ${i + 1} · vince ${sc.winner} · T${sc.turns}`;
 
-      <div className="stat-cards" style={{ marginTop: 12 }}>
-        <div className="stat-card">
-          <div className="value" style={{ color: "var(--accent)" }}>
-            {result.winsA.toLocaleString(locale())}
-          </div>
-          <div className="label">Vinte da {nameA}</div>
-        </div>
-        <div className="stat-card">
-          <div className="value" style={{ color: "var(--accent-2)" }}>
-            {result.winsB.toLocaleString(locale())}
-          </div>
-          <div className="label">Vinte da {nameB}</div>
-        </div>
-        <div className="stat-card">
-          <div className="value">{result.games.toLocaleString(locale())}</div>
-          <div className="label">Partite giocate</div>
-        </div>
-        <div className="stat-card">
-          <div className="value">{result.avgTurns.toFixed(1)}</div>
-          <div className="label">Turni medi</div>
-        </div>
-      </div>
+  return (
+    <div className="comparison sim-result">
+      <h2 className="sim-h">Partite reali</h2>
+      <WinRing
+        pctA={a}
+        nameA={nameA}
+        nameB={nameB}
+        valueA={result.winsA.toLocaleString(locale())}
+        valueB={result.winsB.toLocaleString(locale())}
+        note={
+          result.draws > 0
+            ? `${result.games.toLocaleString(locale())} partite · ${result.draws.toLocaleString(locale())} pareggi · ${result.avgTurns.toFixed(1)} turni medi`
+            : `${result.games.toLocaleString(locale())} partite · ${result.avgTurns.toFixed(1)} turni medi`
+        }
+      />
 
       {pl && pl.aPlayGames + pl.aDrawGames > 0 && (
-        <div className="play-draw small">
-          <div>
-            <strong className="bl-a">{nameA}</strong> vince il{" "}
-            {pct(pl.aPlayWins, pl.aPlayGames)} quando inizia e il{" "}
-            {pct(pl.aDrawWins, pl.aDrawGames)} quando pesca.
+        <div className="sim-pd">
+          <div className="sim-pd-head small muted">
+            Vittorie di <strong className="bl-a">{nameA}</strong> contro{" "}
+            <strong className="bl-b">{nameB}</strong>
           </div>
-          <div>
-            <strong className="bl-b">{nameB}</strong> vince il{" "}
-            {pct(pl.aDrawGames - pl.aDrawWins, pl.aDrawGames)} quando inizia e
-            il {pct(pl.aPlayGames - pl.aPlayWins, pl.aPlayGames)} quando pesca.
-          </div>
+          {(
+            [
+              ["Inizia", pl.aPlayWins, pl.aPlayGames],
+              ["Pesca", pl.aDrawWins, pl.aDrawGames],
+            ] as const
+          ).map(([label, w, g]) => (
+            <div key={label} className="sim-pd-row">
+              <span>{label}</span>
+              <div className="sim-bar">
+                <div style={{ width: `${g > 0 ? (w / g) * 100 : 50}%` }} />
+              </div>
+              <b>{pct(w, g)}</b>
+            </div>
+          ))}
           {playEdge === "noise" && (
-            <div className="muted">
+            <div className="muted small">
               Qui la differenza tra iniziare e pescare è così piccola da
               rientrare nel caso: con un mazzo molto più forte dell'altro chi
               inizia conta poco.
@@ -241,65 +226,138 @@ export function BattleResultView({ result, nameA, nameB, lookup, listA, listB }:
         </div>
       )}
 
-      <div className="panel scen-box">
-        <h3 className="stat-title">Partite di esempio</h3>
-        <p className="muted small" style={{ margin: "0 0 8px" }}>
-          Tre partite tipiche, vinte in proporzione alla win-rate e di durata
-          vicina alla media. Turno per turno, i due mazzi si rispondono.
+      <h3 className="sim-h sim-h3">Partite di esempio</h3>
+      {scenarios.length > 0 && (
+        <div className="sim-chips" role="tablist" aria-label="Partita di esempio">
+          {scenarios.map((sc, i) => (
+            <button
+              key={i}
+              type="button"
+              role="tab"
+              aria-selected={i === pick}
+              className={i === pick ? "on" : ""}
+              onClick={() => setPick(i)}
+            >
+              {scenLabel(sc, i)}
+            </button>
+          ))}
+        </div>
+      )}
+      {scen && (
+        <p className="muted small" style={{ margin: "0 0 6px" }}>
+          {scen.winner === "draw"
+            ? `Pareggio al turno ${scen.turns} · inizia ${nameOf(scen.onPlay)}`
+            : `Vince ${nameOf(scen.winner)} al turno ${scen.turns} · inizia ${nameOf(scen.onPlay)}`}
         </p>
-        {scenarios.length > 0 && (
-          <select
-            className="scen-select"
-            value={pick}
-            onChange={(e) => setPick(Number(e.target.value))}
-            aria-label="Partita di esempio"
-          >
-            {scenarios.map((sc, i) => (
-              <option key={i} value={i}>
-                {`Partita ${i + 1}: ${
-                  sc.winner === "draw"
-                    ? "pareggio"
-                    : `vince ${nameOf(sc.winner)}`
-                } al turno ${sc.turns} · inizia ${nameOf(sc.onPlay)}`}
-              </option>
-            ))}
-          </select>
-        )}
-        <label className="bl-detail-toggle small">
-          <input
-            type="checkbox"
-            checked={detailed}
-            onChange={(e) => toggleDetailed(e.target.checked)}
-          />
-          Log dettagliato (tutte le fasi del turno)
-        </label>
-        <div className="battle-log">
-          {lines.map((line, i) => (
-            <Fragment key={i}>
-              {line.phase &&
-                line.phase !== lines[i - 1]?.phase &&
-                (detailed || NEWS_PHASES.has(line.phase)) && (
-                  <div className={`bl-phase bl-ph-${line.phase}`}>
-                    {PHASE_LABEL[line.phase]}
-                  </div>
-                )}
-              <div
-                className={`bl-line${line.head ? " bl-head" : ""}${line.extra ? " bl-extra" : ""}`}
-              >
-                <span className="bl-text">{render(line.text)}</span>
-                {line.cards && line.cards.length > 0 && (
-                  <span className="bl-thumbs">
-                    {line.cards.map((n, j) => (
-                      <CardThumb key={j} name={n} lookup={lookup} size={30} />
-                    ))}
+      )}
+      <label className="bl-detail-toggle small">
+        <input
+          type="checkbox"
+          checked={detailed}
+          onChange={(e) => toggleDetailed(e.target.checked)}
+        />
+        Log dettagliato (tutte le fasi del turno)
+      </label>
+      <div className="sim-chat">
+        {items.map((it, i) => {
+          if (it.kind === "turn")
+            return (
+              <div key={i} className="sim-turn">
+                <span>
+                  {`Turno ${it.n} · `}
+                  {it.who ? <strong className={it.who === "A" ? "bl-a" : "bl-b"}>{nameOf(it.who)}</strong> : null}
+                </span>
+                {it.lifeA !== undefined && (
+                  <span className="sim-life" title="Punti vita">
+                    <b className="bl-a">{it.lifeA}</b> ❤ <b className="bl-b">{it.lifeB}</b>
                   </span>
                 )}
               </div>
-            </Fragment>
-          ))}
-        </div>
-        <CopyLogButton result={result} nameA={nameA} nameB={nameB} listA={listA} listB={listB} />
+            );
+          if (it.kind === "phase")
+            return (
+              <div key={i} className={`sim-phase bl-ph-${it.phase}`}>
+                {PHASE_LABEL[it.phase]}
+              </div>
+            );
+          if (it.kind === "note")
+            return (
+              <div key={i} className="sim-note">
+                {render(it.text)}
+              </div>
+            );
+          return (
+            <div
+              key={i}
+              className={`sim-bub ${it.side === "A" ? "a" : it.side === "B" ? "b" : "n"}${it.extra ? " extra" : ""}`}
+            >
+              <div>{render(it.text)}</div>
+              {it.cards && it.cards.length > 0 && (
+                <div className="sim-thumbs">
+                  {it.cards.map((n, j) => (
+                    <CardThumb key={j} name={n} lookup={lookup} size={34} />
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
       </div>
+      <CopyLogButton result={result} nameA={nameA} nameB={nameB} listA={listA} listB={listB} />
     </div>
   );
+}
+
+type ChatItem =
+  | { kind: "turn"; n: number; who?: "A" | "B"; lifeA?: number; lifeB?: number }
+  | { kind: "phase"; phase: PhaseId }
+  | { kind: "note"; text: string }
+  | { kind: "line"; side: "A" | "B" | "N"; text: string; cards?: string[]; extra?: boolean };
+
+const TURN_RE = /^Turno (\d+) · (⟦A⟧|⟦B⟧) \(vita (-?\d+), avversario (-?\d+)\)/;
+
+// Divide il log in turni (con i punti vita), etichette di fase e "fumetti"
+// assegnati al giocatore che agisce: chi apre la riga, altrimenti l'unico
+// nominato, altrimenti chi è di turno.
+function chatItems(lines: BattleLogLine[], detailed: boolean): ChatItem[] {
+  const out: ChatItem[] = [];
+  let active: "A" | "B" | undefined;
+  let phase: PhaseId | undefined;
+  for (const l of lines) {
+    if (l.head) {
+      const m = l.text.match(TURN_RE);
+      phase = undefined;
+      if (m) {
+        const who = m[2] === TOKEN_A ? "A" : "B";
+        const me = Number(m[3]);
+        const opp = Number(m[4]);
+        active = who;
+        out.push({
+          kind: "turn",
+          n: Number(m[1]),
+          who,
+          lifeA: who === "A" ? me : opp,
+          lifeB: who === "A" ? opp : me,
+        });
+      } else out.push({ kind: "note", text: l.text });
+      continue;
+    }
+    if (l.phase && l.phase !== phase && (detailed || NEWS_PHASES.has(l.phase)))
+      out.push({ kind: "phase", phase: l.phase });
+    phase = l.phase;
+    const t = l.text.trimStart();
+    const hasA = t.includes(TOKEN_A);
+    const hasB = t.includes(TOKEN_B);
+    const side: "A" | "B" | "N" = t.startsWith(TOKEN_A)
+      ? "A"
+      : t.startsWith(TOKEN_B)
+        ? "B"
+        : hasA !== hasB
+          ? hasA
+            ? "A"
+            : "B"
+          : (active ?? "N");
+    out.push({ kind: "line", side, text: l.text, cards: l.cards, extra: l.extra });
+  }
+  return out;
 }
