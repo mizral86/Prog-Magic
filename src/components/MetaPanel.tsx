@@ -202,6 +202,21 @@ function MetaOverview({ format, data }: { format: Format; data: MetaDetails }) {
         {data.muDays !== data.days ? ` (vittorie e scontri: ultimi ${data.muDays} giorni)` : ""}
       </p>
 
+      <button
+        type="button"
+        className="meta-matrix-btn"
+        onClick={() => navigate(`/mazzi/scontri/${format}`)}
+      >
+        <span aria-hidden="true">⚔️</span>
+        <span className="mmb-text">
+          <b>Tabella scontri</b>
+          <span className="muted small">Chi batte chi tra i mazzi più giocati</span>
+        </span>
+        <span className="mar-chev" aria-hidden="true">
+          ›
+        </span>
+      </button>
+
       {(up.length > 0 || down.length > 0) && (
         <div className="meta-radar">
           <div className="meta-radar-title">📡 Radar</div>

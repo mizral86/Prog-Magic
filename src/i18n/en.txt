@@ -626,6 +626,8 @@ del meta ⇒ of the meta
 Mostra tutti ({0}) ⇒ Show all ({0})
 Tabella scontri › ⇒ Matchup table ›
 Tabella scontri ⇒ Matchup table
+Chi batte chi tra i mazzi più giocati ⇒ Who beats whom among the most played decks
+⚔️ Tabella di tutti gli scontri › ⇒ ⚔️ Table of all matchups ›
 nessuna partita ⇒ no matches
 {0}–{1}% · {2} partite · pochi dati ⇒ {0}–{1}% · {2} matches · little data
 {0}–{1}% · {2} partite ⇒ {0}–{1}% · {2} matches

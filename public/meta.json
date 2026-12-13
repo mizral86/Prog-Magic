@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-13T11:57",
+ "updated": "2026-12-13T13:06",
  "updatedLabel": "13 dicembre 2026",
  "formats": {
   "standard": {
@@ -54,7 +54,7 @@
      "deck": "1 Captain Marvel, Earth's Protector\n4 Consult the Star Charts\n4 Countersculpt\n4 Day of Judgment\n4 Deserted Beach\n4 Floodfarm Verge\n1 Fountainport\n4 Get Lost\n4 Hallowed Fountain\n3 Island\n3 Jace's Machinations\n2 Meticulous Archive\n3 No More Lies\n3 Petrified Hamlet\n1 Pinnacle Starcage\n2 Plains\n1 Restless Anchorage\n4 Seam Rip\n2 Spell Snare\n4 The Theorist, Jace Beleren\n2 Theorist's Sanctum\nSideboard\n1 Captain Marvel, Earth's Protector\n1 Emeritus of Ideation\n1 Erode\n1 Negate\n2 Rest in Peace\n1 Settle the Wreckage\n1 Spell Snare\n3 Sphinx of False Conclusions\n1 Three Steps Ahead\n2 Torpor Orb\n1 Wan Shi Tong, Librarian"
     }
    ],
-   "details": "179494bac7"
+   "details": "a8fe708b92"
   },
   "pioneer": {
    "source": "MTGO e tornei cartacei (melee.gg), ultimi 30 giorni · 581 liste",
@@ -108,7 +108,7 @@
      "deck": "4 Adarkar Wastes\n3 Blast Zone\n3 Cleansing Nova\n4 Consult the Star Charts\n4 Coveted Falcon\n4 Deserted Beach\n1 Dovin's Veto\n1 Eiganjo, Seat of the Empire\n2 Erode\n4 Get Lost\n4 Hallowed Fountain\n4 Impulse\n2 Island\n3 March of Otherworldly Light\n2 Memory Deluge\n4 Nine Lives\n1 Otawara, Soaring City\n2 Petrified Hamlet\n2 Plains\n2 Seachrome Coast\n4 Stock Up\nSideboard\n1 Dovin's Veto\n3 Knockout Blow\n4 Leyline of Sanctity\n2 Pithing Needle\n2 Rest in Peace\n3 Silence"
     }
    ],
-   "details": "d5ca4a7665"
+   "details": "899ec97d9a"
   },
   "modern": {
    "source": "MTGO e tornei cartacei (melee.gg), ultimi 30 giorni · 1996 liste",
@@ -162,7 +162,7 @@
      "deck": "1 Breeding Pool\n1 Colossal Skyturtle\n1 Commercial District\n4 Endurance\n4 Force of Negation\n1 Forest\n3 Generous Ent\n1 Hedge Maze\n1 Island\n3 Living End\n4 Misty Rainforest\n4 Oliphaunt\n1 Sacred Foundry\n4 Seasoned Cryomancer\n4 Shardless Agent\n1 Sink into Stupor\n1 Steam Vents\n1 Stomping Ground\n3 Street Wraith\n2 Striped Riverwinder\n4 Subtlety\n1 Temple Garden\n1 Thundering Falls\n1 Valakut Awakening\n4 Violent Outburst\n4 Wistfulness\nSideboard\n1 Brotherhood's End\n3 Clarion Conqueror\n3 Force of Vigor\n2 Inevitable Betrayal\n4 Mystical Dispute\n2 Teferi, Time Raveler"
     }
    ],
-   "details": "c168a80841"
+   "details": "36847ecdf5"
   },
   "pauper": {
    "source": "MTGO e tornei cartacei (melee.gg), ultimi 30 giorni · 3636 liste",
@@ -216,7 +216,7 @@
      "deck": "4 Goblin Anarchomancer\n2 First Day of Class\n4 Sandstone Needle\n2 Big Score\n3 Reckless Impulse\n4 Twinned Vision\n4 Hickory Woodlot\n2 Seize the Storm\n3 Crossover Collaboration\n4 Desperate Ritual\n5 Snow-Covered Mountain\n4 Thornscape Familiar\n1 Bitter Reunion\n2 Wrenn's Resolve\n4 Seething Song\n4 Geothermal Crevice\n4 Manamorphose\n4 Glimpse the Impossible\nSideboard\n1 Origin of Metalbending\n1 Gruul Turf\n3 Pyroblast\n4 Red Elemental Blast\n2 Weather the Storm\n1 Firebending Lesson\n1 Abandon Attachments\n1 It'll Quench Ya!\n1 Flaring Pain"
     }
    ],
-   "details": "cfb027e9a3"
+   "details": "eb1b4c7680"
   },
   "legacy": {
    "source": "MTGO e tornei cartacei (melee.gg), ultimi 30 giorni · 3666 liste",
@@ -270,7 +270,7 @@
      "deck": "4 Ancient Tomb\n4 Atraxa, Grand Unifier\n4 Brainstorm\n1 Chrome Mox\n1 City of Traitors\n2 Emrakul, the Aeons Torn\n1 Flooded Strand\n2 Flusterstorm\n4 Force of Will\n2 Island\n4 Lotus Petal\n1 Misty Rainforest\n1 Mountain\n1 Omniscience\n1 Polluted Delta\n3 Ponder\n1 Prismari Charm\n1 Raph & Mikey, Troublemakers\n4 Scalding Tarn\n4 Show and Tell\n4 Sneak Attack\n2 Spell Pierce\n4 Stock Up\n1 Thundering Falls\n3 Volcanic Island\nSideboard\n1 Abrade\n1 Blood Moon\n1 Brotherhood's End\n2 Consign to Memory\n1 Fury\n2 Ghost Vacuum\n3 Hexing Squelcher\n1 Mindbreak Trap\n2 Pyroblast\n1 Pyroclasm"
     }
    ],
-   "details": "b2cb4d9c62"
+   "details": "82b675abc1"
   },
   "vintage": {
    "source": "MTGO e tornei cartacei (melee.gg), ultimi 30 giorni · 1171 liste",
@@ -324,7 +324,7 @@
      "deck": "1 Ancestral Recall\n1 Black Lotus\n1 Demonic Tutor\n1 Dress Down\n2 Flame of Anor\n1 Flooded Strand\n2 Force of Negation\n4 Force of Will\n1 Forth Eorlingas!\n1 Gitaxian Probe\n1 Island\n1 Lórien Revealed\n1 Mana Crypt\n1 Mana Vault\n1 Mental Misstep\n1 Meticulous Archive\n2 Misty Rainforest\n1 Mox Emerald\n1 Mox Jet\n1 Mox Opal\n1 Mox Pearl\n1 Mox Ruby\n1 Mox Sapphire\n4 Paradoxical Outcome\n1 Pithing Needle\n1 Polluted Delta\n1 Pyroblast\n1 Scalding Tarn\n1 Snapcaster Mage\n1 Sol Ring\n1 Soul-Guide Lantern\n4 Stock Up\n2 Swords to Plowshares\n4 Thundertrap Trainer\n1 Time Walk\n1 Tolarian Academy\n2 Tundra\n1 Underground Sea\n1 Urza's Saga\n1 Vexing Bauble\n3 Volcanic Island\nSideboard\n1 Consign to Memory\n1 Containment Priest\n1 Force of Negation\n1 Hexing Squelcher\n1 Lurrus of the Dream-Den\n2 Null Rod\n1 Overencumbered\n1 Pithing Needle\n2 Pyroblast\n1 Seal of Cleansing\n1 Suplex\n2 Swords to Plowshares"
     }
    ],
-   "details": "d6270e6776"
+   "details": "c5c4d36b14"
   },
   "commander": {
    "source": "EDHREC, comandanti più usati nell'ultimo mese",
