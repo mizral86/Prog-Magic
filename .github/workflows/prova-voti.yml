@@ -2,7 +2,7 @@ name: Prova voti Limited (temporaneo)
 on:
   push:
     branches: [claude/project-thread-65477k]
-    paths: [scripts/update-limited-ratings.mjs, .github/workflows/prova-voti.yml]
+    paths: [scripts/probe-17lands.mjs, .github/workflows/prova-voti.yml]
 jobs:
   prova:
     runs-on: ubuntu-latest
@@ -11,8 +11,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - run: node scripts/update-limited-ratings.mjs
-      - uses: actions/upload-artifact@v4
-        with:
-          name: voti
-          path: public/limited-ratings
+      - run: node scripts/probe-17lands.mjs
