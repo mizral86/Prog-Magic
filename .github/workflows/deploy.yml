@@ -46,16 +46,22 @@ jobs:
         # Se un sito non risponde restano gli eventi di prima: non blocca il resto.
         continue-on-error: true
         run: node scripts/update-events.mjs
+      - name: Aggiorna i voti delle carte per Draft e Sealed (17lands)
+        # Ricalcola solo le edizioni con un file nuovo di 17lands (di solito
+        # una volta a settimana). Se 17lands non risponde restano i voti di prima.
+        continue-on-error: true
+        timeout-minutes: 90
+        run: node scripts/update-limited-ratings.mjs
       - id: commit
         name: Salva se sono cambiati
         run: |
-          if git diff --quiet -- public/meta.json public/meta public/events.json && [ -z "$(git status --porcelain -- public/meta)" ]; then
-            echo "Nessuna novità nei mazzi del meta né negli eventi."
+          if git diff --quiet -- public/meta.json public/meta public/events.json && [ -z "$(git status --porcelain -- public/meta public/limited-ratings)" ]; then
+            echo "Nessuna novità nei mazzi del meta, negli eventi o nei voti Limited."
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
             git config user.name "github-actions[bot]"
             git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
-            git add public/meta.json public/meta public/events.json
+            git add public/meta.json public/meta public/events.json public/limited-ratings
             git commit -m "Mazzi del meta ed eventi aggiornati ($(date -u +%Y-%m-%d))"
             git push
             echo "changed=true" >> "$GITHUB_OUTPUT"

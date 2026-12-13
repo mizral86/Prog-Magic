@@ -41,6 +41,7 @@ import {
 } from "../limited";
 import { Color } from "../types";
 import { DraftBoard } from "./Limited";
+import { takePickLog } from "../limitedRatings";
 import UserAvatar from "./UserAvatar";
 
 const EMPTY_LANDS: BasicCounts = { W: 0, U: 0, B: 0, R: 0, G: 0 };
@@ -176,6 +177,7 @@ export function HostDraft({
         cards: next.st!.picks[0],
         deck: [],
         lands: EMPTY_LANDS,
+        review: takePickLog(h.id),
       };
       savePool(p);
       onDone(p);
@@ -310,6 +312,8 @@ export function HostDraft({
         round={st.round}
         pick={st.pick}
         packSize={st.packSize}
+        setCode={h.set.code}
+        logId={h.id}
         pack={st.hands[0] ?? []}
         mine={mine}
         seats={boardSeats(h.seats, view, 0, online)}
@@ -393,6 +397,7 @@ export function GuestDraft({
       cards,
       deck: [],
       lands: EMPTY_LANDS,
+      review: takePickLog(id),
     };
     savePool(p);
     onDone(p);
@@ -519,6 +524,8 @@ export function GuestDraft({
         round={view.round}
         pick={view.pick}
         packSize={view.packSize}
+        setCode={view.set.code}
+        logId={id}
         pack={pack}
         mine={mine}
         seats={boardSeats(view.seats, view, seat, online)}

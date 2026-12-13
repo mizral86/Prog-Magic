@@ -9,11 +9,12 @@
 //   3 non comuni, 1 rara/mitica (la terra base non si conta).
 // Le probabilità delle rarità sono quelle pubblicate da Wizards, arrotondate.
 //
-// I bot del draft scelgono con un punteggio semplice: forza della carta
-// (rarità, rimozioni, creature efficienti) + quanto è nei colori che stanno
-// già prendendo. Tutto resta in questo browser (chiavi "mm.*", non sincronizzate).
+// I bot del draft scelgono con un punteggio: forza della carta (il voto di
+// 17lands quando c'è, src/limitedRatings.ts, altrimenti una stima da rarità,
+// rimozioni, creature efficienti) + quanto è nei colori che stanno già prendendo. Tutto resta in questo browser (chiavi "mm.*", non sincronizzate).
 
 import { Color, COLORS } from "./types";
+import { loadRatings, PickNote, statsOf } from "./limitedRatings";
 
 const SEARCH_URL = "https://api.scryfall.com/cards/search";
 
@@ -242,6 +243,14 @@ export function loadSetPool(set: LimitedSet): Promise<SetPool> {
       raw = raw.concat(await searchAll(`e:${set.code} t:basic`).catch(() => []));
     }
     const cards = raw.map(toLCard);
+    // Voti veri da 17lands (se l'edizione li ha): li usano bot e consigli.
+    const ratings = await loadRatings(set.code);
+    const f = ratings?.formats.draft ?? ratings?.formats.sealed;
+    if (f)
+      for (const c of cards) {
+        const st = statsOf(f, c.name);
+        if (st?.s != null && !c.isBasic) c.score = st.s;
+      }
     const pool: SetPool = { set, common: [], uncommon: [], rare: [], mythic: [], lands: [], basics: [] };
     const playEra = isPlayBoosterEra(set);
     for (const c of cards) {
@@ -592,6 +601,8 @@ export interface SavedPool {
   lands: BasicCounts;
   /** Mazzo creato in Mazzi da questo pool. */
   deckId?: string;
+  /** Le tue scelte del draft con il consiglio di quel momento (revisione). */
+  review?: PickNote[];
 }
 
 const POOLS_KEY = "mm.limited.pools.v1";
