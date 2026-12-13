@@ -42,6 +42,8 @@ import {
   suggestLands,
 } from "../limited";
 import { IconDraftBot, IconDraftFriends, IconSealed } from "./PlayModeIcons";
+import { CardStatsPanel, DeckGrade, GradeBadge, gradeFor, GradesToggle, PickReview, TierList } from "./LimitedGrades";
+import { formatOf, FormatRatings, notePick, RatingFormat, SetRatings, statsOf, takePickLog, useGradesOn, useRatings } from "../limitedRatings";
 
 type View =
   | { k: "menu" }
@@ -49,7 +51,8 @@ type View =
   | { k: "guest"; id: string; host: string }
   | { k: "sealed"; pool: SetPool; packs: PackCard[][] }
   | { k: "draft"; st: DraftState }
-  | { k: "build"; pool: SavedPool };
+  | { k: "build"; pool: SavedPool }
+  | { k: "tier"; set: LimitedSet };
 
 const SET_KEY = "mm.limited.set";
 const TIMER_KEY = "mm.limited.timer";
@@ -93,6 +96,7 @@ export function Limited({ join }: { join?: { id: string; host: string } | null }
         />
       )}
       {view.k === "build" && <Build pool={view.pool} onExit={() => setView({ k: "menu" })} />}
+      {view.k === "tier" && <TierView set={view.set} onExit={() => setView({ k: "menu" })} />}
       {view.k === "host" && (
         <HostDraft
           set={view.set}
@@ -124,6 +128,8 @@ function CardImg({
   onZoom,
   reveal,
   badge,
+  grade,
+  best,
 }: {
   c: PackCard;
   sel?: boolean;
@@ -133,6 +139,10 @@ function CardImg({
   /** Ritardo (ms) dell'animazione di apertura. */
   reveal?: number;
   badge?: string;
+  /** Voto da mostrare nell'angolo (se i voti sono accesi). */
+  grade?: { g: string; est: boolean };
+  /** Carta consigliata. */
+  best?: boolean;
 }) {
   const press = useRef<number | null>(null);
   const long = useRef(false);
@@ -152,7 +162,7 @@ function CardImg({
   return (
     <button
       type="button"
-      className={`lim-card${sel ? " sel" : ""}${dim ? " dim" : ""}${c.foil ? " foil" : ""}${
+      className={`lim-card${sel ? " sel" : ""}${best ? " best" : ""}${dim ? " dim" : ""}${c.foil ? " foil" : ""}${
         big ? ` lim-${c.rarity}` : ""
       }${reveal != null ? " reveal" : ""}`}
       style={reveal != null ? { animationDelay: `${reveal}ms` } : undefined}
@@ -181,15 +191,35 @@ function CardImg({
         </span>
       )}
       {badge && <span className="lim-badge">{badge}</span>}
+      {grade && (
+        <span className="lim-card-g">
+          <GradeBadge g={grade.g} est={grade.est} />
+        </span>
+      )}
+      {best && <span className="lim-best-tag">★ {tr("consigliata", "suggested")}</span>}
     </button>
   );
 }
 
-function Zoom({ c, onClose, action }: { c: PackCard; onClose: () => void; action?: { label: string; run: () => void } }) {
+function Zoom({
+  c,
+  onClose,
+  action,
+  info,
+}: {
+  c: PackCard;
+  onClose: () => void;
+  action?: { label: string; run: () => void };
+  /** Voto e numeri della carta, sotto l'immagine. */
+  info?: { ratings: SetRatings | null; fmt: RatingFormat };
+}) {
+  const on = useGradesOn();
+  const withInfo = !!info && on && !c.isBasic;
   return (
     <div className="card-zoom" role="dialog" aria-label={c.name} onClick={onClose}>
-      <div className="card-zoom-box">
+      <div className={`card-zoom-box${withInfo ? " lim-zoom-info" : ""}`}>
         <img className="card-face-img" src={largeImg(c) ?? c.img} alt={c.name} draggable={false} />
+        {withInfo && <CardStatsPanel c={c} ratings={info.ratings} fmt={info.fmt} />}
       </div>
       <button type="button" className="card-zoom-close" onClick={onClose} aria-label="Chiudi">
         ✕
@@ -197,7 +227,7 @@ function Zoom({ c, onClose, action }: { c: PackCard; onClose: () => void; action
       {action && (
         <button
           type="button"
-          className="primary lim-zoom-action"
+          className={`primary lim-zoom-action${withInfo ? " with-info" : ""}`}
           onClick={(e) => {
             e.stopPropagation();
             action.run();
@@ -365,6 +395,14 @@ function Menu({ go }: { go: (v: View) => void }) {
           )}
         </span>
       </label>
+      <button type="button" className="lim-tier-btn" disabled={!set} onClick={() => set && go({ k: "tier", set })}>
+        <span className="lim-g lim-g-A">A+</span>
+        <span>
+          <strong>{tr("Classifica carte", "Card rankings")}</strong>
+          <span className="muted small">{tr("I voti di ogni carta dell'edizione per Draft e Sealed", "Grades for every card in the set, Draft and Sealed")}</span>
+        </span>
+        <span className="lim-chev">›</span>
+      </button>
 
       <div className="lim-modes">
         <button type="button" className="lim-mode panel" disabled={!set || !!busy} onClick={() => start("sealed")}>
@@ -473,6 +511,10 @@ function Sealed({
   const [shaking, setShaking] = useState(false);
   const [zoom, setZoom] = useState<PackCard | null>(null);
   const [all, setAll] = useState(false);
+  const ratings = useRatings(pool.set.code);
+  const gradesOn = useGradesOn();
+  const sf = formatOf(ratings, "sealed")?.data;
+  const gOf = (c: PackCard) => (gradesOn ? gradeFor(sf, c) : undefined);
   const current = opened > 0 ? packs[opened - 1] : null;
   const total = packs.slice(0, opened).reduce((s, p) => s + p.length, 0);
   const best = current
@@ -513,6 +555,7 @@ function Sealed({
         </button>
         <strong>Sealed · {pool.set.name}</strong>
       </div>
+      <GradesToggle ratings={ratings} fmt="sealed" />
       <div className="lim-progress">
         <span>
           {tr("Busta", "Pack")} <strong>{Math.max(1, opened)}</strong> {tr("di", "of")} {packs.length}
@@ -567,6 +610,7 @@ function Sealed({
                 c={c}
                 reveal={i * 70}
                 badge={badgeOf(c)}
+                grade={gOf(c)}
                 onClick={() => setZoom(c)}
                 onZoom={() => setZoom(c)}
               />
@@ -580,7 +624,7 @@ function Sealed({
             .flat()
             .sort((a, b) => rank(b) - rank(a) || a.cmc - b.cmc)
             .map((c) => (
-              <CardImg key={c.uid} c={c} badge={badgeOf(c)} onClick={() => setZoom(c)} onZoom={() => setZoom(c)} />
+              <CardImg key={c.uid} c={c} badge={badgeOf(c)} grade={gOf(c)} onClick={() => setZoom(c)} onZoom={() => setZoom(c)} />
             ))}
         </div>
       )}
@@ -616,7 +660,7 @@ function Sealed({
         )}
       </div>
 
-      {zoom && <Zoom c={zoom} onClose={() => setZoom(null)} />}
+      {zoom && <Zoom c={zoom} onClose={() => setZoom(null)} info={{ ratings, fmt: "sealed" }} />}
     </>
   );
 }
@@ -655,6 +699,7 @@ function Draft({
         cards: next.picks[0],
         deck: [],
         lands: EMPTY_LANDS,
+        review: takePickLog(next.id),
       };
       savePool(p);
       onDone(p);
@@ -688,6 +733,8 @@ function Draft({
       round={st.round}
       pick={st.pick}
       packSize={st.packSize}
+      setCode={st.set.code}
+      logId={st.id}
       pack={pack}
       mine={mine}
       seats={Array.from({ length: SEATS }, (_, s) => ({
@@ -731,6 +778,8 @@ export function DraftBoard({
   round,
   pick,
   packSize,
+  setCode,
+  logId,
   pack,
   mine,
   seats,
@@ -744,6 +793,9 @@ export function DraftBoard({
   round: number;
   pick: number;
   packSize: number;
+  /** Edizione (per i voti) e id del draft (per la revisione delle scelte). */
+  setCode: string;
+  logId: string;
   pack: PackCard[];
   mine: PackCard[];
   seats: BoardSeat[];
@@ -766,8 +818,18 @@ export function DraftBoard({
     head.current?.scrollIntoView({ block: "start", behavior: "smooth" });
   }, [round, pick]);
 
+  const ratings = useRatings(setCode);
+  const gradesOn = useGradesOn();
+  const df = formatOf(ratings, "draft")?.data;
+  const gOf = (c: PackCard) => (gradesOn ? gradeFor(df, c) : undefined);
+  const best = pack.length ? bestFor(pack, mine) : -1;
+  const bestCard = best >= 0 ? pack[best] : null;
+
   function choose(i: number) {
     if (locked) return;
+    const c = pack[i];
+    if (c && bestCard)
+      notePick(logId, { r: round, p: pick, name: c.name, best: bestCard.name, s: c.score, bs: bestCard.score });
     setSel(null);
     setZoom(null);
     onChoose(i);
@@ -815,6 +877,9 @@ export function DraftBoard({
         <span className="lim-pass">{leftDir ? tr("si passa a sinistra ←", "passing left ←") : tr("si passa a destra →", "passing right →")}</span>
       </div>
 
+      <GradesToggle ratings={ratings} fmt="draft" />
+      {gradesOn && bestCard && !locked && <BestHint c={bestCard} mine={mine} f={df} />}
+
       {open && (
         <div className="lim-hint">
           💡 {tr("Sembra libero il", "Looks open:")} <ManaSymbol sym={open} size={15} />{" "}
@@ -831,6 +896,8 @@ export function DraftBoard({
             c={c}
             sel={sel === i}
             badge={c.foil ? "FOIL" : undefined}
+            grade={gOf(c)}
+            best={gradesOn && i === best && !locked}
             onClick={() => (locked || sel === i ? setZoom(c) : setSel(i))}
             onZoom={() => {
               if (!locked) setSel(i);
@@ -860,7 +927,7 @@ export function DraftBoard({
         {mine.length > 0 && (
           <div className={showPicks ? "lim-grid lim-grid4" : "lim-picks-row"}>
             {(showPicks ? mine.slice().sort((a, b) => a.cmc - b.cmc) : mine.slice().reverse()).map((c) => (
-              <CardImg key={c.uid} c={c} onClick={() => setZoom(c)} onZoom={() => setZoom(c)} />
+              <CardImg key={c.uid} c={c} grade={showPicks ? gOf(c) : undefined} onClick={() => setZoom(c)} onZoom={() => setZoom(c)} />
             ))}
           </div>
         )}
@@ -888,6 +955,7 @@ export function DraftBoard({
         <Zoom
           c={zoom}
           onClose={() => setZoom(null)}
+          info={{ ratings, fmt: "draft" }}
           action={
             !locked && pack.some((c) => c.uid === zoom.uid)
               ? { label: tr("Scegli questa carta", "Pick this card"), run: () => choose(pack.findIndex((c) => c.uid === zoom.uid)) }
@@ -913,6 +981,10 @@ function Build({ pool, onExit }: { pool: SavedPool; onExit: () => void }) {
   const [zoom, setZoom] = useState<PackCard | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const fmt: RatingFormat = pool.kind === "draft" ? "draft" : "sealed";
+  const ratings = useRatings(pool.set.code);
+  const gradesOn = useGradesOn();
+  const bf = formatOf(ratings, fmt)?.data;
 
   // Salva le modifiche nel pool (si riprende dalla lista).
   useEffect(() => {
@@ -1033,6 +1105,9 @@ function Build({ pool, onExit }: { pool: SavedPool; onExit: () => void }) {
         </div>
       </div>
 
+      <GradesToggle ratings={ratings} fmt={fmt} />
+      {gradesOn && <DeckGrade spells={spells} ratings={ratings} fmt={fmt} />}
+
       <div className="lim-lands panel">
         <div className="lim-lands-head small">
           <span>
@@ -1102,13 +1177,15 @@ function Build({ pool, onExit }: { pool: SavedPool; onExit: () => void }) {
       ) : (
         <div className="lim-grid lim-grid4">
           {shown.map((c) => (
-            <CardImg key={c.uid} c={c} onClick={() => toggle(c)} onZoom={() => setZoom(c)} />
+            <CardImg key={c.uid} c={c} grade={gradesOn ? gradeFor(bf, c) : undefined} onClick={() => toggle(c)} onZoom={() => setZoom(c)} />
           ))}
         </div>
       )}
       <p className="muted small lim-tip">
         Tocca una carta per metterla nel mazzo o toglierla, tienila premuta per ingrandirla.
       </p>
+
+      {gradesOn && pool.review && pool.review.length > 0 && <PickReview notes={pool.review} ratings={ratings} />}
 
       {error && <div className="status-line error">{error}</div>}
 
@@ -1126,6 +1203,7 @@ function Build({ pool, onExit }: { pool: SavedPool; onExit: () => void }) {
         <Zoom
           c={zoom}
           onClose={() => setZoom(null)}
+          info={{ ratings, fmt }}
           action={{
             label: deck.has(zoom.uid) ? tr("Togli dal mazzo", "Remove from deck") : tr("Metti nel mazzo", "Add to deck"),
             run: () => {
@@ -1135,6 +1213,43 @@ function Build({ pool, onExit }: { pool: SavedPool; onExit: () => void }) {
           }}
         />
       )}
+    </>
+  );
+}
+
+// --- Voti ---------------------------------------------------------------------------
+
+/** Riga "Consigliata" sopra la busta, con il perché. */
+function BestHint({ c, mine, f }: { c: PackCard; mine: LCard[]; f: FormatRatings | undefined }) {
+  const g = gradeFor(f, c);
+  const st = statsOf(f, c.name);
+  const cols = mine.length >= 3 ? mainColors(mine, 1) : [];
+  const inCols = cols.length > 0 && c.colors.length > 0 && c.colors.every((x) => cols.includes(x));
+  return (
+    <div className="lim-hint lim-best-hint">
+      💡 {tr("Consigliata", "Suggested")}: <strong>{c.name}</strong> {g && <GradeBadge g={g.g} est={g.est} />}
+      {inCols && <> {tr("È nei tuoi colori.", "It's in your colours.")}</>}
+      {st?.w != null && st.s != null && (
+        <>
+          {" "}
+          {tr(
+            `Vince il ${st.w.toLocaleString("it-IT", { maximumFractionDigits: 1 })}% delle partite in cui è in mano.`,
+            `Wins ${st.w}% of games when in hand.`,
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Classifica dell'edizione con la carta ingrandita. */
+function TierView({ set, onExit }: { set: LimitedSet; onExit: () => void }) {
+  const ratings = useRatings(set.code);
+  const [zoom, setZoom] = useState<{ c: PackCard; fmt: RatingFormat } | null>(null);
+  return (
+    <>
+      <TierList set={set} onExit={onExit} onZoom={(c, fmt) => setZoom({ c, fmt })} />
+      {zoom && <Zoom c={zoom.c} onClose={() => setZoom(null)} info={{ ratings, fmt: zoom.fmt }} />}
     </>
   );
 }
