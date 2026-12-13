@@ -53,6 +53,18 @@ export default defineConfig({
             },
           },
           {
+            // Statistiche del meta (public/meta/<formato>.json): l'indirizzo
+            // cambia quando cambiano i dati, quindi la copia salvata va bene
+            // finché c'è (serve anche offline).
+            urlPattern: ({ url }) => /\/meta\/[a-z]+\.json$/.test(url.pathname),
+            handler: "CacheFirst",
+            options: {
+              cacheName: "meta-details",
+              expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 30 },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
+          {
             // Immagini delle carte Scryfall: cache di lunga durata.
             urlPattern: /^https:\/\/cards\.scryfall\.io\/.*/i,
             handler: "CacheFirst",

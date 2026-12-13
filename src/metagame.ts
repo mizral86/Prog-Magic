@@ -26,7 +26,9 @@ export interface MetaData {
   updated: string;
   /** Data leggibile, es. "18 novembre 2026". */
   updatedLabel: string;
-  formats: Partial<Record<Format, { source: string; archetypes: MetaArchetype[] }>>;
+  formats: Partial<
+    Record<Format, { source: string; archetypes: MetaArchetype[]; details?: string }>
+  >;
 }
 
 // Chiavi "mm.*": restano sul dispositivo, non vanno sincronizzate col profilo.
@@ -127,3 +129,176 @@ export function mtgtop8Url(format: Format): string {
 }
 
 export const EDHREC_URL = "https://edhrec.com/";
+
+// --- Statistiche complete (pagina archetipo, scontri, radar) -------------------
+//
+// Stanno in public/meta/<formato>.json, ricalcolate ogni giorno con meta.json
+// (scripts/update-meta.mjs). Si scaricano solo quando servono; l'impronta
+// `details` di meta.json cambia quando cambiano, così la copia in cache del
+// telefono non resta vecchia.
+
+/** Una carta della lista: nome, quota di liste che la giocano (0-1), copie medie. */
+export interface MetaCardStat {
+  n: string;
+  p: number;
+  a: number;
+  /** 1 = terra. */
+  l?: 1;
+}
+
+export interface MetaRecentList {
+  player: string;
+  event: string;
+  /** AAAA-MM-GG */
+  date: string;
+  /** Piazzamento, es. "1° (8-1)" o "5-0". */
+  result: string;
+  players: number;
+  online: boolean;
+  deck: string;
+}
+
+export interface MetaArchetypeStats {
+  name: string;
+  /** Colori, es. "WUB" ("C" = incolore). */
+  colors: string;
+  lists: number;
+  share: number;
+  /** Quota negli ultimi 7 giorni e nei 7 prima (null = nessuna lista nel periodo). */
+  shareLast: number | null;
+  sharePrev: number | null;
+  wins: number;
+  games: number;
+  /** Avversario → [vinte, giocate]. */
+  matchups: Record<string, [number, number]>;
+  main: MetaCardStat[];
+  side: MetaCardStat[];
+  recent: MetaRecentList[];
+}
+
+export interface MetaDetails {
+  days: number;
+  muDays: number;
+  lists: number;
+  matches: number;
+  events: number;
+  archetypes: MetaArchetypeStats[];
+}
+
+type DetailsState = { status: "loading" | "error" | "none" } | { status: "ok"; data: MetaDetails };
+
+const detailsCache = new Map<string, MetaDetails>();
+const detailsListeners = new Set<() => void>();
+
+async function loadDetails(format: Format, version: string): Promise<void> {
+  const key = `${format}:${version}`;
+  if (detailsCache.has(key) || loading.has(key)) return;
+  loading.add(key);
+  try {
+    const res = await fetch(`${import.meta.env.BASE_URL}meta/${format}.json?v=${version}`);
+    if (!res.ok) throw new Error(String(res.status));
+    const data = (await res.json()) as MetaDetails;
+    if (!Array.isArray(data?.archetypes)) throw new Error("dati non validi");
+    detailsCache.set(key, data);
+  } catch {
+    failed.add(key);
+  } finally {
+    loading.delete(key);
+    detailsListeners.forEach((fn) => fn());
+  }
+}
+const loading = new Set<string>();
+const failed = new Set<string>();
+
+/** Statistiche complete di un formato; le scarica la prima volta. */
+export function useMetaDetails(format: Format): DetailsState & { retry: () => void } {
+  const meta = useMeta();
+  const version = meta.formats[format]?.details;
+  const key = `${format}:${version}`;
+  const snap = useSyncExternalStore(
+    (fn) => {
+      detailsListeners.add(fn);
+      return () => detailsListeners.delete(fn);
+    },
+    () =>
+      !version
+        ? "none"
+        : detailsCache.has(key)
+          ? "ok"
+          : failed.has(key)
+            ? "error"
+            : "loading",
+  );
+  if (version && snap === "loading") void loadDetails(format, version);
+  const retry = () => {
+    failed.delete(key);
+    if (version) void loadDetails(format, version);
+  };
+  if (snap === "ok") return { status: "ok", data: detailsCache.get(key)!, retry };
+  return { status: snap, retry };
+}
+
+/** Indirizzo della pagina di un archetipo. */
+export function archetypePath(format: Format, name: string): string {
+  return `/mazzi/meta/${format}/${encodeURIComponent(name)}`;
+}
+
+/** Percentuale di vittorie e intervallo di confidenza al 95% (Wilson). */
+export function winInterval(wins: number, games: number): { rate: number; low: number; high: number } {
+  if (!games) return { rate: 0.5, low: 0, high: 1 };
+  const z = 1.96;
+  const p = wins / games;
+  const d = 1 + (z * z) / games;
+  const c = (p + (z * z) / (2 * games)) / d;
+  const h = (z * Math.sqrt((p * (1 - p)) / games + (z * z) / (4 * games * games))) / d;
+  return { rate: p, low: Math.max(0, c - h), high: Math.min(1, c + h) };
+}
+
+/** Sotto questo numero di partite le vittorie sono solo indicative. */
+export const FEW_GAMES = 30;
+
+/** Variazione della quota (ultima settimana meno la precedente), o null. */
+export function shareDelta(a: MetaArchetypeStats): number | null {
+  if (a.shareLast == null || a.sharePrev == null) return null;
+  return a.shareLast - a.sharePrev;
+}
+
+export type Tier = "S" | "A" | "B" | "C";
+
+/**
+ * Tier: quanto è giocato e quanto vince. Le vittorie sono "tirate" verso il
+ * 50% quando le partite sono poche (10 vittorie + 10 sconfitte immaginarie),
+ * così 3 su 3 non fa un mazzo da tier S.
+ */
+export function tierOf(a: MetaArchetypeStats): Tier {
+  const wr = (a.wins + 10) / (a.games + 20);
+  const score = a.share * 100 + (wr - 0.5) * 50;
+  return score >= 8 ? "S" : score >= 5 ? "A" : score >= 2.5 ? "B" : "C";
+}
+
+/**
+ * Lista "media" dell'archetipo: le carte in ordine di quante liste le
+ * giocano, ognuna con le sue copie medie, fino a 60 in main e 15 in side.
+ */
+export function consensusList(a: MetaArchetypeStats): { main: [string, number][]; side: [string, number][] } {
+  const pick = (cards: MetaCardStat[], size: number) => {
+    const out: [string, number][] = [];
+    let total = 0;
+    const sorted = [...cards].sort((x, y) => y.p - x.p || y.a - x.a);
+    for (const c of sorted) {
+      if (total >= size) break;
+      const q = Math.min(Math.max(1, Math.round(c.a)), size - total);
+      out.push([c.n, q]);
+      total += q;
+    }
+    return out;
+  };
+  return { main: pick(a.main, 60), side: pick(a.side, 15) };
+}
+
+/** Lista in formato testo (Arena/MTGO). */
+export function listText(list: { main: [string, number][]; side: [string, number][] }): string {
+  const main = list.main.map(([n, q]) => `${q} ${n}`);
+  const side = list.side.map(([n, q]) => `${q} ${n}`);
+  return side.length ? [...main, "", "Sideboard", ...side].join("\n") : main.join("\n");
+}

@@ -1,37 +1,56 @@
-// Pannello "Top mazzi per formato": lista curata (indicativa) + link alle
-// fonti live del metagame. Vedi metagame.ts per il disclaimer sui dati.
+// Pannello "Meta" nella pagina Mazzi: archetipi più giocati per formato con
+// tier, quota e il suo andamento, vittorie nei tornei e radar (in crescita /
+// in calo). Ogni archetipo apre la sua pagina (MetaArchetypePage). Se le
+// statistiche non sono disponibili (Commander, offline) resta l'elenco
+// semplice con "+ Crea mazzo".
 
 import { useState } from "react";
-import { CONSTRUCTED_FORMATS as FORMATS, Format } from "../decks";
+import { useNavigate } from "react-router-dom";
+import { CONSTRUCTED_FORMATS, Format } from "../decks";
 import {
+  archetypePath,
   checkMetaUpdate,
   EDHREC_URL,
   goldfishUrl,
+  MetaArchetypeStats,
+  MetaDetails,
   metaList,
   mtgtop8Url,
+  shareDelta,
+  tierOf,
   useMeta,
+  useMetaDetails,
 } from "../metagame";
+import { useCreateDeckFromList } from "../metaDeck";
+import { ColorPips, FormatChips, pctLabel, TierBadge, Trend, WinBar } from "./MetaBits";
 
-const FORMAT_LABEL: Record<Format, string> = {
-  standard: "Standard",
-  pioneer: "Pioneer",
-  modern: "Modern",
-  pauper: "Pauper",
-  legacy: "Legacy",
-  vintage: "Vintage",
-  commander: "Commander",
-  limited: "Limited",
-};
+const FORMAT_KEY = "mm.metaFormat";
 
-export function MetaPanel({
-  onCreateDeck,
-}: {
-  onCreateDeck: (name: string, format: Format, deck?: string) => void;
-}) {
+function initialFormat(): Format {
+  try {
+    const v = localStorage.getItem(FORMAT_KEY) as Format | null;
+    if (v && (CONSTRUCTED_FORMATS as readonly string[]).includes(v)) return v;
+  } catch {
+    /* ignora */
+  }
+  return "modern";
+}
+
+export function MetaPanel() {
   const [open, setOpen] = useState(false);
-  const [format, setFormat] = useState<Format>("modern");
+  const [format, setFormatState] = useState<Format>(initialFormat);
+  const setFormat = (f: Format) => {
+    setFormatState(f);
+    try {
+      localStorage.setItem(FORMAT_KEY, f);
+    } catch {
+      /* ignora */
+    }
+  };
   const meta = useMeta();
   const list = metaList(meta, format);
+  const details = useMetaDetails(format);
+  const onCreateDeck = useCreateDeckFromList();
   const [checking, setChecking] = useState(false);
   const [checkMsg, setCheckMsg] = useState<string | null>(null);
 
@@ -57,27 +76,28 @@ export function MetaPanel({
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
       >
-        {open ? "▾" : "▸"} Top mazzi per formato (meta)
+        {open ? "▾ " : "▸ "}
+        <span>Meta: mazzi più giocati per formato</span>
       </button>
 
       {open && (
         <>
-          <div className="row" style={{ gap: 8, margin: "10px 0", alignItems: "center" }}>
-            <label className="field">
-              Formato
-              <select
-                value={format}
-                onChange={(e) => setFormat(e.target.value as Format)}
-              >
-                {FORMATS.map((f) => (
-                  <option key={f} value={f}>
-                    {FORMAT_LABEL[f]}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
+          <FormatChips value={format} onChange={setFormat} />
 
+          {details.status === "ok" && <MetaOverview format={format} data={details.data} />}
+          {details.status === "loading" && (
+            <p className="muted small">Carico le statistiche del meta…</p>
+          )}
+          {details.status === "error" && (
+            <p className="muted small">
+              Statistiche non disponibili (sei offline?).{" "}
+              <button type="button" className="link-btn" onClick={details.retry}>
+                Riprova
+              </button>
+            </p>
+          )}
+
+          {details.status !== "ok" && (
           <ol className="meta-list">
             {list.map((a, i) => (
               <li key={i}>
@@ -108,6 +128,7 @@ export function MetaPanel({
               </li>
             ))}
           </ol>
+          )}
 
           <div className="meta-links">
             <span className="muted small">Metagame aggiornato:</span>
@@ -127,8 +148,8 @@ export function MetaPanel({
           <p className="muted small meta-disclaimer">
             Mazzi aggiornati al <strong>{meta.updatedLabel}</strong> (fonte:{" "}
             {meta.formats[format]?.source ?? "—"}). L'app controlla da sola ogni
-            giorno se ce ne sono di nuovi. <strong>+ Crea mazzo</strong> importa
-            la lista completa giocata nel torneo indicato.
+            giorno se ce ne sono di nuovi. Tocca un mazzo per la sua pagina: carte,
+            scontri, liste recenti e quanto ti manca dalla collezione.
           </p>
           <div className="row" style={{ gap: 8, alignItems: "center" }}>
             <button type="button" className="ghost" onClick={checkNow} disabled={checking}>
@@ -139,5 +160,98 @@ export function MetaPanel({
         </>
       )}
     </div>
+  );
+}
+
+function MetaOverview({ format, data }: { format: Format; data: MetaDetails }) {
+  const navigate = useNavigate();
+  const [all, setAll] = useState(false);
+  const archs = data.archetypes;
+  const withDelta = archs.filter((a) => shareDelta(a) != null && a.lists >= 3);
+  const up = [...withDelta].sort((a, b) => shareDelta(b)! - shareDelta(a)!).filter((a) => shareDelta(a)! > 0.004).slice(0, 3);
+  const down = [...withDelta].sort((a, b) => shareDelta(a)! - shareDelta(b)!).filter((a) => shareDelta(a)! < -0.004).slice(0, 3);
+  const shown = all ? archs : archs.slice(0, 10);
+  return (
+    <>
+      <p className="muted small" style={{ margin: "0 0 8px" }}>
+        {`Ultimi ${data.days} giorni · ${data.lists} liste · ${data.matches} scontri in ${data.events} tornei`}
+        {data.muDays !== data.days ? ` (vittorie e scontri: ultimi ${data.muDays} giorni)` : ""}
+      </p>
+
+      {(up.length > 0 || down.length > 0) && (
+        <div className="meta-radar">
+          <div className="meta-radar-title">📡 Radar</div>
+          <div className="meta-radar-cols">
+            <RadarCol title="In crescita" list={up} format={format} />
+            <RadarCol title="In calo" list={down} format={format} />
+          </div>
+          <div className="muted meta-foot">Quota degli ultimi 7 giorni rispetto ai 7 precedenti, in punti.</div>
+        </div>
+      )}
+
+      <div className="meta-rows">
+        {shown.map((a) => (
+          <MetaRow key={a.name} a={a} onOpen={() => navigate(archetypePath(format, a.name))} />
+        ))}
+      </div>
+      <div className="row" style={{ gap: 8, margin: "8px 0 12px", flexWrap: "wrap" }}>
+        {archs.length > 10 && (
+          <button type="button" className="ghost" onClick={() => setAll((v) => !v)}>
+            {all ? "Mostra meno" : `Mostra tutti (${archs.length})`}
+          </button>
+        )}
+        <button type="button" className="ghost" onClick={() => navigate(`/mazzi/scontri/${format}`)}>
+          Tabella scontri ›
+        </button>
+      </div>
+    </>
+  );
+}
+
+function RadarCol({ title, list, format }: { title: string; list: MetaArchetypeStats[]; format: Format }) {
+  const navigate = useNavigate();
+  return (
+    <div>
+      <div className="muted small">{title}</div>
+      {list.length === 0 && <div className="muted small">—</div>}
+      {list.map((a) => (
+        <button
+          key={a.name}
+          type="button"
+          className="meta-radar-item"
+          onClick={() => navigate(archetypePath(format, a.name))}
+        >
+          <span>{a.name}</span>
+          <Trend delta={shareDelta(a)} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function MetaRow({ a, onOpen }: { a: MetaArchetypeStats; onOpen: () => void }) {
+  const key = a.main
+    .filter((c) => c.p >= 0.5 && !c.l)
+    .sort((x, y) => y.p * y.a - x.p * x.a)
+    .slice(0, 3)
+    .map((c) => c.n.split(" // ")[0]);
+  return (
+    <button type="button" className="meta-arch-row" onClick={onOpen}>
+      <div className="mar-main">
+        <div className="mar-title">
+          <TierBadge tier={tierOf(a)} />
+          <span className="mar-name">{a.name}</span>
+          <ColorPips colors={a.colors} size={14} />
+        </div>
+        <div className="mar-share">
+          <b>{pctLabel(a.share)}</b>{" del meta "}<Trend delta={shareDelta(a)} />
+        </div>
+        {key.length > 0 && <div className="muted mar-key">{key.join(" · ")}</div>}
+      </div>
+      <WinBar wins={a.wins} games={a.games} />
+      <span className="mar-chev" aria-hidden="true">
+        ›
+      </span>
+    </button>
   );
 }
