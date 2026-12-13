@@ -112,7 +112,7 @@ const GRADES: [number, string][] = [
   [2.7, "C+"],
   [2.4, "C"],
   [2.1, "C-"],
-  [1.6, "D"],
+  [1.2, "D"],
   [-Infinity, "F"],
 ];
 

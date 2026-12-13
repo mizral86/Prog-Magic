@@ -3,7 +3,7 @@
 // Gira ogni giorno nella GitHub Action .github/workflows/deploy.yml insieme ai
 // mazzi del meta, ma si può lanciare anche a mano:
 //
-//   node scripts/update-limited-ratings.mjs            (tutte le edizioni recenti)
+//   node scripts/update-limited-ratings.mjs            (tutte le edizioni dal 2019)
 //   node scripts/update-limited-ratings.mjs fdn eoe    (solo queste, anche se già fatte)
 //
 // Fonte: i dataset pubblici di 17lands (CC BY 4.0, elenco su
@@ -38,7 +38,6 @@ const EVENTS = {
   draft: ["PremierDraft", "PremierDraftCombined", "TradDraft"],
   sealed: ["Sealed", "SealedCombined", "TradSealed"],
 };
-const DAY = 86400000;
 /** Partite minime con la carta in mano perché il voto valga. */
 const MIN_GAMES = 200;
 const today = new Date().toISOString().slice(0, 10);
@@ -49,10 +48,10 @@ async function getJson(url) {
   return res.json();
 }
 
-/** Edizioni da draftare uscite negli ultimi 3 anni (da Scryfall). */
+/** Edizioni da draftare uscite dal 2019 (da Scryfall): 17lands parte da lì. */
 async function recentSets() {
   const j = await getJson("https://api.scryfall.com/sets");
-  const from = new Date(Date.now() - 3 * 365 * DAY).toISOString().slice(0, 10);
+  const from = "2019-01-01";
   return j.data
     .filter((s) => ["expansion", "core", "draft_innovation", "masters"].includes(s.set_type))
     .filter((s) => s.released_at && s.released_at >= from && s.released_at <= today && !s.digital)
