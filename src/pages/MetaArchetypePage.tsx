@@ -150,7 +150,7 @@ function ArchetypeView({ format, a, data }: { format: Format; a: MetaArchetypeSt
       <CurveSection a={a} card={card} />
       <StatsSection title="Quanto si gioca ogni carta" cards={a.main.filter((c) => !c.l && !card(c.n)?.isLand)} card={card} />
       {a.side.length > 0 && <StatsSection title="Sideboard" cards={a.side} card={card} />}
-      <MatchupsSection a={a} data={data} />
+      <MatchupsSection format={format} a={a} data={data} />
       <RecentSection format={format} a={a} />
 
       {open && <CardDetail card={open} onClose={() => setOpen(null)} />}
@@ -407,8 +407,9 @@ function StatsSection({
   );
 }
 
-function MatchupsSection({ a, data }: { a: MetaArchetypeStats; data: MetaDetails }) {
+function MatchupsSection({ format, a, data }: { format: Format; a: MetaArchetypeStats; data: MetaDetails }) {
   const [all, setAll] = useState(false);
+  const navigate = useNavigate();
   const rows = Object.entries(a.matchups).map(([opp, [w, n]]) => ({ opp, w, n, r: winInterval(w, n).rate }));
   if (rows.length === 0) {
     return (
@@ -450,6 +451,11 @@ function MatchupsSection({ a, data }: { a: MetaArchetypeStats; data: MetaDetails
         {all ? "Nascondi gli altri scontri" : `Tutti gli scontri (${rows.length})`}
       </button>
       {all && [...rows].sort((x, y) => y.n - x.n).map((m) => <Row key={m.opp} m={m} />)}
+      <div>
+        <button type="button" className="ghost" style={{ marginTop: 10 }} onClick={() => navigate(`/mazzi/scontri/${format}`)}>
+          ⚔️ Tabella di tutti gli scontri ›
+        </button>
+      </div>
       <div className="muted meta-foot">
         {`Partite nei tornei degli ultimi ${data.muDays} giorni (cartacei su melee.gg e top 8 dei Challenge MTGO), specchi esclusi. Con meno di ${FEW_GAMES} partite il numero è indicativo: guarda la barra.`}
       </div>

@@ -541,6 +541,46 @@ function buildDetails(key, tournaments, today, banned) {
   };
 }
 
+
+// Terre senza colore (es. fetchland come Arid Mesa) non sono nelle regole dei
+// colori: per non mostrarle come "carte chiave" chiedo il tipo a Scryfall
+// (una richiesta ogni 75 carte, con una cache tra i formati). Se Scryfall
+// non risponde resta il riconoscimento di prima.
+const landCache = new Map();
+
+async function markLands(det) {
+  const cards = det.archetypes.flatMap((a) => [...a.main, ...a.side]);
+  const ask = [...new Set(cards.filter((c) => !c.l && !landCache.has(c.n)).map((c) => c.n))];
+  try {
+    for (let i = 0; i < ask.length; i += 75) {
+      const group = ask.slice(i, i + 75);
+      const res = await fetch("https://api.scryfall.com/cards/collection", {
+        method: "POST",
+        headers: {
+          "User-Agent": "menga-magic-meta-updater/1.0",
+          Accept: "application/json",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ identifiers: group.map((n) => ({ name: n.split(" // ")[0] })) }),
+      });
+      if (!res.ok) throw new Error(`Scryfall ${res.status}`);
+      const j = await res.json();
+      const isLand = new Map();
+      for (const c of j.data ?? []) {
+        const front = String(c.type_line ?? c.card_faces?.[0]?.type_line ?? "").split(" // ")[0];
+        const land = /\bLand\b/.test(front);
+        isLand.set(c.name, land);
+        isLand.set(String(c.name).split(" // ")[0], land);
+      }
+      for (const n of group) landCache.set(n, isLand.get(n) ?? isLand.get(n.split(" // ")[0]) ?? false);
+      await sleep(120);
+    }
+  } catch (err) {
+    console.warn(`Tipi delle carte non scaricati (${err.message}): terre riconosciute solo dai colori.`);
+  }
+  for (const c of cards) if (!c.l && landCache.get(c.n)) c.l = 1;
+}
+
 // --- Commander da EDHREC --------------------------------------------------------
 
 async function buildCommander() {
@@ -607,6 +647,7 @@ for (const key of Object.keys(FORMATS)) {
   try {
     const det = buildDetails(key, tournaments, today, bannedSet(banned[key]));
     if (det) {
+      await markLands(det);
       const text = JSON.stringify(det) + "\n";
       fs.mkdirSync(DETAILS_DIR, { recursive: true });
       fs.writeFileSync(path.join(DETAILS_DIR, `${key}.json`), text);
