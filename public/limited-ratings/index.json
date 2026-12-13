@@ -1,4 +1,10 @@
 {
+ "afr": {
+  "updated": "2026-12-13",
+  "formats": [
+   "draft"
+  ]
+ },
  "blb": {
   "updated": "2026-12-13",
   "formats": [
@@ -6,7 +12,21 @@
    "sealed"
   ]
  },
+ "bro": {
+  "updated": "2026-12-13",
+  "formats": [
+   "draft",
+   "sealed"
+  ]
+ },
  "dft": {
+  "updated": "2026-12-13",
+  "formats": [
+   "draft",
+   "sealed"
+  ]
+ },
+ "dmu": {
   "updated": "2026-12-13",
   "formats": [
    "draft",
@@ -62,6 +82,26 @@
    "sealed"
   ]
  },
+ "khm": {
+  "updated": "2026-12-13",
+  "formats": [
+   "draft"
+  ]
+ },
+ "lci": {
+  "updated": "2026-12-13",
+  "formats": [
+   "draft",
+   "sealed"
+  ]
+ },
+ "ltr": {
+  "updated": "2026-12-13",
+  "formats": [
+   "draft",
+   "sealed"
+  ]
+ },
  "mh3": {
   "updated": "2026-12-13",
   "formats": [
@@ -69,7 +109,20 @@
    "sealed"
   ]
  },
+ "mid": {
+  "updated": "2026-12-13",
+  "formats": [
+   "draft"
+  ]
+ },
  "mkm": {
+  "updated": "2026-12-13",
+  "formats": [
+   "draft",
+   "sealed"
+  ]
+ },
+ "mom": {
   "updated": "2026-12-13",
   "formats": [
    "draft",
@@ -83,6 +136,20 @@
    "sealed"
   ]
  },
+ "neo": {
+  "updated": "2026-12-13",
+  "formats": [
+   "draft",
+   "sealed"
+  ]
+ },
+ "one": {
+  "updated": "2026-12-13",
+  "formats": [
+   "draft",
+   "sealed"
+  ]
+ },
  "otj": {
   "updated": "2026-12-13",
   "formats": [
@@ -90,7 +157,21 @@
    "sealed"
   ]
  },
+ "snc": {
+  "updated": "2026-12-13",
+  "formats": [
+   "draft",
+   "sealed"
+  ]
+ },
  "sos": {
+  "updated": "2026-12-13",
+  "formats": [
+   "draft",
+   "sealed"
+  ]
+ },
+ "stx": {
   "updated": "2026-12-13",
   "formats": [
    "draft",
@@ -119,6 +200,19 @@
   ]
  },
  "trk": {
+  "updated": "2026-12-13",
+  "formats": [
+   "draft",
+   "sealed"
+  ]
+ },
+ "vow": {
+  "updated": "2026-12-13",
+  "formats": [
+   "draft"
+  ]
+ },
+ "woe": {
   "updated": "2026-12-13",
   "formats": [
    "draft",
