@@ -2,13 +2,23 @@ name: Prova voti Limited (temporaneo)
 on:
   push:
     branches: [claude/project-thread-65477k]
-    paths: [scripts/probe-17lands.mjs, .github/workflows/prova-voti.yml]
+    paths: [scripts/update-limited-ratings.mjs, .github/workflows/prova-voti.yml]
+permissions:
+  contents: write
 jobs:
   prova:
     runs-on: ubuntu-latest
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - run: node scripts/probe-17lands.mjs
+      - run: node scripts/update-limited-ratings.mjs
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
+          git add public/limited-ratings
+          git commit -m "Voti Limited da 17lands (prima raccolta)" || exit 0
+          git pull --rebase -q origin ${GITHUB_REF_NAME} || true
+          git push origin HEAD:${GITHUB_REF_NAME}

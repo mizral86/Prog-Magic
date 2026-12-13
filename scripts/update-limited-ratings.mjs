@@ -4,56 +4,49 @@
 // mazzi del meta, ma si può lanciare anche a mano:
 //
 //   node scripts/update-limited-ratings.mjs            (tutte le edizioni recenti)
-//   node scripts/update-limited-ratings.mjs fdn eoe    (solo queste)
+//   node scripts/update-limited-ratings.mjs fdn eoe    (solo queste, anche se già fatte)
 //
-// Fonte: 17lands (www.17lands.com/card_ratings/data), i dati pubblici delle
-// partite su MTG Arena raccolti dal loro tracker. Per ogni carta prendiamo:
-// - GIH WR (ever_drawn_win_rate): % di vittorie nelle partite in cui la carta
-//   era in mano (iniziale o pescata). È il numero più usato per i voti.
-// - ATA (avg_pick): in che scelta viene presa in media (1 = prima).
-// - IWD (drawn_improvement_win_rate): quanti punti % in più si vince quando
-//   la carta viene pescata rispetto a quando non c'è.
-// - le partite giocate (per scartare le carte con troppi pochi dati).
-// Per le edizioni uscite da poco anche la % di vittorie per coppia di colori.
+// Fonte: i dataset pubblici di 17lands (CC BY 4.0, elenco su
+// www.17lands.com/api/public_datasets): una riga per ogni partita giocata su
+// MTG Arena dagli utenti del loro tracker, con le carte nel mazzo, nella mano
+// iniziale e pescate. Da qui calcoliamo per ogni carta:
+// - GIH WR: % di vittorie nelle partite in cui la carta era in mano (iniziale
+//   o pescata). È il numero più usato per i voti nel Limited.
+// - IWD: GIH WR meno la % di vittorie quando era nel mazzo ma non è stata vista.
+// - le partite con la carta in mano (per scartare le carte con pochi dati);
+// - la GIH WR per coppia di colori del mazzo (WU, WB, …).
+// (Le API "card_ratings" di 17lands ormai danno solo pochi giorni di dati,
+// per questo usiamo i dataset completi.)
 //
 // Il voto 0-5 è relativo all'edizione: (GIH WR - media) / deviazione standard,
 // spostato attorno a 2,5. Le lettere A+…F le calcola l'app (src/limitedRatings.ts).
 //
-// Se 17lands non risponde restano i file di prima: niente viene mai svuotato.
-// Le edizioni vecchie (uscite da più di 6 mesi) si riscaricano solo una volta
-// al mese, perché ormai i numeri non cambiano.
+// Un'edizione si ricalcola solo se 17lands ha pubblicato un file più nuovo
+// (data last_updated). Se qualcosa non va restano i file di prima.
 
 import fs from "node:fs";
 import path from "node:path";
+import zlib from "node:zlib";
+import readline from "node:readline";
+import { Readable } from "node:stream";
 
 const DIR = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../public/limited-ratings");
 const UA = "Mozilla/5.0 (compatible; MengaDeck-limited/1.0; +https://mengadeck.mengaapp.eu)";
-const API = "https://www.17lands.com/card_ratings/data";
-const FORMATS = { draft: "PremierDraft", sealed: "Sealed" };
-const PAIRS = ["WU", "WB", "WR", "WG", "UB", "UR", "UG", "BR", "BG", "RG"];
+const LIST = "https://www.17lands.com/api/public_datasets";
+/** Tipi di evento da usare, in ordine di preferenza. */
+const EVENTS = {
+  draft: ["PremierDraft", "PremierDraftCombined", "TradDraft"],
+  sealed: ["Sealed", "SealedCombined", "TradSealed"],
+};
 const DAY = 86400000;
 /** Partite minime con la carta in mano perché il voto valga. */
 const MIN_GAMES = 200;
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const today = new Date().toISOString().slice(0, 10);
 
-async function getJson(url, tries = 3) {
-  for (let i = 0; i < tries; i++) {
-    try {
-      const res = await fetch(url, { headers: { "User-Agent": UA, Accept: "application/json" } });
-      if (res.status === 429) {
-        await sleep(15000 * (i + 1));
-        continue;
-      }
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return await res.json();
-    } catch (e) {
-      if (i === tries - 1) throw e;
-      await sleep(3000 * (i + 1));
-    }
-  }
-  throw new Error("troppe richieste");
+async function getJson(url) {
+  const res = await fetch(url, { headers: { "User-Agent": UA, Accept: "application/json" } });
+  if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
+  return res.json();
 }
 
 /** Edizioni da draftare uscite negli ultimi 3 anni (da Scryfall). */
@@ -66,112 +59,194 @@ async function recentSets() {
     .map((s) => ({ code: s.code, name: s.name, released: s.released_at }));
 }
 
-const r1 = (v) => (v == null ? null : Math.round(v * 1000) / 10); // 0.5812 -> 58.1
+/** Divide una riga CSV rispettando le virgolette (serve per l'intestazione). */
+function splitCsv(line) {
+  const out = [];
+  let cur = "";
+  let q = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (q) {
+      if (ch === '"' && line[i + 1] === '"') {
+        cur += '"';
+        i++;
+      } else if (ch === '"') q = false;
+      else cur += ch;
+    } else if (ch === '"') q = true;
+    else if (ch === ",") {
+      out.push(cur);
+      cur = "";
+    } else cur += ch;
+  }
+  out.push(cur);
+  return out;
+}
+
+const r1 = (v) => Math.round(v * 1000) / 10; // 0.5812 -> 58.1
 const r2 = (v) => Math.round(v * 100) / 100;
 
-/** Una chiamata a 17lands → { nome: riga }. Null se l'edizione non ha dati. */
-async function ratings(code, format, start, colors) {
-  const q = new URLSearchParams({ expansion: code.toUpperCase(), format, start_date: start, end_date: today });
-  if (colors) q.set("colors", colors);
-  const rows = await getJson(`${API}?${q}`);
-  if (!Array.isArray(rows) || rows.length === 0) return null;
-  const used = rows.filter((r) => (r.ever_drawn_game_count ?? 0) > 0);
-  if (used.length === 0) return null;
-  return rows;
-}
-
-/** Righe di 17lands → carte compatte con voto 0-5 relativo all'edizione. */
-function compact(rows) {
-  const ok = rows.filter((r) => (r.ever_drawn_game_count ?? 0) >= MIN_GAMES && r.ever_drawn_win_rate != null);
-  const wr = ok.map((r) => r.ever_drawn_win_rate);
-  const mean = wr.reduce((s, v) => s + v, 0) / (wr.length || 1);
-  const sd = Math.sqrt(wr.reduce((s, v) => s + (v - mean) ** 2, 0) / (wr.length || 1)) || 0.01;
-  const cards = {};
+/** Legge un file game_data di 17lands e conta vittorie per carta. */
+async function crunch(url) {
+  const res = await fetch(url, { headers: { "User-Agent": UA } });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const rl = readline.createInterface({ input: Readable.fromWeb(res.body).pipe(zlib.createGunzip()), crlfDelay: Infinity });
+  let head = null;
+  let iWon = -1;
+  let iCols = -1;
+  const cards = [];
   let games = 0;
-  for (const r of rows) {
-    games = Math.max(games, r.game_count ?? 0);
-    const n = r.ever_drawn_game_count ?? 0;
-    const good = n >= MIN_GAMES && r.ever_drawn_win_rate != null;
-    const z = good ? (r.ever_drawn_win_rate - mean) / sd : null;
-    cards[r.name] = {
-      // s = voto 0-5; null se troppe poche partite (l'app usa la sua stima).
-      s: z == null ? null : r2(Math.max(0, Math.min(5, 2.5 + z))),
-      w: r1(r.ever_drawn_win_rate),
-      a: r.avg_pick == null ? null : r2(r.avg_pick),
-      i: r.drawn_improvement_win_rate == null ? null : r1(r.drawn_improvement_win_rate),
-      n,
-    };
-  }
-  return { mean: r1(mean), games, cards };
-}
-
-async function updateSet(set, force) {
-  const file = path.join(DIR, `${set.code}.json`);
-  const old = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : null;
-  const age = (Date.now() - new Date(set.released).getTime()) / DAY;
-  if (!force && old && age > 180 && Date.now() - new Date(old.updated).getTime() < 30 * DAY) {
-    return { code: set.code, skipped: true };
-  }
-  const out = { set: set.code, name: set.name, updated: today, source: "17lands", formats: {} };
-  for (const [key, fmt] of Object.entries(FORMATS)) {
-    let rows;
-    try {
-      rows = await ratings(set.code, fmt, set.released);
-    } catch (e) {
-      console.warn(`  ${set.code} ${fmt}: ${e.message}`);
-      if (old?.formats?.[key]) out.formats[key] = old.formats[key];
+  for await (const line of rl) {
+    if (!head) {
+      head = splitCsv(line);
+      iWon = head.indexOf("won");
+      iCols = head.indexOf("main_colors");
+      const idx = new Map(head.map((h, i) => [h, i]));
+      for (const h of head) {
+        if (!h.startsWith("deck_")) continue;
+        const name = h.slice(5);
+        cards.push({
+          name,
+          deck: idx.get(h),
+          oh: idx.get(`opening_hand_${name}`) ?? -1,
+          dr: idx.get(`drawn_${name}`) ?? -1,
+          tu: idx.get(`tutored_${name}`) ?? -1,
+          gih: 0,
+          gihW: 0,
+          gns: 0,
+          gnsW: 0,
+          pairs: {},
+        });
+      }
+      if (iWon < 0 || !cards.length) throw new Error("intestazione inattesa");
       continue;
     }
-    await sleep(1500);
-    if (!rows) continue;
-    const f = compact(rows);
-    // Coppie di colori solo per le edizioni dei primi 4 mesi (le più giocate).
-    if (age <= 120) {
-      for (const p of PAIRS) {
-        try {
-          const pr = await ratings(set.code, fmt, set.released, p);
-          await sleep(1500);
-          for (const r of pr ?? []) {
-            const c = f.cards[r.name];
-            if (!c || (r.ever_drawn_game_count ?? 0) < MIN_GAMES / 2 || r.ever_drawn_win_rate == null) continue;
-            (c.p ??= {})[p] = r1(r.ever_drawn_win_rate);
-          }
-        } catch (e) {
-          console.warn(`  ${set.code} ${fmt} ${p}: ${e.message}`);
+    let f = line.split(",");
+    if (f.length !== head.length) f = splitCsv(line);
+    if (f.length !== head.length) continue;
+    const won = f[iWon] === "True" || f[iWon] === "true" || f[iWon] === "1";
+    const pair = iCols >= 0 && f[iCols].length === 2 ? f[iCols] : null;
+    games++;
+    for (const c of cards) {
+      if (f[c.deck] === "0" || f[c.deck] === "") continue;
+      const seen = (c.oh >= 0 && f[c.oh] !== "0") || (c.dr >= 0 && f[c.dr] !== "0");
+      if (seen) {
+        c.gih++;
+        if (won) c.gihW++;
+        if (pair) {
+          const p = (c.pairs[pair] ??= [0, 0]);
+          p[0]++;
+          if (won) p[1]++;
         }
+      } else if (c.tu < 0 || f[c.tu] === "0") {
+        c.gns++;
+        if (won) c.gnsW++;
       }
     }
-    out.formats[key] = f;
   }
-  if (Object.keys(out.formats).length === 0) return { code: set.code, empty: true };
-  fs.writeFileSync(file, JSON.stringify(out));
-  const d = out.formats.draft;
-  return { code: set.code, draft: d ? `${Object.keys(d.cards).length} carte, ${d.games} partite` : "-", sealed: !!out.formats.sealed };
+  return { games, cards };
+}
+
+/** Conteggi → carte compatte con voto 0-5 relativo all'edizione. */
+function compact({ games, cards }, colorsOf) {
+  const ok = cards.filter((c) => c.gih >= MIN_GAMES);
+  const vals = ok.map((c) => c.gihW / c.gih);
+  const mean = vals.reduce((s, v) => s + v, 0) / (vals.length || 1);
+  const sd = Math.sqrt(vals.reduce((s, v) => s + (v - mean) ** 2, 0) / (vals.length || 1)) || 0.01;
+  const out = {};
+  for (const c of cards) {
+    if (c.gih === 0 && c.gns === 0) continue;
+    const gih = c.gih ? c.gihW / c.gih : null;
+    const gns = c.gns ? c.gnsW / c.gns : null;
+    const good = c.gih >= MIN_GAMES;
+    const e = {
+      s: good ? r2(Math.max(0, Math.min(5, 2.5 + (gih - mean) / sd))) : null,
+      w: gih == null ? null : r1(gih),
+      a: null,
+      i: good && gns != null && c.gns >= 50 ? r1(gih - gns) : null,
+      n: c.gih,
+      c: colorsOf(c.name),
+    };
+    const pairs = Object.entries(c.pairs).filter(([, [n]]) => n >= MIN_GAMES / 2);
+    if (pairs.length) e.p = Object.fromEntries(pairs.map(([p, [n, w]]) => [p, r1(w / n)]));
+    out[c.name] = e;
+  }
+  return { mean: r1(mean), games, cards: out };
+}
+
+/** Colori delle carte di un'edizione (da Scryfall), per "1ª tra le rosse". */
+async function setColors(code) {
+  const map = new Map();
+  let url = `https://api.scryfall.com/cards/search?q=${encodeURIComponent(`e:${code}`)}&unique=cards`;
+  while (url) {
+    const j = await getJson(url);
+    for (const c of j.data) {
+      const cols = (c.colors ?? c.card_faces?.[0]?.colors ?? []).join("");
+      map.set(c.name, cols);
+      map.set(c.name.split(" // ")[0], cols);
+    }
+    url = j.has_more ? j.next_page : null;
+    await new Promise((r) => setTimeout(r, 120));
+  }
+  const order = "WUBRG";
+  return (name) => {
+    const c = map.get(name) ?? map.get(name.split(" // ")[0]) ?? "";
+    return [...c].sort((a, b) => order.indexOf(a) - order.indexOf(b)).join("");
+  };
 }
 
 async function main() {
   fs.mkdirSync(DIR, { recursive: true });
   const only = process.argv.slice(2).map((s) => s.toLowerCase());
+  const datasets = await getJson(LIST);
   let sets = await recentSets();
   if (only.length) sets = sets.filter((s) => only.includes(s.code));
-  const results = [];
-  for (const s of sets) {
-    try {
-      const r = await updateSet(s, only.length > 0);
-      console.log(s.code, JSON.stringify(r));
-      results.push(r);
-    } catch (e) {
-      console.warn(s.code, "errore:", e.message);
+  for (const set of sets) {
+    const file = path.join(DIR, `${set.code}.json`);
+    const old = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : null;
+    const out = old ? { ...old, formats: { ...old.formats } } : { set: set.code, name: set.name, formats: {} };
+    out.sources ??= {};
+    let changed = false;
+    let colorsOf = null;
+    for (const [key, events] of Object.entries(EVENTS)) {
+      const ds = events
+        .map((ev) => datasets.find((d) => d.expansion === set.code.toUpperCase() && d.event_type === ev && d.urls?.game))
+        .find(Boolean);
+      if (!ds) continue;
+      const stamp = `${ds.event_type}@${ds.last_updated}`;
+      if (!only.length && out.sources[key] === stamp) continue;
+      try {
+        const t0 = Date.now();
+        colorsOf ??= await setColors(set.code);
+        const counts = await crunch(ds.urls.game);
+        if (counts.games < 500) {
+          console.log(`  ${set.code} ${ds.event_type}: solo ${counts.games} partite, salto`);
+          continue;
+        }
+        out.formats[key] = { ...compact(counts, colorsOf), event: ds.event_type };
+        out.sources[key] = stamp;
+        changed = true;
+        console.log(
+          `  ${set.code} ${ds.event_type}: ${counts.games} partite, ${Object.keys(out.formats[key].cards).length} carte (${Math.round((Date.now() - t0) / 1000)} s)`,
+        );
+      } catch (e) {
+        console.warn(`  ${set.code} ${ds.event_type}: ${e.message}`);
+      }
     }
+    if (changed) {
+      out.updated = today;
+      out.source = "17lands";
+      fs.writeFileSync(file, JSON.stringify(out));
+    }
+    console.log(set.code, changed ? "aggiornata" : "invariata");
   }
   // Indice: quali edizioni hanno voti e di quando sono.
   const index = {};
-  for (const f of fs.readdirSync(DIR)) {
+  for (const f of fs.readdirSync(DIR).sort()) {
     if (!f.endsWith(".json") || f === "index.json") continue;
     const j = JSON.parse(fs.readFileSync(path.join(DIR, f), "utf8"));
     index[j.set] = { updated: j.updated, formats: Object.keys(j.formats) };
   }
-  fs.writeFileSync(path.join(DIR, "index.json"), JSON.stringify(index, null, 1));
+  fs.writeFileSync(path.join(DIR, "index.json"), JSON.stringify(index, null, 1) + "\n");
   console.log(`Edizioni con voti: ${Object.keys(index).length}`);
 }
 
