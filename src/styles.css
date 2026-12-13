@@ -9939,10 +9939,10 @@ button.primary.sim-go:disabled {
   flex-direction: column;
   justify-content: flex-start;
   gap: 12px;
-  padding: max(56px, env(safe-area-inset-top)) 12px 96px;
+  padding: max(56px, env(safe-area-inset-top)) 12px 110px;
   box-sizing: border-box;
 }
-.card-zoom-box.lim-zoom-info img {
+.card-zoom-box.lim-zoom-info > img {
   max-height: 58vh;
   max-width: min(88vw, 420px);
   flex: none;
@@ -10088,3 +10088,11 @@ button.primary.sim-go:disabled {
 .lim-rar.r-mythic { background: linear-gradient(135deg, #ffb24a, #d2401c); }
 .lim-rar.r-special { background: #8a5cc2; }
 .lim-zoom-action.with-info { bottom: calc(18px + env(safe-area-inset-bottom, 0px)); }
+.card-zoom-box .lim-stats img.mana-sym {
+  width: 14px;
+  height: 14px;
+  max-width: none;
+  max-height: none;
+  border-radius: 50%;
+  cursor: default;
+}
