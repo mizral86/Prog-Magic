@@ -9803,10 +9803,15 @@ button.primary.sim-go:disabled {
 }
 
 /* Immagine dei mazzi del meta (carta firma) */
+.meta-arch-row .meta-win {
+  flex: none;
+  width: 112px;
+  min-width: 0;
+}
 .mar-art {
   flex: none;
-  width: 52px;
-  height: 52px;
+  width: 44px;
+  height: 44px;
   border-radius: 10px;
   overflow: hidden;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
