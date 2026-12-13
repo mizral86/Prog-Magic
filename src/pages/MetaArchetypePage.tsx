@@ -34,6 +34,8 @@ import {
   TierBadge,
   Trend,
   WinBar,
+  MetaArt,
+  signatureCard,
 } from "../components/MetaBits";
 import { locale } from "../i18n";
 
@@ -122,9 +124,16 @@ function ArchetypeView({ format, a, data }: { format: Format; a: MetaArchetypeSt
   const [open, setOpen] = useState<CardInfo | null>(null);
   // Scelte della pagina (Main/Side, filtri, elenchi aperti): restano tornando indietro.
   const skey = `mm.arch.${format}.${a.name}.`;
+  const sig = useMemo(() => signatureCard(a, data.archetypes), [a, data]);
 
   return (
     <>
+      <MetaArt
+        card={sig}
+        url={sig ? card(sig)?.artCropUrl : undefined}
+        colors={a.colors}
+        className="meta-banner"
+      />
       <div className="meta-head">
         <h1 className="page-title" style={{ margin: 0 }}>
           {a.name}

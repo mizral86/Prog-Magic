@@ -2,7 +2,8 @@
 // delle vittorie con il suo intervallo di confidenza.
 
 import { CONSTRUCTED_FORMATS, Format } from "../decks";
-import { FEW_GAMES, Tier, winInterval } from "../metagame";
+import { useState } from "react";
+import { FEW_GAMES, MetaArchetypeStats, Tier, winInterval } from "../metagame";
 import { ManaSymbol } from "./ManaSymbol";
 
 export const META_FORMAT_LABEL: Record<Format, string> = {
@@ -108,5 +109,64 @@ export function FormatChips({
         </button>
       ))}
     </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Immagine del mazzo: l'illustrazione della sua carta "firma", cioè quella che
+// gioca di più rispetto agli altri mazzi del formato (Broodscale, non Fatal Push).
+export function signatureCard(
+  a: MetaArchetypeStats,
+  all: MetaArchetypeStats[],
+): string | undefined {
+  const others = all.filter((x) => x.name !== a.name);
+  const elsewhere = new Map<string, number>();
+  for (const o of others)
+    for (const c of o.main)
+      if (!c.l) elsewhere.set(c.n, (elsewhere.get(c.n) ?? 0) + c.p * c.a);
+  let best: { n: string; s: number } | undefined;
+  for (const c of a.main) {
+    if (c.l || c.p < 0.5) continue;
+    const s = c.p * c.a - (others.length ? (elsewhere.get(c.n) ?? 0) / others.length : 0) * 2;
+    if (!best || s > best.s) best = { n: c.n, s };
+  }
+  return best?.n;
+}
+
+/** Illustrazione (art crop) di una carta per nome, direttamente da Scryfall. */
+export function artUrlOf(name: string): string {
+  return `https://api.scryfall.com/cards/named?exact=${encodeURIComponent(
+    name.split(" // ")[0],
+  )}&format=image&version=art_crop`;
+}
+
+/** Riquadro con l'illustrazione; se l'immagine non arriva restano i colori. */
+export function MetaArt({
+  card,
+  url,
+  colors,
+  className,
+}: {
+  card?: string;
+  url?: string;
+  colors: string;
+  className: string;
+}) {
+  const [failed, setFailed] = useState(false);
+  const src = url ?? (card ? artUrlOf(card) : undefined);
+  const stops = colors
+    .split("")
+    .filter((c) => "WUBRG".includes(c))
+    .map((c) => `var(--${c})`);
+  const bg =
+    stops.length === 0
+      ? "linear-gradient(135deg, var(--panel-3), var(--border-strong))"
+      : `linear-gradient(135deg, ${(stops.length === 1 ? [stops[0], stops[0]] : stops).join(", ")})`;
+  return (
+    <span className={className} style={{ background: bg }} aria-hidden="true">
+      {src && !failed && (
+        <img src={src} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} />
+      )}
+    </span>
   );
 }

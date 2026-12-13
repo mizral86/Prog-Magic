@@ -23,7 +23,7 @@ import {
 } from "../metagame";
 import { useCreateDeckFromList } from "../metaDeck";
 import { useSessionState } from "../sessionState";
-import { ColorPips, FormatChips, pctLabel, TierBadge, Trend, WinBar } from "./MetaBits";
+import { ColorPips, FormatChips, MetaArt, pctLabel, signatureCard, TierBadge, Trend, WinBar } from "./MetaBits";
 
 const FORMAT_KEY = "mm.metaFormat";
 // Pannello aperto e "Mostra tutti": restano tornando indietro da un archetipo.
@@ -196,7 +196,7 @@ function MetaOverview({ format, data }: { format: Format; data: MetaDetails }) {
 
       <div className="meta-rows">
         {shown.map((a) => (
-          <MetaRow key={a.name} a={a} onOpen={() => navigate(archetypePath(format, a.name))} />
+          <MetaRow key={a.name} a={a} sig={signatureCard(a, archs)} onOpen={() => navigate(archetypePath(format, a.name))} />
         ))}
       </div>
       <div className="row" style={{ gap: 8, margin: "8px 0 12px", flexWrap: "wrap" }}>
@@ -234,7 +234,7 @@ function RadarCol({ title, list, format }: { title: string; list: MetaArchetypeS
   );
 }
 
-function MetaRow({ a, onOpen }: { a: MetaArchetypeStats; onOpen: () => void }) {
+function MetaRow({ a, sig, onOpen }: { a: MetaArchetypeStats; sig?: string; onOpen: () => void }) {
   const key = a.main
     .filter((c) => c.p >= 0.5 && !c.l)
     .sort((x, y) => y.p * y.a - x.p * x.a)
@@ -242,6 +242,7 @@ function MetaRow({ a, onOpen }: { a: MetaArchetypeStats; onOpen: () => void }) {
     .map((c) => c.n.split(" // ")[0]);
   return (
     <button type="button" className="meta-arch-row" onClick={onOpen}>
+      <MetaArt card={sig} colors={a.colors} className="mar-art" />
       <div className="mar-main">
         <div className="mar-title">
           <TierBadge tier={tierOf(a)} />
