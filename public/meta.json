@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-16T00:40",
+ "updated": "2026-12-16T15:35",
  "updatedLabel": "16 dicembre 2026",
  "formats": {
   "standard": {
@@ -331,43 +331,43 @@
    "archetypes": [
     {
      "name": "Y'shtola, Night's Blessed",
-     "note": "comandante · 6249 mazzi su EDHREC",
+     "note": "comandante · 6425 mazzi su EDHREC",
      "deck": "Commander\n1 Y'shtola, Night's Blessed"
     },
     {
      "name": "Jace, Multiverse Architect",
-     "note": "comandante · 6002 mazzi su EDHREC",
+     "note": "comandante · 6113 mazzi su EDHREC",
      "deck": "Commander\n1 Jace, Multiverse Architect"
     },
     {
      "name": "Hearthhull, the Worldseed",
-     "note": "comandante · 4495 mazzi su EDHREC",
+     "note": "comandante · 4623 mazzi su EDHREC",
      "deck": "Commander\n1 Hearthhull, the Worldseed"
     },
     {
      "name": "Giada, Font of Hope",
-     "note": "comandante · 4416 mazzi su EDHREC",
+     "note": "comandante · 4541 mazzi su EDHREC",
      "deck": "Commander\n1 Giada, Font of Hope"
     },
     {
      "name": "Sauron, the Dark Lord",
-     "note": "comandante · 4217 mazzi su EDHREC",
+     "note": "comandante · 4377 mazzi su EDHREC",
      "deck": "Commander\n1 Sauron, the Dark Lord"
     },
     {
      "name": "Teval, the Balanced Scale",
-     "note": "comandante · 4179 mazzi su EDHREC",
+     "note": "comandante · 4328 mazzi su EDHREC",
      "deck": "Commander\n1 Teval, the Balanced Scale"
     },
     {
      "name": "Vivi Ornitier",
-     "note": "comandante · 4115 mazzi su EDHREC",
+     "note": "comandante · 4250 mazzi su EDHREC",
      "deck": "Commander\n1 Vivi Ornitier"
     },
     {
-     "name": "Edgar Markov",
-     "note": "comandante · 3875 mazzi su EDHREC",
-     "deck": "Commander\n1 Edgar Markov"
+     "name": "Kaalia of the Vast",
+     "note": "comandante · 4140 mazzi su EDHREC",
+     "deck": "Commander\n1 Kaalia of the Vast"
     }
    ]
   }
