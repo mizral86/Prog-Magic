@@ -2171,6 +2171,32 @@ button.ghost.active {
   color: var(--text);
   border-color: var(--border-strong);
 }
+/* Telefoni stretti: c'è posto anche per il pulsante Condividi. */
+@media (max-width: 400px) {
+  .topbar {
+    padding: 0 10px;
+  }
+  .topbar-actions {
+    gap: 4px;
+  }
+  .topbar .icon-btn {
+    width: 34px;
+    height: 34px;
+  }
+}
+.share-toast {
+  position: fixed;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  background: rgba(15, 17, 22, 0.9);
+  color: #fff;
+  padding: 7px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+}
 
 /* ---- Navigazione: pulsante Scansiona al centro, in rilievo ---- */
 .navitem.nav-scan {

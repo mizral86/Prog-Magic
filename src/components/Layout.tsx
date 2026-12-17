@@ -12,6 +12,7 @@ import { ChallengeBanner } from "./ChallengeBanner";
 import UserAvatar from "./UserAvatar";
 import { useBugMode } from "../feedback";
 import { startUsageTracking, trackSection } from "../usage";
+import { tr } from "../i18n";
 
 // Il pulsante 🐞 (e il foglio della segnalazione) si scarica solo quando serve.
 const BugButton = lazy(() => import("./Feedback").then((m) => ({ default: m.BugButton })));
@@ -171,6 +172,7 @@ export function Layout() {
           >
             {dark ? "☀" : "☾"}
           </button>
+          <ShareButton />
           <FriendsButton />
           <AccountButton />
         </div>
@@ -255,6 +257,81 @@ function IconCamera() {
     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" />
       <circle cx="12" cy="13.5" r="3.5" />
+    </svg>
+  );
+}
+
+/** Indirizzo pubblico dell'app (la pagina iniziale, non quella aperta adesso). */
+function appUrl(): string {
+  return new URL(import.meta.env.BASE_URL, window.location.origin).href;
+}
+
+/**
+ * Condividi l'app: sul telefono apre il menu di condivisione del sistema
+ * (WhatsApp, Telegram, email…); dove non c'è, copia il link negli appunti.
+ */
+function ShareButton() {
+  const [note, setNote] = useState<string | null>(null);
+  useEffect(() => {
+    if (!note) return;
+    const t = window.setTimeout(() => setNote(null), 2500);
+    return () => window.clearTimeout(t);
+  }, [note]);
+
+  async function share() {
+    const url = appUrl();
+    const data = {
+      title: "Menga Deck",
+      text: tr(
+        "Prova Menga Deck: collezione, mazzi, simulazioni e partite con gli amici, gratis.",
+        "Try Menga Deck: collection, decks, simulations and games with friends, for free.",
+      ),
+      url,
+    };
+    if (typeof navigator.share === "function") {
+      try {
+        await navigator.share(data);
+        return;
+      } catch (e) {
+        // Chiuso dall'utente: niente da fare. Altri errori: si prova a copiare.
+        if ((e as DOMException)?.name === "AbortError") return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      setNote(tr("Link dell'app copiato", "App link copied"));
+    } catch {
+      window.prompt(tr("Copia il link dell'app:", "Copy the app link:"), url);
+    }
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        className="icon-btn"
+        onClick={() => void share()}
+        aria-label="Condividi l'app"
+        title="Condividi l'app"
+      >
+        <IconShare />
+      </button>
+      {note && (
+        <div className="share-toast" role="status">
+          {note}
+        </div>
+      )}
+    </>
+  );
+}
+
+function IconShare() {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="18" cy="5" r="2.6" />
+      <circle cx="6" cy="12" r="2.6" />
+      <circle cx="18" cy="19" r="2.6" />
+      <path d="M8.3 10.8l7.4-4.3M8.3 13.2l7.4 4.3" />
     </svg>
   );
 }
