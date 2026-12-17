@@ -14,6 +14,7 @@ Scansiona carte ⇒ Scan cards
 Passa al tema chiaro ⇒ Switch to light theme
 Passa al tema scuro ⇒ Switch to dark theme
 Tema chiaro ⇒ Light theme
+Condividi l'app ⇒ Share the app
 Tema scuro ⇒ Dark theme
 Amici ({0} novità) ⇒ Friends ({0} new)
 Amici ⇒ Friends
