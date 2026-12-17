@@ -2,12 +2,21 @@
 
 import { parseDecklist } from "./deckParser";
 import { resolveCards } from "./scryfall";
-import { DeckCard, makeDeckCard, SavedDeck } from "./decks";
+import { DeckCard, deckCommanders, makeDeckCard, SavedDeck } from "./decks";
 
 export function deckToText(deck: SavedDeck): string {
   const main = deck.cards.filter((c) => c.board === "main");
   const side = deck.cards.filter((c) => c.board === "side");
-  const lines = main.map((c) => `${c.qty} ${c.name}`);
+  const commanders = deckCommanders(deck);
+  const lines: string[] = [];
+  // Come Arena: prima la sezione Commander, poi il resto del mazzo.
+  if (commanders.length > 0) {
+    lines.push("Commander", ...commanders.map((c) => `1 ${c.name}`), "", "Deck");
+  }
+  for (const c of main) {
+    const n = c.commander ? c.qty - 1 : c.qty;
+    if (n > 0) lines.push(`${n} ${c.name}`);
+  }
   if (side.length > 0) {
     lines.push("", "Sideboard", ...side.map((c) => `${c.qty} ${c.name}`));
   }
@@ -41,6 +50,14 @@ export async function parseAndResolve(text: string): Promise<ImportResult> {
   };
   build(parsed.main, "main");
   build(parsed.side, "side");
+  // Segna i comandanti (al massimo due) tra le carte del main.
+  const cmdNames = new Set(
+    parsed.commander
+      .slice(0, 2)
+      .map((l) => cards.get(l.name.toLowerCase())?.name)
+      .filter((n): n is string => !!n),
+  );
+  for (const c of out) if (c.board === "main" && cmdNames.has(c.name)) c.commander = true;
 
   return { cards: out, unresolved };
 }

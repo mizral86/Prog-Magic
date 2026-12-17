@@ -8,6 +8,7 @@ import {
   Board,
   BOARD_LABEL,
   BOARDS,
+  deckCommanders,
   deckCoverUrl,
   Format,
   isScryfallId,
@@ -25,6 +26,7 @@ import { AddCardSearch, BOARD_TITLE, CoverPicker, neededByName, OwnBadge } from 
 import { DeckStatsTab } from "./DeckStatsTab";
 import { DeckInfoTab } from "./DeckInfoTab";
 import { DeckMatchesTab } from "./DeckMatchesTab";
+import { CommanderZone } from "./CommanderZone";
 
 export const FORMAT_LABEL: Record<Format, string> = {
   standard: "Standard",
@@ -100,12 +102,15 @@ export function DeckEditor({ deckId, onBack }: { deckId: string; onBack: () => v
   const order = useMemo(
     () =>
       deck
-        ? BOARDS.flatMap((b) =>
-            groupCards(
-              deck.cards.filter((c) => c.board === b),
-              sort,
-            ).flatMap((g) => g.cards),
-          )
+        ? [
+            ...deckCommanders(deck),
+            ...BOARDS.flatMap((b) =>
+              groupCards(
+                deck.cards.filter((c) => c.board === b && !(isCommanderDeck(deck) && c.commander)),
+                sort,
+              ).flatMap((g) => g.cards),
+            ),
+          ]
         : [],
     [deck, sort],
   );
@@ -168,7 +173,11 @@ export function DeckEditor({ deckId, onBack }: { deckId: string; onBack: () => v
   }
 
   const cover = deckCoverUrl(deck);
-  const identity = COLORS.filter((col) =>
+  const commanders = deckCommanders(deck);
+  // Commander: i colori del mazzo sono l'identità del comandante.
+  const identity = commanders.length
+    ? COLORS.filter((col) => commanders.some((c) => (c.colorIdentity ?? []).includes(col)))
+    : COLORS.filter((col) =>
     deck.cards.some(
       (c) =>
         // Limited: il side è il resto del pool, i colori sono quelli del main.
@@ -189,6 +198,9 @@ export function DeckEditor({ deckId, onBack }: { deckId: string; onBack: () => v
         </button>
         <div className="deck-head-main">
           <h1 className="deck-head-name">{deck.name}</h1>
+          {commanders.length > 0 && (
+            <div className="deck-head-cmd">👑 {commanders.map((c) => c.printedName ?? c.name).join(" + ")}</div>
+          )}
           <div className="deck-head-sub">
             {FORMAT_LABEL[deck.format]} · {stats.mainCount}/{target}
             {stats.sideCount > 0 && ` · side ${stats.sideCount}`}
@@ -283,6 +295,10 @@ async function refreshDeckPrices(deck: SavedDeck): Promise<Map<string, DeckCard[
   return out;
 }
 
+function isCommanderDeck(deck: SavedDeck): boolean {
+  return deck.format === "commander";
+}
+
 // --- Scheda Carte ---------------------------------------------------------------
 
 type SortBy = "type" | "cmc" | "name";
@@ -328,6 +344,8 @@ function CardsTab({
           <AddCardSearch deckId={deck.id} onClose={() => setSearchOpen(false)} />
         </div>
       )}
+
+      {isCommanderDeck(deck) && <CommanderZone deck={deck} onOpen={onOpen} />}
 
       {BOARDS.map((b) => (
         <BoardList
@@ -406,7 +424,10 @@ function BoardList({
   onOpen: (c: DeckCard) => void;
 }) {
   const decks = useDecks();
-  const cards = deck.cards.filter((c) => c.board === board);
+  // Il comandante sta nel suo spazio in cima, non nella lista del main.
+  const cards = deck.cards.filter(
+    (c) => c.board === board && !(isCommanderDeck(deck) && c.commander),
+  );
   const count = cards.reduce((s, c) => s + c.qty, 0);
   const [open, setOpen] = useState(true);
   const groups = groupCards(cards, sort);

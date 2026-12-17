@@ -64,6 +64,26 @@ export interface DeckCard {
   legalities?: Record<string, string>;
   qty: number;
   board: Board;
+  /** Mazzi Commander: la carta è il comandante (sta nel main, 1 copia). */
+  commander?: boolean;
+}
+
+/** Al massimo due comandanti (partner, "Scegli uno sfondo"…). */
+export const MAX_COMMANDERS = 2;
+
+/** Comandanti del mazzo (carte del main segnate come comandante). */
+export function deckCommanders(deck: SavedDeck): DeckCard[] {
+  return deck.format === "commander"
+    ? deck.cards.filter((c) => c.board === "main" && c.commander)
+    : [];
+}
+
+/** Può fare da comandante: creatura leggendaria o "può essere il tuo comandante". */
+export function canBeCommander(c: { typeLine: string; oracleText?: string }): boolean {
+  const t = c.typeLine.toLowerCase();
+  if (/legendary/.test(t) && /creature/.test(t.split("//")[0])) return true;
+  if (/legendary/.test(t) && /background/.test(t)) return true;
+  return /can be your commander/i.test(c.oracleText ?? "");
 }
 
 export interface SavedDeck {
@@ -168,6 +188,27 @@ interface DecksCtx {
   changePrinting: (deckId: string, cardId: string, board: Board, card: CardInfo) => void;
   /** Aggiorna i dati (pedine, immagini, prezzi) delle carte già nel mazzo. */
   refreshCards: (deckId: string, cards: CardInfo[]) => void;
+  /** Segna (o toglie) una carta del mazzo come comandante: va nel main, 1 copia. */
+  setCommander: (deckId: string, cardId: string, board: Board, on: boolean) => void;
+  /** Aggiunge una carta come comandante (dalla ricerca). */
+  addCommander: (deckId: string, card: CardInfo) => void;
+}
+
+/** Segna `src` come comandante. Se sta nel side o nella maybeboard ne porta
+ *  una copia nel main (o usa quella già nel main). Oltre il limite il
+ *  comandante più vecchio torna una carta normale del main. */
+function withCommander(cards: DeckCard[], src: DeckCard): DeckCard[] {
+  let out = cards.slice();
+  const inMain = out.find((c) => c.id === src.id && c.board === "main");
+  if (src.board !== "main") out = out.map((c) => (c === src ? { ...c, qty: c.qty - 1 } : c));
+  const current = out.filter((c) => c.board === "main" && c.commander && c.id !== src.id);
+  if (current.length >= MAX_COMMANDERS) {
+    const drop = current[0];
+    out = out.map((c) => (c === drop ? { ...c, commander: undefined } : c));
+  }
+  const target = inMain ?? { ...src, board: "main" as Board, qty: 1 };
+  out = out.filter((c) => c !== inMain && c.qty > 0);
+  return [{ ...target, commander: true }, ...out];
 }
 
 /** Unisce le voci con stesso id e sezione (dopo spostamenti o cambi di stampa). */
@@ -176,8 +217,10 @@ function mergeSame(cards: DeckCard[]): DeckCard[] {
   for (const c of cards) {
     if (c.qty <= 0) continue;
     const same = out.find((o) => o.id === c.id && o.board === c.board);
-    if (same) same.qty += c.qty;
-    else out.push({ ...c });
+    if (same) {
+      same.qty += c.qty;
+      if (c.commander) same.commander = true;
+    } else out.push({ ...c });
   }
   return out;
 }
@@ -271,14 +314,15 @@ export function DecksProvider({ children }: { children: ReactNode }) {
           if (!src) return d;
           const n = Math.min(src.qty, qty ?? src.qty);
           const cards = d.cards.map((c) => (c === src ? { ...c, qty: c.qty - n } : c));
-          cards.push({ ...src, board: to, qty: n });
+          // Il comandante che lascia il main torna una carta normale.
+          cards.push({ ...src, board: to, qty: n, commander: to === "main" ? src.commander : undefined });
           return { ...d, cards: mergeSame(cards) };
         }),
       changePrinting: (deckId, cardId, board, card) =>
         mutate(deckId, (d) => {
           const old = d.cards.find((c) => c.id === cardId && c.board === board);
           if (!old) return d;
-          const fresh = toDeckCard(card, board, old.qty);
+          const fresh = { ...toDeckCard(card, board, old.qty), commander: old.commander };
           // La copertina segue la carta se era la sua illustrazione.
           const wasCover =
             !!d.coverImageUrl &&
@@ -308,9 +352,28 @@ export function DecksProvider({ children }: { children: ReactNode }) {
             return {
               ...toDeckCard(f, c.board, c.qty),
               printedName: c.printedName ?? f.printedName,
+              commander: c.commander,
             };
           });
           return { ...d, cards: mergeSame(cards) };
+        }),
+      setCommander: (deckId, cardId, board, on) =>
+        mutate(deckId, (d) => {
+          if (on) {
+            const src = d.cards.find((c) => c.id === cardId && c.board === board);
+            return src ? { ...d, cards: withCommander(d.cards, src) } : d;
+          }
+          const cards = d.cards.map((c) =>
+            c.id === cardId && c.board === "main" && c.commander ? { ...c, commander: undefined } : c,
+          );
+          return { ...d, cards: mergeSame(cards) };
+        }),
+      addCommander: (deckId, card) =>
+        mutate(deckId, (d) => {
+          const fresh = toDeckCard(card, "main", 1);
+          const same = d.cards.find((c) => c.id === fresh.id && c.board === "main");
+          if (same) return { ...d, cards: withCommander(d.cards, same) };
+          return { ...d, cards: withCommander(d.cards, fresh) };
         }),
     };
   }, [map]);
@@ -338,6 +401,8 @@ export function deckCoverUrl(deck: SavedDeck): string | undefined {
 
 /** Copertina automatica: illustrazione della carta non-terra più cara di mana. */
 export function autoCover(deck: SavedDeck): string | undefined {
+  const cmd = deckCommanders(deck)[0];
+  if (cmd) return cmd.artCropUrl ?? cmd.imageUrl ?? cmd.imageSmallUrl;
   const main = deck.cards.filter((c) => c.board === "main");
   const pool = main.filter((c) => !c.isLand);
   const pick = (pool.length ? pool : main).reduce<DeckCard | undefined>(
