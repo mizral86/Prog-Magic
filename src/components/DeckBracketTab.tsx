@@ -301,6 +301,8 @@ function Verdict({ r, loaded }: { r: BracketResult; loaded: Loaded }) {
         </>
       )}
 
+      {r.near.length > 0 && <NearCombos r={r} loaded={loaded} />}
+
       <h3 className="br-h">Cosa dicono i siti EDH</h3>
       <div className="br-sites">
         <a className="br-site" href="https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026" target="_blank" rel="noreferrer">
@@ -316,7 +318,7 @@ function Verdict({ r, loaded }: { r: BracketResult; loaded: Loaded }) {
             <small>{loaded.combos.length ? "combo a 2 carte nel mazzo" : "elenco combo non ancora scaricato"}</small>
           </div>
           <span>
-            {r.combos.length} combo{r.near.length ? ` · ${r.near.length === 12 ? "12+" : r.near.length} quasi` : ""}
+            {r.combos.length} combo{r.near.length ? ` · ${r.near.length} quasi` : ""}
           </span>
         </a>
         {edh ? (
@@ -349,6 +351,44 @@ function Verdict({ r, loaded }: { r: BracketResult; loaded: Loaded }) {
         )}
       </div>
       <p className="br-foot">Il Bracket è una guida per parlarne al tavolo prima della partita, non una regola rigida.</p>
+    </>
+  );
+}
+
+/** Combo di Commander Spellbook a cui manca una sola carta. */
+function NearCombos({ r, loaded }: { r: BracketResult; loaded: Loaded }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? r.near : r.near.slice(0, 8);
+  return (
+    <>
+      <h3 className="br-h">Quasi combo ({r.near.length})</h3>
+      <p className="br-note br-near-intro">
+        Combo a 2 carte di cui hai già un pezzo: aggiungendo la carta che manca il mazzo passa almeno al Bracket 4. Ordinate per
+        quanto sono giocate.
+      </p>
+      <div className="br-sites">
+        {shown.map((x) => (
+          <a key={x.combo.id} className="br-site br-near" href={comboUrl(x.combo)} target="_blank" rel="noreferrer">
+            <div>
+              <div className="br-near-cards">
+                <span className="br-chip">
+                  <Thumb card={loaded.infos.get(key(x.have)) ?? { name: x.have }} w={16} />
+                  {x.have}
+                </span>
+                <span className="br-arrow">+</span>
+                <span className="br-pill add">＋ {x.missing}</span>
+              </div>
+              <small>{x.combo.result}</small>
+            </div>
+            <span>{COMBO_TAG_LABEL[x.combo.tag] ?? x.combo.tag}</span>
+          </a>
+        ))}
+      </div>
+      {r.near.length > 8 && (
+        <button type="button" className="ghost br-more" onClick={() => setAll(!all)}>
+          {all ? "Mostra meno" : `Mostra tutte (${r.near.length})`}
+        </button>
+      )}
     </>
   );
 }
