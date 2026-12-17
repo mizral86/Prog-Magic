@@ -20,6 +20,8 @@ import {
   T,
 } from "../learn/lessons";
 import { ManaSymbol } from "./ManaSymbol";
+import { Lore } from "./Lore";
+import { useSessionState } from "../sessionState";
 
 const KEY = "pm.learn.v1";
 const EN = getLang() === "en";
@@ -53,7 +55,33 @@ function rich(s: string): ReactNode {
   return s.split("**").map((part, i) => (i % 2 ? <b key={i}>{part}</b> : <Fragment key={i}>{part}</Fragment>));
 }
 
-export function Learn({ start }: { start?: string | null }) {
+export function Learn({ start, loreStart }: { start?: string | null; loreStart?: string | null }) {
+  // Due schede: Regole (lezioni) e Storia (lore del Multiverso).
+  const [tab, setTab] = useSessionState<"rules" | "lore">("mm.learn.tab", loreStart ? "lore" : "rules");
+  useEffect(() => {
+    if (loreStart) setTab("lore");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loreStart]);
+  useEffect(() => {
+    if (start) setTab("rules");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [start]);
+  return (
+    <div className="learn" translate="no">
+      <div className="segmented learn-tabs">
+        <button type="button" className={tab === "rules" ? "on" : ""} onClick={() => setTab("rules")}>
+          📜 {ui("Regole", "Rules")}
+        </button>
+        <button type="button" className={tab === "lore" ? "on" : ""} onClick={() => setTab("lore")}>
+          🌌 {ui("Storia", "Lore")}
+        </button>
+      </div>
+      {tab === "lore" ? <Lore start={loreStart} /> : <Rules start={start} />}
+    </div>
+  );
+}
+
+function Rules({ start }: { start?: string | null }) {
   const [progress, setProgress] = useState<Progress>(loadProgress);
   const [openId, setOpenId] = useState<string | null>(() =>
     start && LESSONS.some((l) => l.id === start) ? start : null,
@@ -78,7 +106,7 @@ export function Learn({ start }: { start?: string | null }) {
   }
 
   return (
-    <div className="learn" translate="no">
+    <>
       {lesson ? (
         <LessonView key={lesson.id} lesson={lesson} onClose={() => setOpenId(null)} onDone={() => complete(lesson.id)} />
       ) : (
@@ -88,7 +116,7 @@ export function Learn({ start }: { start?: string | null }) {
           saveProgress(p);
         }} />
       )}
-    </div>
+    </>
   );
 }
 

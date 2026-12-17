@@ -10,6 +10,7 @@ import { ManaCost } from "./ManaSymbol";
 import { findSimilar, SimilarResult } from "../similar";
 import { AddToDeckBox } from "./AddToDeckBox";
 import { CardRulings } from "./CardRulings";
+import { CardLore } from "./CardLore";
 import { CardFaces, faceSrc, FlipButton, flipClass, useCardFaces } from "./CardFaces";
 
 interface CardDetailProps {
@@ -300,6 +301,8 @@ function CardDetailView({
                 </select>
               </label>
             )}
+
+            <CardLore card={shown} onClose={onClose} />
 
             <CardRulings
               name={card.name}
