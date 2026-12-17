@@ -182,6 +182,8 @@ body {
   border-bottom: 1px solid var(--border);
 }
 .brand {
+  white-space: nowrap;
+  flex-shrink: 0;
   font-weight: 800;
   letter-spacing: -0.02em;
   font-size: 17px;
@@ -2171,8 +2173,8 @@ button.ghost.active {
   color: var(--text);
   border-color: var(--border-strong);
 }
-/* Telefoni stretti: c'è posto anche per il pulsante Condividi. */
-@media (max-width: 400px) {
+/* Telefoni: nome su una riga e posto per tutti i pulsanti della barra. */
+@media (max-width: 440px) {
   .topbar {
     padding: 0 10px;
   }
@@ -2182,6 +2184,13 @@ button.ghost.active {
   .topbar .icon-btn {
     width: 34px;
     height: 34px;
+  }
+  .brand {
+    gap: 6px;
+  }
+  .brand-mark {
+    width: 32px;
+    height: 32px;
   }
 }
 .share-toast {
@@ -10379,3 +10388,24 @@ button.primary.sim-go:disabled {
 .card-lore-link { display: flex; gap: 8px; align-items: center; text-align: left; background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px; color: var(--text); font: inherit; cursor: pointer; }
 .card-lore-link.wide { grid-column: 1 / -1; }
 .card-lore-ico { font-size: 18px; width: 26px; text-align: center; color: var(--gold); }
+
+/* Nome dell'app nella barra su una riga sola anche sui telefoni (dopo i temi,
+   che fissano la grandezza del carattere). */
+@media (max-width: 440px) {
+  :root[data-mode="light"] .brand {
+    font-size: 19px;
+  }
+  :root[data-mode="dark"] .brand {
+    font-size: 14px;
+    letter-spacing: 0.03em;
+  }
+}
+@media (max-width: 370px) {
+  :root[data-mode="light"] .brand {
+    font-size: 17px;
+  }
+  :root[data-mode="dark"] .brand {
+    font-size: 13px;
+    letter-spacing: 0.02em;
+  }
+}
