@@ -1,0 +1,43 @@
+name: Prova fonti EDH (temporaneo)
+on:
+  push:
+    branches: [claude/project-thread-hu16gz]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: CORS
+        run: |
+          for u in https://json.edhrec.com/pages/commanders/teysa-karlov.json https://json.edhrec.com/pages/top/salt.json https://backend.commanderspellbook.com/variants/?limit=1 https://json.commanderspellbook.com/variants.json.gz; do
+            echo "== $u"; curl -s -o /dev/null -D - -H "Origin: https://mengaapp.eu" "$u" | grep -i -E "^HTTP|access-control|content-length|content-type" ; done
+          curl -s -X OPTIONS -D - -o /dev/null -H "Origin: https://mengaapp.eu" -H "Access-Control-Request-Method: POST" https://backend.commanderspellbook.com/find-my-combos | grep -i -E "^HTTP|access-control"
+      - name: EDHREC schema
+        run: |
+          curl -s https://json.edhrec.com/pages/commanders/teysa-karlov.json > t.json
+          python3 - <<'P'
+          import json; d=json.load(open('t.json'))
+          print(list(d.keys()))
+          c=d.get('container',{}).get('json_dict',{})
+          print(list(c.keys()))
+          for cl in c.get('cardlists',[])[:20]:
+            print(cl.get('tag'), cl.get('header'), len(cl.get('cardviews',[])), json.dumps(cl.get('cardviews',[{}])[0])[:400])
+          print(json.dumps(c.get('card',{}))[:600])
+          print('num_decks', d.get('num_decks_avg'), d.get('num_decks'))
+          P
+          curl -s https://json.edhrec.com/pages/top/salt.json > s.json
+          python3 -c "import json;d=json.load(open('s.json'));c=d['container']['json_dict']['cardlists'];print(len(c),[len(x['cardviews']) for x in c]);print(json.dumps(c[0]['cardviews'][0])[:500])"
+      - name: Spellbook variants
+        run: |
+          curl -s https://json.commanderspellbook.com/variants.json.gz | gunzip > v.json; ls -la v.json
+          python3 - <<'P'
+          import json,collections; d=json.load(open('v.json'))
+          print(d.keys(), d['timestamp'], len(d['variants']))
+          v=d['variants'][0]; print(json.dumps(v)[:3000])
+          print(collections.Counter(len(x['uses']) for x in d['variants']).most_common(8))
+          print(collections.Counter(x.get('bracketTag') for x in d['variants']))
+          print(collections.Counter(x.get('status') for x in d['variants']))
+          two=[x for x in d['variants'] if len(x['uses'])==2 and not x.get('requires')]
+          print('two-card no templates', len(two))
+          print(collections.Counter(x.get('bracketTag') for x in two))
+          for x in two[:5]: print([u['card']['name'] for u in x['uses']], [p['feature']['name'] for p in x['produces']][:5], x.get('bracketTag'), x.get('popularity'))
+          P
