@@ -137,7 +137,7 @@ export default function PlayPage() {
   const [error, setError] = useState<string | null>(null);
   const [mode, setMode] = useState<"interactive" | "auto" | "life" | "learn" | "limited" | "events">(() => {
     if (params.get("sfida") || params.get("partita")) return "interactive";
-    if (params.has("impara")) return "learn";
+    if (params.has("impara") || params.has("storia")) return "learn";
     if (params.get("draft")) return "limited";
     if (params.has("eventi")) return "events";
     const m = sessionStorage.getItem("mm.gioca.mode");
@@ -157,6 +157,15 @@ export default function PlayPage() {
 
   // Lezione da aprire subito (link "?impara=combattimento" da altre sezioni).
   const [learnStart, setLearnStart] = useState<string | null>(() => params.get("impara"));
+  // Pagina della Storia da aprire ("?storia=plane:ravnica", dalla scheda carta).
+  const [loreStart, setLoreStart] = useState<string | null>(() => params.get("storia"));
+  useEffect(() => {
+    if (!params.has("storia")) return;
+    setMode("learn");
+    setLoreStart(`${params.get("storia")}#${Date.now()}`);
+    setParams({}, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params]);
   useEffect(() => {
     if (!params.has("impara")) return;
     setMode("learn");
@@ -188,7 +197,10 @@ export default function PlayPage() {
 
   useEffect(() => {
     sessionStorage.setItem("mm.gioca.mode", mode);
-    if (mode !== "learn") setLearnStart(null);
+    if (mode !== "learn") {
+      setLearnStart(null);
+      setLoreStart(null);
+    }
   }, [mode]);
 
   const cfg: SimConfig = { ...DEFAULT_CONFIG, onPlay };
@@ -336,7 +348,7 @@ export default function PlayPage() {
         <strong>Segnapunti</strong> = punti vita e segnalini per giocare dal
         vivo con gli amici, un solo telefono al centro del tavolo;{" "}
         <strong>Limited</strong> = sealed e draft con buste virtuali, poi il mazzo da 40;{" "}
-        <strong>Impara</strong> = le regole di Magic in brevi lezioni con esempi e quiz;{" "}
+        <strong>Impara</strong> = le regole di Magic in brevi lezioni con esempi e quiz, e la storia del Multiverso;{" "}
         <strong>Eventi</strong> = tornei dal vivo vicino a te (RCQ, Fanfinity, Paupergeddon).
       </p>
 
@@ -386,7 +398,7 @@ export default function PlayPage() {
       </div>
 
       {mode === "life" && <LifeSetup />}
-      {mode === "learn" && <Learn start={learnStart} />}
+      {mode === "learn" && <Learn start={learnStart} loreStart={loreStart} />}
       {mode === "limited" && <Limited join={draftJoin} />}
       {mode === "events" && <Events />}
 

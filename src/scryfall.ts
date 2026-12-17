@@ -23,6 +23,8 @@ interface ScryCardFace {
   toughness?: string;
   loyalty?: string;
   image_uris?: ImageUris;
+  artist?: string;
+  flavor_text?: string;
 }
 type ImageUris = {
   normal?: string;
@@ -58,6 +60,8 @@ interface ScryCard {
   toughness?: string;
   loyalty?: string;
   legalities?: Record<string, string>;
+  artist?: string;
+  flavor_text?: string;
   /** Carta della lista Game Changers dei Bracket Commander. */
   game_changer?: boolean;
   /** Posizione di popolarità su EDHREC (1 = la più giocata). */
@@ -310,6 +314,8 @@ export function toCardInfo(card: ScryCard): CardInfo {
     toughness: parsePT(card.toughness ?? front?.toughness),
     loyalty: parsePT(card.loyalty ?? front?.loyalty),
     legalities: card.legalities,
+    artist: card.artist ?? front?.artist,
+    flavorText: card.flavor_text ?? front?.flavor_text,
     gameChanger: card.game_changer || undefined,
     edhrecRank: card.edhrec_rank,
     prices: {
