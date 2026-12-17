@@ -10264,6 +10264,10 @@ button.primary.sim-go:disabled {
 .br-acts button { font-size: 12px; padding: 5px 12px; border-radius: 8px; }
 .br-after { margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: var(--gold-soft); border: 1px solid var(--gold); font-size: 13px; }
 .br-all { width: 100%; margin-top: 10px; padding: 12px; border-radius: 12px; }
+.br-near-intro { margin: -2px 2px 8px; }
+.br-near-cards { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-bottom: 3px; }
+.br-near .br-pill { font-size: 12px; padding: 2px 8px; }
+.br-more { width: 100%; margin-top: 6px; font-size: 13px; }
 
 /* --- Gioca > Impara > Storia (lore) --------------------------------------- */
 .learn-tabs { margin-bottom: 14px; }

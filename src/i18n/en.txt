@@ -1837,3 +1837,6 @@ Da togliere per fare spazio ({0}) ⇒ To cut to make room ({0})
 Applica tutte le modifiche ({0}) ⇒ Apply all changes ({0})
 Il Bracket è una guida per parlarne al tavolo prima della partita, non una regola rigida. ⇒ The Bracket is a guide for talking with your table before the game, not a strict rule.
 Analizzo il mazzo: Game Changers, combo, tutor… ⇒ Analyzing the deck: Game Changers, combos, tutors…
+Quasi combo ({0}) ⇒ Near combos ({0})
+Mostra tutte ({0}) ⇒ Show all ({0})
+Mostra meno ⇒ Show less

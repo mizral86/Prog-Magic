@@ -179,7 +179,6 @@ export function analyzeBracket(inp: BracketInput, names?: string[]): BracketResu
     if (ha === hb) continue;
     if (!identityFits(c.identity, did)) continue;
     near.push({ combo: c, have: ha ? c.a : c.b, missing: ha ? c.b : c.a });
-    if (near.length >= 12) break;
   }
 
   let n: BracketN = 2;
@@ -238,7 +237,7 @@ export function analyzeBracket(inp: BracketInput, names?: string[]): BracketResu
       note: hard.length
         ? hard.map((c) => `${c.a} + ${c.b}`).join(" · ")
         : near.length
-          ? `${near.length === 12 ? "12+" : near.length} a una carta di distanza (vedi Sali)`
+          ? `${near.length} a una carta di distanza (elenco sotto)`
           : soft.length
             ? `${soft.length} combo lente o deboli, non contano`
             : "nessuna combo trovata da Commander Spellbook",
