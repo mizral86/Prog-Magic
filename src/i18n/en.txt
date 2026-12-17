@@ -1035,6 +1035,7 @@ Segnapunti ⇒ Life counter
 Impara ⇒ Learn
 = le regole di Magic in brevi lezioni con esempi e quiz. ⇒ = the rules of Magic in short lessons with examples and quizzes.
 = le regole di Magic in brevi lezioni con esempi e quiz; ⇒ = the rules of Magic in short lessons with examples and quizzes;
+= le regole di Magic in brevi lezioni con esempi e quiz, e la storia del Multiverso; ⇒ = the rules of Magic in short lessons with examples and quizzes, and the story of the Multiverse;
 🎓 Impara ⇒ 🎓 Learn
 🃏 Tavolo ⇒ 🃏 Table
 👁 Automatico ⇒ 👁 Automatic

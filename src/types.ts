@@ -84,6 +84,9 @@ export interface CardInfo {
   releasedAt?: string;
   /** Legalità per formato: nome formato -> "legal" | "not_legal" | "banned" | "restricted". */
   legalities?: Record<string, string>;
+  /** Illustratore e testo di colore (flavor) della stampa. */
+  artist?: string;
+  flavorText?: string;
   /** Game Changer dei Bracket Commander (lista ufficiale, da Scryfall). */
   gameChanger?: boolean;
   /** Popolarità su EDHREC (1 = la più giocata in Commander). */
