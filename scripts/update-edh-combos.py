@@ -16,7 +16,7 @@ import gzip, json, sys, urllib.request, os, datetime
 
 URL = "https://json.commanderspellbook.com/variants.json.gz"
 OUT = os.path.join(os.path.dirname(__file__), "..", "public", "edh-combos.json")
-# Combo a 3 carte (ammesse fino al Bracket 3): solo quelle forti (R/S/P), file a parte.
+# Combo a 3 carte (ammesse fino al Bracket 3), le più giocate, file a parte.
 OUT3 = os.path.join(os.path.dirname(__file__), "..", "public", "edh-combos3.json")
 MAX3 = 15000
 
@@ -55,7 +55,7 @@ def main():
         uses = v.get("uses") or []
         if v.get("requires"):
             continue
-        if len(uses) == 3 and v.get("bracketTag") in ("R", "S", "P") and all((u.get("quantity") or 1) == 1 for u in uses):
+        if len(uses) == 3 and v.get("bracketTag") not in (None, "", "B") and all((u.get("quantity") or 1) == 1 for u in uses):
             names3 = [u["card"]["name"] for u in uses]
             k3 = tuple(sorted(names3))
             if k3 not in seen3:

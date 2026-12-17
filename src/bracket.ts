@@ -13,7 +13,7 @@
 import { rolesOf } from "./cardRoles";
 import type { SavedDeck, DeckCard } from "./decks";
 import { deckCommanders } from "./decks";
-import { Combo, EdhrecCommander, FAST_MANA_GC, isHardCombo, key } from "./edh";
+import { Combo, Combo3, EdhrecCommander, FAST_MANA_GC, isHardCombo, key } from "./edh";
 import type { CardInfo } from "./types";
 
 export type BracketN = 1 | 2 | 3 | 4 | 5;
@@ -86,6 +86,12 @@ export interface NearCombo {
   missing: string;
 }
 
+export interface NearCombo3 {
+  combo: Combo3;
+  have: [string, string];
+  missing: string;
+}
+
 export interface BracketResult {
   n: BracketN;
   /** "basso"/"alto" dentro il Bracket, se è chiaro. */
@@ -95,6 +101,9 @@ export interface BracketResult {
   combos: Combo[];
   softCombos: Combo[];
   near: NearCombo[];
+  /** Combo a 3 carte già complete nel mazzo e quelle a cui manca una carta (ammesse fino al Bracket 3). */
+  combos3: Combo3[];
+  near3: NearCombo3[];
   extra: string[];
   mld: string[];
   tutors: string[];
@@ -115,6 +124,7 @@ export interface BracketInput {
   infos: Map<string, CardInfo>;
   gcNames: Set<string>;
   combos: Combo[];
+  combos3?: Combo3[];
   salt?: Map<string, number>;
   edhrec?: EdhrecCommander | null;
 }
@@ -179,6 +189,19 @@ export function analyzeBracket(inp: BracketInput, names?: string[]): BracketResu
     if (ha === hb) continue;
     if (!identityFits(c.identity, did)) continue;
     near.push({ combo: c, have: ha ? c.a : c.b, missing: ha ? c.b : c.a });
+  }
+
+  const combos3: Combo3[] = [];
+  const near3: NearCombo3[] = [];
+  for (const c of inp.combos3 ?? []) {
+    const has = c.cards.filter((x) => keys.has(key(x)));
+    if (has.length === 3) combos3.push(c);
+    else if (has.length === 2 && near3.length < 200 && identityFits(c.identity, did)) {
+      const missing = c.cards.find((x) => !keys.has(key(x)))!;
+      // Se la carta che manca fa anche una combo a 2 carte con il mazzo, non va bene sotto il Bracket 4.
+      if (near.some((x) => key(x.missing) === key(missing))) continue;
+      near3.push({ combo: c, have: [has[0], has[1]], missing });
+    }
   }
 
   let n: BracketN = 2;
@@ -296,7 +319,7 @@ export function analyzeBracket(inp: BracketInput, names?: string[]): BracketResu
     if (nonland.length) edhrecShare = nonland.filter((nm) => inp.edhrec!.cards.has(key(nm))).length / nonland.length;
   }
 
-  return { n, pos, gc, fast, combos: hard, softCombos: soft, near, extra, mld, tutors, salty, setupTurns: setup, ramp, draw, avgCmc, why, checks, edhrecShare };
+  return { n, pos, gc, fast, combos: hard, softCombos: soft, near, combos3, near3, extra, mld, tutors, salty, setupTurns: setup, ramp, draw, avgCmc, why, checks, edhrecShare };
 }
 
 // ---------------------------------------------------------------- consigli
