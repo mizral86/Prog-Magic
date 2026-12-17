@@ -60,13 +60,13 @@ jobs:
       - id: commit
         name: Salva se sono cambiati
         run: |
-          if git diff --quiet -- public/meta.json public/meta public/events.json public/edh-combos.json && [ -z "$(git status --porcelain -- public/meta public/limited-ratings)" ]; then
+          if git diff --quiet -- public/meta.json public/meta public/events.json public/edh-combos.json public/edh-combos3.json && [ -z "$(git status --porcelain -- public/meta public/limited-ratings)" ]; then
             echo "Nessuna novità nei mazzi del meta, negli eventi o nei voti Limited."
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
             git config user.name "github-actions[bot]"
             git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
-            git add public/meta.json public/meta public/events.json public/limited-ratings public/edh-combos.json
+            git add public/meta.json public/meta public/events.json public/limited-ratings public/edh-combos.json public/edh-combos3.json
             git commit -m "Mazzi del meta ed eventi aggiornati ($(date -u +%Y-%m-%d))"
             git push
             echo "changed=true" >> "$GITHUB_OUTPUT"

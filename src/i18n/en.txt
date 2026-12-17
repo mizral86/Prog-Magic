@@ -1841,3 +1841,6 @@ Analizzo il mazzo: Game Changers, combo, tutor… ⇒ Analyzing the deck: Game C
 Quasi combo ({0}) ⇒ Near combos ({0})
 Mostra tutte ({0}) ⇒ Show all ({0})
 Mostra meno ⇒ Show less
+Carte da non aggiungere ({0}) ⇒ Cards not to add ({0})
+Combo a 3 carte possibili ({0}) ⇒ Possible three-card combos ({0})
+Combo a 3 carte nel mazzo ({0}) ⇒ Three-card combos in the deck ({0})

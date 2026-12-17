@@ -36,7 +36,7 @@ export function isHardCombo(c: Combo): boolean {
   return c.tag === "R" || c.tag === "S" || c.tag === "P";
 }
 
-export function comboUrl(c: Combo): string {
+export function comboUrl(c: { id: string }): string {
   return `https://commanderspellbook.com/combo/${encodeURIComponent(c.id)}/`;
 }
 
@@ -54,6 +54,32 @@ export function loadCombos(): Promise<Combo[]> {
       });
   }
   return combosP;
+}
+
+/** Combo a 3 carte (ammesse fino al Bracket 3), le 15000 più giocate. */
+export interface Combo3 {
+  cards: [string, string, string];
+  tag: string;
+  identity: string;
+  result: string;
+  id: string;
+  pop: number;
+}
+
+let combos3P: Promise<Combo3[]> | null = null;
+export function loadCombos3(): Promise<Combo3[]> {
+  if (!combos3P) {
+    combos3P = fetch(`${import.meta.env.BASE_URL}edh-combos3.json`)
+      .then((r) => (r.ok ? r.json() : { combos: [] }))
+      .then((j: { combos?: [string, string, string, string, string, string, string, number][] }) =>
+        (j.combos ?? []).map(([a, b, c, tag, identity, result, id, pop]) => ({ cards: [a, b, c] as [string, string, string], tag, identity, result, id, pop })),
+      )
+      .catch(() => {
+        combos3P = null;
+        return [];
+      });
+  }
+  return combos3P;
 }
 
 /** Nome per i confronti: minuscolo, solo il fronte delle bifronti. */

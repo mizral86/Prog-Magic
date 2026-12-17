@@ -16,6 +16,8 @@ import {
   FAST_MANA_GC,
   key,
   loadCombos,
+  loadCombos3,
+  Combo3,
   loadEdhrecCommander,
   loadGameChangers,
   loadSaltTop,
@@ -59,6 +61,7 @@ interface Loaded {
   gcNames: Set<string>;
   gcCards: CardInfo[];
   combos: Combo[];
+  combos3: Combo3[];
   salt: Map<string, number>;
   edhrec: EdhrecCommander | null;
 }
@@ -84,12 +87,13 @@ export function useBracket(deck: SavedDeck | undefined): {
       infosFor(names),
       loadGameChangers(),
       loadCombos(),
+      loadCombos3(),
       loadSaltTop(),
       cmdNames.length ? loadEdhrecCommander(cmdNames) : Promise.resolve(null),
     ])
-      .then(([infos, gc, combos, salt, edhrec]) => {
+      .then(([infos, gc, combos, combos3, salt, edhrec]) => {
         if (!alive) return;
-        setLoaded({ infos, gcNames: gc.names, gcCards: gc.cards, combos, salt, edhrec });
+        setLoaded({ infos, gcNames: gc.names, gcCards: gc.cards, combos, combos3, salt, edhrec });
         setError(null);
       })
       .catch((e: unknown) => alive && setError(e instanceof Error ? e.message : "Dati non disponibili"));
@@ -102,7 +106,7 @@ export function useBracket(deck: SavedDeck | undefined): {
   const input = useMemo<BracketInput | null>(
     () =>
       deck && loaded
-        ? { deck, infos: loaded.infos, gcNames: loaded.gcNames, combos: loaded.combos, salt: loaded.salt, edhrec: loaded.edhrec }
+        ? { deck, infos: loaded.infos, gcNames: loaded.gcNames, combos: loaded.combos, combos3: loaded.combos3, salt: loaded.salt, edhrec: loaded.edhrec }
         : null,
     [deck, loaded],
   );
@@ -301,6 +305,7 @@ function Verdict({ r, loaded }: { r: BracketResult; loaded: Loaded }) {
         </>
       )}
 
+      {r.n <= 3 && (r.near3.length > 0 || r.combos3.length > 0) && <NearCombos3 r={r} loaded={loaded} />}
       {r.near.length > 0 && <NearCombos r={r} loaded={loaded} />}
 
       <h3 className="br-h">Cosa dicono i siti EDH</h3>
@@ -359,12 +364,15 @@ function Verdict({ r, loaded }: { r: BracketResult; loaded: Loaded }) {
 function NearCombos({ r, loaded }: { r: BracketResult; loaded: Loaded }) {
   const [all, setAll] = useState(false);
   const shown = all ? r.near : r.near.slice(0, 8);
+  // Fino al Bracket 3 le combo a 2 carte sono vietate: non sono consigli ma carte da evitare.
+  const avoid = r.n <= 3;
   return (
     <>
-      <h3 className="br-h">Quasi combo ({r.near.length})</h3>
+      <h3 className="br-h">{avoid ? `Carte da non aggiungere (${r.near.length})` : `Quasi combo (${r.near.length})`}</h3>
       <p className="br-note br-near-intro">
-        Combo a 2 carte di cui hai già un pezzo: aggiungendo la carta che manca il mazzo passa almeno al Bracket 4. Ordinate per
-        quanto sono giocate.
+        {avoid
+          ? `Ognuna farebbe una combo a 2 carte con una carta che hai già: dal regolamento del 14/12/2026 sono vietate fino al Bracket 3, quindi il mazzo passerebbe al 4.`
+          : "Combo a 2 carte di cui hai già un pezzo: nel Bracket 4 sono ammesse. Ordinate per quanto sono giocate."}
       </p>
       <div className="br-sites">
         {shown.map((x) => (
@@ -376,7 +384,7 @@ function NearCombos({ r, loaded }: { r: BracketResult; loaded: Loaded }) {
                   {x.have}
                 </span>
                 <span className="br-arrow">+</span>
-                <span className="br-pill add">＋ {x.missing}</span>
+                <span className={`br-pill ${avoid ? "out" : "add"}`}>{avoid ? "⚠" : "＋"} {x.missing}</span>
               </div>
               <small>{x.combo.result}</small>
             </div>
@@ -388,6 +396,67 @@ function NearCombos({ r, loaded }: { r: BracketResult; loaded: Loaded }) {
         <button type="button" className="ghost br-more" onClick={() => setAll(!all)}>
           {all ? "Mostra meno" : `Mostra tutte (${r.near.length})`}
         </button>
+      )}
+    </>
+  );
+}
+
+/** Combo a 3 carte: le uniche ammesse fino al Bracket 3. */
+function NearCombos3({ r, loaded }: { r: BracketResult; loaded: Loaded }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? r.near3 : r.near3.slice(0, 8);
+  const chip = (n: string) => (
+    <span key={n} className="br-chip">
+      <Thumb card={loaded.infos.get(key(n)) ?? { name: n }} w={16} />
+      {n}
+    </span>
+  );
+  return (
+    <>
+      {r.combos3.length > 0 && (
+        <>
+          <h3 className="br-h">Combo a 3 carte nel mazzo ({r.combos3.length})</h3>
+          <div className="br-sites">
+            {r.combos3.slice(0, 8).map((c) => (
+              <a key={c.id} className="br-site br-near" href={comboUrl(c)} target="_blank" rel="noreferrer">
+                <div>
+                  <div className="br-near-cards">{c.cards.map(chip)}</div>
+                  <small>{c.result}</small>
+                </div>
+                <span>{COMBO_TAG_LABEL[c.tag] ?? c.tag}</span>
+              </a>
+            ))}
+          </div>
+        </>
+      )}
+      {r.near3.length > 0 && (
+        <>
+          <h3 className="br-h">Combo a 3 carte possibili ({r.near3.length})</h3>
+          <p className="br-note br-near-intro">
+            Fino al Bracket 3 sono ammesse solo le combo da 3 carte in su. Di queste ne hai già 2 pezzi: basta aggiungere la carta che manca.
+            Ordinate per quanto sono giocate.
+          </p>
+          <div className="br-sites">
+            {shown.map((x) => (
+              <a key={x.combo.id} className="br-site br-near" href={comboUrl(x.combo)} target="_blank" rel="noreferrer">
+                <div>
+                  <div className="br-near-cards">
+                    {x.have.map(chip)}
+                    <span className="br-arrow">+</span>
+                    <span className="br-pill add">＋ {x.missing}</span>
+                  </div>
+                  <small>{x.combo.result}</small>
+                </div>
+                <span>{COMBO_TAG_LABEL[x.combo.tag] ?? x.combo.tag}</span>
+              </a>
+            ))}
+          </div>
+          {r.near3.length > 8 && (
+            <button type="button" className="ghost br-more" onClick={() => setAll(!all)}>
+              {all ? "Mostra meno" : `Mostra tutte (${r.near3.length})`}
+            </button>
+          )}
+        </>
       )}
     </>
   );
@@ -693,6 +762,18 @@ async function planUp(
 
   if (target === 3) {
     pushGc(nonFast, Math.max(1, 3 - r.gc.length), gcWhy);
+    const x = r.near3.find((n) => !input.gcNames.has(key(n.missing)));
+    if (x) {
+      const c = (await infosFor([x.missing])).get(key(x.missing));
+      if (c && c.legalities?.commander === "legal" && !moves.some((m) => m.add === c.name)) {
+        infos.set(key(c.name), c);
+        moves.push({
+          kind: "add",
+          add: c.name,
+          why: `chiude una combo a 3 carte con ${x.have.join(" e ")} che hai già: ${x.combo.result || "infinita"} (ammessa nel Bracket 3)`,
+        });
+      }
+    }
   } else if (target === 4) {
     // Una o due combo che si chiudono con una carta che manca.
     const near = r.near.slice(0, 6);
