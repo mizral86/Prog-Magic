@@ -2,7 +2,7 @@
 // maybeboard, cambio edizione, copertina del mazzo e carte simili.
 
 import { useEffect, useRef, useState } from "react";
-import { Board, BOARD_LABEL, BOARDS, deckCardToInfo, isScryfallId, useDecks } from "../decks";
+import { Board, BOARD_LABEL, BOARDS, canBeCommander, deckCardToInfo, isScryfallId, useDecks } from "../decks";
 import { useCollection } from "../collection";
 import { CardInfo } from "../types";
 import { cardById, cardByFuzzyName, getPrintings } from "../scryfall";
@@ -286,6 +286,20 @@ export function DeckCardSheet({
                   </div>
                 ))}
               </div>
+              {deck.format === "commander" && (entry.commander || canBeCommander(entry)) && (
+                <div className="collect-actions">
+                  <button
+                    type="button"
+                    className={`ghost${entry.commander ? " active" : ""}`}
+                    onClick={() => {
+                      decks.setCommander(deckId, entry.id, board, !entry.commander);
+                      if (!entry.commander && board !== "main") onMoved(entry.id, "main");
+                    }}
+                  >
+                    {entry.commander ? "👑 Comandante del mazzo (togli)" : "👑 Usa come comandante"}
+                  </button>
+                </div>
+              )}
               <div className="collect-actions">
                 <button
                   type="button"

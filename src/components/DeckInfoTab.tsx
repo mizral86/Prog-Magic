@@ -78,6 +78,9 @@ export function DeckInfoTab({
       const { cards, unresolved } = await parseAndResolve(importText);
       const maybe = deck.cards.filter((c) => c.board === "maybe");
       decks.replaceCards(deck.id, [...cards, ...maybe]);
+      // Lista con la sezione Commander: il mazzo diventa Commander.
+      if (cards.some((c) => c.commander) && deck.format !== "commander")
+        decks.setFormat(deck.id, "commander");
       setImportMsg(
         `Importate ${cards.length} voci.` +
           (unresolved.length ? ` Non trovate: ${unresolved.join(", ")}` : ""),

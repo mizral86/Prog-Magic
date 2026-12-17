@@ -1795,3 +1795,23 @@ Partita {0} · pareggio · T{1} ⇒ Game {0} · draw · T{1}
 Vince {0} al turno {1} · inizia {2} ⇒ {0} wins on turn {1} · {2} on the play
 Pareggio al turno {0} · inizia {1} ⇒ Draw on turn {0} · {1} on the play
 Turno {0} · ⇒ Turn {0} ·
+
+// ── Spazio comandante (mazzi Commander) ──
+👑 Comandante ⇒ 👑 Commander
+👑 Comandanti ⇒ 👑 Commanders
+Comandante ⇒ Commander
+Comandanti ⇒ Commanders
+＋ Partner / cambia ⇒ ＋ Partner / change
+Cambia ⇒ Change
+✕ Non è il comandante ⇒ ✕ Not the commander
+Resta nel mazzo come carta normale ⇒ Stays in the deck as a normal card
+Scegli il comandante ⇒ Choose the commander
+Una creatura leggendaria del mazzo o da cercare ⇒ A legendary creature from the deck or from a search
+Nel mazzo: ⇒ In the deck:
+Cerca un comandante, anche in italiano… ⇒ Search for a commander…
+Cerca un comandante ⇒ Search for a commander
+Nessuna carta che possa essere un comandante. ⇒ No card that can be a commander.
+👑 Usa come comandante ⇒ 👑 Use as commander
+👑 Comandante del mazzo (togli) ⇒ 👑 Deck commander (remove)
+Manca il comandante: sceglilo in cima alla scheda Carte. ⇒ No commander yet: choose it at the top of the Cards tab.
+{0}: fuori dall'identità di colore del comandante ({1}). ⇒ {0}: outside the commander's color identity ({1}).

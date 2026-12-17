@@ -381,6 +381,22 @@ export function legalityIssues(deck: SavedDeck): LegalityIssue[] {
         level: mainCount === 0 ? "warn" : "error",
         text: `Commander richiede 100 carte nel main (ora ${mainCount}).`,
       });
+    const cmds = main.filter((c) => c.commander);
+    if (cmds.length === 0 && mainCount > 0)
+      issues.push({ level: "warn", text: "Manca il comandante: sceglilo in cima alla scheda Carte." });
+    if (cmds.length > 0) {
+      // Identità di colore: nessuna carta fuori dai colori del comandante.
+      const allowed = new Set(cmds.flatMap((c) => c.colorIdentity ?? []));
+      for (const c of [...main, ...side]) {
+        if (c.commander) continue;
+        const out = (c.colorIdentity ?? []).filter((col) => !allowed.has(col));
+        if (out.length)
+          issues.push({
+            level: "error",
+            text: `${c.name}: fuori dall'identità di colore del comandante (${out.join("")}).`,
+          });
+      }
+    }
   } else {
     if (mainCount < 60)
       issues.push({
