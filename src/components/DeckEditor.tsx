@@ -27,6 +27,7 @@ import { DeckStatsTab } from "./DeckStatsTab";
 import { DeckInfoTab } from "./DeckInfoTab";
 import { DeckMatchesTab } from "./DeckMatchesTab";
 import { CommanderZone } from "./CommanderZone";
+import { bracketName, DeckBracketTab, useBracket } from "./DeckBracketTab";
 
 export const FORMAT_LABEL: Record<Format, string> = {
   standard: "Standard",
@@ -39,7 +40,7 @@ export const FORMAT_LABEL: Record<Format, string> = {
   limited: "Limited",
 };
 
-type Tab = "cards" | "stats" | "games" | "info";
+type Tab = "cards" | "stats" | "bracket" | "games" | "info";
 const TAB_KEY = "pm.deckTab";
 const SHEET_KEY = "mm.deckSheet";
 
@@ -49,7 +50,7 @@ export function DeckEditor({ deckId, onBack }: { deckId: string; onBack: () => v
   const [tab, setTabState] = useState<Tab>(() => {
     try {
       const t = localStorage.getItem(TAB_KEY);
-      return t === "stats" || t === "games" || t === "info" ? t : "cards";
+      return t === "stats" || t === "bracket" || t === "games" || t === "info" ? t : "cards";
     } catch {
       return "cards";
     }
@@ -120,6 +121,7 @@ export function DeckEditor({ deckId, onBack }: { deckId: string; onBack: () => v
     if (c) setSheet({ id: c.id, board: c.board });
   };
   const stats = useMemo(() => (deck ? deckStats(deck) : null), [deck]);
+  const bracket = useBracket(deck);
 
   // Mazzi creati con versioni precedenti: si scaricano una volta da Scryfall
   // i dati mancanti (pedine, illustrazione, edizione, mana prodotto).
@@ -172,6 +174,17 @@ export function DeckEditor({ deckId, onBack }: { deckId: string; onBack: () => v
     );
   }
 
+  const isCmd = deck.format === "commander";
+  const tabs = (
+    [
+      ["cards", "🂠", "Carte"],
+      ["stats", "📊", "Statistiche"],
+      ...(isCmd ? ([["bracket", "⚖", "Bracket"]] as const) : []),
+      ["games", "🏆", "Partite"],
+      ["info", "ℹ", "Info"],
+    ] as const
+  ).slice() as readonly (readonly [Tab, string, string])[];
+  const shownTab: Tab = tab === "bracket" && !isCmd ? "cards" : tab;
   const cover = deckCoverUrl(deck);
   const commanders = deckCommanders(deck);
   // Commander: i colori del mazzo sono l'identità del comandante.
@@ -199,7 +212,19 @@ export function DeckEditor({ deckId, onBack }: { deckId: string; onBack: () => v
         <div className="deck-head-main">
           <h1 className="deck-head-name">{deck.name}</h1>
           {commanders.length > 0 && (
-            <div className="deck-head-cmd">👑 {commanders.map((c) => c.printedName ?? c.name).join(" + ")}</div>
+            <div className="deck-head-cmd">
+              👑 {commanders.map((c) => c.printedName ?? c.name).join(" + ")}
+              {bracket.result && (
+                <button
+                  type="button"
+                  className="deck-head-bracket"
+                  onClick={() => setTab("bracket")}
+                  title="Bracket Commander del mazzo"
+                >
+                  B{bracket.result.n} · {bracketName(bracket.result.n)}
+                </button>
+              )}
+            </div>
           )}
           <div className="deck-head-sub">
             {FORMAT_LABEL[deck.format]} · {stats.mainCount}/{target}
@@ -223,21 +248,14 @@ export function DeckEditor({ deckId, onBack }: { deckId: string; onBack: () => v
         </button>
       </header>
 
-      <nav className="deck-tabs" role="tablist">
-        {(
-          [
-            ["cards", "🂠", "Carte"],
-            ["stats", "📊", "Statistiche"],
-            ["games", "🏆", "Partite"],
-            ["info", "ℹ", "Info"],
-          ] as const
-        ).map(([t, icon, label]) => (
+      <nav className="deck-tabs" role="tablist" style={{ gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }}>
+        {tabs.map(([t, icon, label]) => (
           <button
             key={t}
             type="button"
             role="tab"
-            aria-selected={tab === t}
-            className={`deck-tab${tab === t ? " on" : ""}`}
+            aria-selected={shownTab === t}
+            className={`deck-tab${shownTab === t ? " on" : ""}`}
             onClick={() => setTab(t)}
           >
             <span className="deck-tab-ico" aria-hidden="true">
@@ -248,8 +266,9 @@ export function DeckEditor({ deckId, onBack }: { deckId: string; onBack: () => v
         ))}
       </nav>
 
-      {tab === "cards" && <CardsTab deck={deck} sort={sort} setSort={setSort} onOpen={(c) => setSheet({ id: c.id, board: c.board })} />}
+      {shownTab === "cards" && <CardsTab deck={deck} sort={sort} setSort={setSort} onOpen={(c) => setSheet({ id: c.id, board: c.board })} />}
       {tab === "stats" && <DeckStatsTab deck={deck} enrichBusy={enrichBusy} />}
+      {shownTab === "bracket" && <DeckBracketTab deck={deck} bracket={bracket} />}
       {tab === "games" && <DeckMatchesTab deck={deck} />}
       {tab === "info" && (
         <DeckInfoTab deck={deck} onBack={onBack} onCover={() => setCoverOpen(true)} />

@@ -58,6 +58,10 @@ interface ScryCard {
   toughness?: string;
   loyalty?: string;
   legalities?: Record<string, string>;
+  /** Carta della lista Game Changers dei Bracket Commander. */
+  game_changer?: boolean;
+  /** Posizione di popolarità su EDHREC (1 = la più giocata). */
+  edhrec_rank?: number;
   prices?: {
     eur?: string | null;
     eur_foil?: string | null;
@@ -306,6 +310,8 @@ export function toCardInfo(card: ScryCard): CardInfo {
     toughness: parsePT(card.toughness ?? front?.toughness),
     loyalty: parsePT(card.loyalty ?? front?.loyalty),
     legalities: card.legalities,
+    gameChanger: card.game_changer || undefined,
+    edhrecRank: card.edhrec_rank,
     prices: {
       eur: num(card.prices?.eur),
       eurFoil: num(card.prices?.eur_foil),
