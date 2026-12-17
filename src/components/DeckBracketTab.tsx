@@ -359,12 +359,15 @@ function Verdict({ r, loaded }: { r: BracketResult; loaded: Loaded }) {
 function NearCombos({ r, loaded }: { r: BracketResult; loaded: Loaded }) {
   const [all, setAll] = useState(false);
   const shown = all ? r.near : r.near.slice(0, 8);
+  // Fino al Bracket 3 le combo a 2 carte sono vietate: non sono consigli ma carte da evitare.
+  const avoid = r.n <= 3;
   return (
     <>
-      <h3 className="br-h">Quasi combo ({r.near.length})</h3>
+      <h3 className="br-h">{avoid ? `Carte da non aggiungere (${r.near.length})` : `Quasi combo (${r.near.length})`}</h3>
       <p className="br-note br-near-intro">
-        Combo a 2 carte di cui hai già un pezzo: aggiungendo la carta che manca il mazzo passa almeno al Bracket 4. Ordinate per
-        quanto sono giocate.
+        {avoid
+          ? `Ognuna farebbe una combo a 2 carte con una carta che hai già: dal regolamento del 14/12/2026 sono vietate fino al Bracket 3, quindi il mazzo passerebbe al 4.`
+          : "Combo a 2 carte di cui hai già un pezzo: nel Bracket 4 sono ammesse. Ordinate per quanto sono giocate."}
       </p>
       <div className="br-sites">
         {shown.map((x) => (
@@ -376,7 +379,7 @@ function NearCombos({ r, loaded }: { r: BracketResult; loaded: Loaded }) {
                   {x.have}
                 </span>
                 <span className="br-arrow">+</span>
-                <span className="br-pill add">＋ {x.missing}</span>
+                <span className={`br-pill ${avoid ? "out" : "add"}`}>{avoid ? "⚠" : "＋"} {x.missing}</span>
               </div>
               <small>{x.combo.result}</small>
             </div>

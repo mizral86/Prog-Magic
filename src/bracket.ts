@@ -237,7 +237,9 @@ export function analyzeBracket(inp: BracketInput, names?: string[]): BracketResu
       note: hard.length
         ? hard.map((c) => `${c.a} + ${c.b}`).join(" · ")
         : near.length
-          ? `${near.length} a una carta di distanza (elenco sotto)`
+          ? n <= 3
+            ? `${near.length} carte da non aggiungere: creerebbero una combo vietata fino al Bracket 3 (elenco sotto)`
+            : `${near.length} a una carta di distanza (elenco sotto)`
           : soft.length
             ? `${soft.length} combo lente o deboli, non contano`
             : "nessuna combo trovata da Commander Spellbook",

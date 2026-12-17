@@ -1,0 +1,18 @@
+name: Combo Spellbook (temporaneo)
+on:
+  push:
+    branches: [claude/project-thread-hu16gz]
+permissions:
+  contents: write
+jobs:
+  combos:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 scripts/update-edh-combos.py
+          ls -la public/edh-combos*.json; gzip -c public/edh-combos3.json | wc -c
+          git config user.name "github-actions[bot]"
+          git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
+          git add public/edh-combos.json public/edh-combos3.json
+          git commit -m "Combo a 3 carte da Commander Spellbook" && git push || true
