@@ -4,7 +4,7 @@
 import { locale } from "../i18n";
 import { ReactNode, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { FORMATS, Format, isScryfallId, useDecks } from "../decks";
+import { deckCommanders, FORMATS, Format, isScryfallId, useDecks } from "../decks";
 import type { DeckCard, SavedDeck } from "../decks";
 import { deckStats, legalityIssues } from "../deckStats";
 import { formatMoney } from "../prices";
@@ -376,9 +376,13 @@ function shuffle<T>(arr: T[]): T[] {
 }
 
 function Playtest({ deck }: { deck: SavedDeck }) {
+  // Commander: il comandante parte dalla zona di comando, non dal grimorio.
+  const commanders = useMemo(() => deckCommanders(deck), [deck]);
   const pool = useMemo(() => {
     const out: DeckCard[] = [];
-    for (const c of deck.cards) if (c.board === "main") for (let i = 0; i < c.qty; i++) out.push(c);
+    for (const c of deck.cards)
+      if (c.board === "main" && !(deck.format === "commander" && c.commander))
+        for (let i = 0; i < c.qty; i++) out.push(c);
     return out;
   }, [deck]);
   const [library, setLibrary] = useState<DeckCard[] | null>(null);
@@ -411,8 +415,19 @@ function Playtest({ deck }: { deck: SavedDeck }) {
         <>
           <div className="pt-info muted small">
             {hand.length} carte in mano · {lands} terre · {library.length} nel grimorio
-            {mulligans > 0 && ` · mulligan ${mulligans}: metti ${mulligans} carte in fondo`}
+            {mulligans > 0 &&
+              (deck.format === "commander"
+                ? mulligans === 1
+                  ? " · primo mulligan gratuito: tieni tutte e 7 le carte"
+                  : ` · mulligan ${mulligans}: metti ${mulligans - 1} carte in fondo (il primo è gratuito)`
+                : ` · mulligan ${mulligans}: metti ${mulligans} carte in fondo`)}
           </div>
+          {commanders.length > 0 && (
+            <div className="muted small" style={{ marginTop: 4 }}>
+              👑 {commanders.map((c) => c.printedName ?? c.name).join(" e ")}{" "}
+              {commanders.length > 1 ? "restano" : "resta"} nella zona di comando: non si pesca.
+            </div>
+          )}
           <div className="pt-hand">
             {hand.map((c, i) => (
               <span key={i} className="pt-card" title={c.name}>

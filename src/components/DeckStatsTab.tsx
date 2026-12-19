@@ -16,6 +16,7 @@ import {
 import { creatureTypeIt } from "../creatureTypes";
 import { formatMoney } from "../prices";
 import { TokenList } from "./DeckParts";
+import { LandCurvePanel } from "./LandCurvePanel";
 
 const COLOR_NAME: Record<string, string> = {
   W: "Bianco",
@@ -137,6 +138,8 @@ export function DeckStatsTab({ deck, enrichBusy }: { deck: SavedDeck; enrichBusy
         </div>
       </div>
 
+      <LandCurvePanel deck={deck} />
+
       <div className="pie-row">
         <div className="panel stat-panel">
           <h3 className="stat-title">Costi di mana</h3>
@@ -194,9 +197,9 @@ export function DeckStatsTab({ deck, enrichBusy }: { deck: SavedDeck; enrichBusy
 
       {!analysis.empty && (
         <div className="panel stat-panel">
-          <h3 className="stat-title">Terre e mano iniziale</h3>
+          <h3 className="stat-title">Mano iniziale e fonti di colore</h3>
           <div className="analysis-list">
-            {analysis.items.map((it) => (
+            {analysis.items.filter((it) => it.label !== "Terre" && !it.label.startsWith("CMC medio")).map((it) => (
               <div key={it.label} className={`analysis-row ${it.verdict}`}>
                 <span className="an-dot" />
                 <span className="an-label">{it.label}</span>

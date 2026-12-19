@@ -1823,3 +1823,50 @@ Bracket Commander del mazzo ⇒ Commander Bracket of the deck
 Applica ⇒ Apply
 Mostra tutte ({0}) ⇒ Show all ({0})
 Mostra meno ⇒ Show less
+
+// ── Genera mazzo Commander ──
+Genera mazzo Commander ⇒ Generate Commander deck
+Scegli comandante e Bracket: creo la lista di 100 carte ⇒ Pick a commander and a Bracket: I'll build the 100-card list
+← Mazzi ⇒ ← Decks
+1 · Comandante ⇒ 1 · Commander
+2 · Bracket ⇒ 2 · Bracket
+Cerca il comandante (es. Atraxa, Krenko…) ⇒ Search for the commander (e.g. Atraxa, Krenko…)
+Nessun comandante trovato. ⇒ No commander found.
+Cambia ⇒ Change
+✨ Genera la lista ⇒ ✨ Generate the list
+💾 Salva mazzo ⇒ 💾 Save deck
+🎲 Rigenera ⇒ 🎲 Regenerate
+✎ Cambia scelte ⇒ ✎ Change choices
+👑 Comandante ⇒ 👑 Commander
+zona di comando ⇒ command zone
+Pescate ⇒ Card draw
+Rimozioni ⇒ Removal
+Spazzavia ⇒ Board wipes
+Altre magie ⇒ Other spells
+Combo 2 carte ⇒ 2-card combos
+terra base ⇒ basic land
+adatta al tema del comandante ⇒ fits the commander's theme
+molto giocata in Commander ⇒ widely played in Commander
+nel {0}% dei mazzi su EDHREC ⇒ in {0}% of decks on EDHREC
+Analisi Bracket: {0} ✓ ⇒ Bracket check: {0} ✓
+Compongo il mazzo… ⇒ Building the deck…
+Leggo le carte giocate con il comandante su EDHREC… ⇒ Reading the cards played with this commander on EDHREC…
+Cerco su Scryfall le carte più giocate nei suoi colori… ⇒ Searching Scryfall for the most played cards in its colors…
+Nessun Game Changer, niente combo a 2 carte, al massimo 1 turno extra. ⇒ No Game Changers, no 2-card combos, at most 1 extra turn.
+Fino a 3 Game Changers (nessuno di fast mana), niente combo a 2 carte: solo combo a 3 carte. ⇒ Up to 3 Game Changers (no fast mana), no 2-card combos: only 3-card combos.
+Fino a 6 Game Changers (massimo 3 di fast mana), combo a 2 carte e tutor: ne aggiungo una. ⇒ Up to 6 Game Changers (at most 3 fast mana), 2-card combos and tutors: I add one.
+Nessun limite: Game Changers, fast mana, tutor e combo. ⇒ No limits: Game Changers, fast mana, tutors and combos.
+
+// ── Terre e curva di mana ──
+Terre e curva di mana ⇒ Lands and mana curve
+Terre in tempo per lanciare le magie ⇒ Lands in time to cast your spells
+Mano iniziale e fonti di colore ⇒ Opening hand and color sources
+{0} terre al turno {1} ⇒ {0} lands by turn {1}
+inizi ⇒ on the play
+peschi ⇒ on the draw
+poche ⇒ too few
+troppe ⇒ too many
+~{0} consigliate ⇒ ~{0} recommended
+Costo medio ⇒ Average cost
+Magie da 5+ ⇒ Spells costing 5+
+Pesca/mana economiche ⇒ Cheap draw/mana

@@ -10409,3 +10409,90 @@ button.primary.sim-go:disabled {
     letter-spacing: 0.02em;
   }
 }
+
+/* ── Genera mazzo Commander ── */
+.cg-open { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 12px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--gold); background: var(--gold-soft); color: inherit; text-align: left; cursor: pointer; font: inherit; }
+.cg-open small { display: block; font-size: 12px; margin-top: 1px; }
+.cg-open-ico { font-size: 22px; }
+.cg-open > span:nth-child(2) { flex: 1; min-width: 0; }
+.cg-open-arrow { font-size: 22px; color: var(--gold); }
+.cg-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.cg-top .page-title { margin: 0; }
+.cg-h { display: block; font-size: 14px; margin-bottom: 8px; }
+.cg-search { width: 100%; margin: 0 0 6px; }
+.cg-results { display: grid; gap: 4px; }
+.cg-res { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel-2); color: inherit; text-align: left; cursor: pointer; font: inherit; }
+.cg-res span { display: grid; min-width: 0; }
+.cg-res b { font-size: 13.5px; }
+.cg-res small { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cg-cmd { display: flex; align-items: center; gap: 12px; }
+.cg-cmd img { border-radius: 4px; }
+.cg-cmd-main { flex: 1; display: grid; min-width: 0; }
+.cg-scale { margin-top: 0; }
+.cg-step { cursor: pointer; font: inherit; color: inherit; }
+.cg-step:disabled { opacity: .6; }
+.cg-rule { margin: 8px 2px 0; line-height: 1.4; }
+.cg-go { width: 100%; padding: 12px; font-size: 15px; margin: 4px 0 20px; }
+.cg-error { border-color: var(--bad); color: var(--bad); }
+.cg-hero { position: relative; overflow: hidden; }
+.cg-art { position: absolute; inset: 0; background-size: cover; background-position: center 25%; opacity: .18; pointer-events: none; }
+.cg-hero > *:not(.cg-art) { position: relative; }
+.cg-hero-row { display: flex; gap: 12px; align-items: center; }
+.cg-hero-main { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.cg-name { width: 100%; margin: 0; font-weight: 700; }
+.cg-check { font-size: 12px; padding: 5px 8px; border-radius: 8px; background: color-mix(in srgb, var(--warn) 14%, transparent); border: 1px solid var(--warn); line-height: 1.35; }
+.cg-check.ok { background: color-mix(in srgb, var(--good) 12%, transparent); border-color: var(--good); }
+.cg-stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-top: 12px; }
+.cg-stat { display: grid; text-align: center; padding: 6px 2px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--border); min-width: 0; }
+.cg-stat b { font-size: 17px; }
+.cg-stat b small { font-size: 11px; color: var(--muted); font-weight: 600; }
+.cg-stat span { font-size: 10px; line-height: 1.15; color: var(--muted); overflow-wrap: anywhere; }
+.cg-note { margin: 8px 2px 0; line-height: 1.4; }
+.cg-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.cg-list { display: grid; gap: 10px; margin-bottom: 24px; }
+@media (min-width: 900px) { .cg-list { grid-template-columns: 1fr 1fr; align-items: start; } }
+.cg-group { margin: 0; }
+.cg-gh { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; margin: 0 0 6px; }
+.cg-row { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-top: 1px solid var(--border); }
+.cg-row:first-of-type { border-top: none; }
+.cg-row-main { flex: 1; min-width: 0; display: grid; }
+.cg-row-name { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cg-row-main small { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ── Terre e curva di mana ── */
+.lcp-head { display: flex; gap: 12px; align-items: center; padding: 10px; border-radius: 12px; border: 1px solid var(--border); background: var(--panel-2); }
+.lcp-head.good { border-color: var(--good); }
+.lcp-head.warn { border-color: var(--warn); }
+.lcp-big { display: grid; text-align: center; min-width: 54px; }
+.lcp-big b { font-size: 30px; line-height: 1; }
+.lcp-head.good .lcp-big b { color: var(--good); }
+.lcp-head.warn .lcp-big b { color: var(--warn); }
+.lcp-big span { font-size: 11px; color: var(--muted); }
+.lcp-head-main { flex: 1; min-width: 0; }
+.lcp-sum { font-size: 13px; line-height: 1.35; }
+.lcp-gauge { position: relative; height: 8px; border-radius: 99px; background: color-mix(in srgb, var(--warn) 30%, var(--panel-3)); margin-top: 8px; }
+.lcp-ok { position: absolute; top: 0; bottom: 0; border-radius: 99px; background: var(--good); }
+.lcp-mark { position: absolute; top: -4px; width: 4px; height: 16px; margin-left: -2px; border-radius: 2px; background: var(--text); box-shadow: 0 0 0 2px var(--panel); }
+.lcp-gauge-l { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); margin-top: 3px; }
+.lcp-curve { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; align-items: end; margin-top: 12px; height: 96px; max-width: 420px; }
+.lcp-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; min-width: 0; }
+.lcp-bar { width: 70%; min-height: 2px; border-radius: 4px 4px 0 0; background: var(--accent); opacity: .55; }
+.lcp-col.top .lcp-bar { opacity: 1; background: var(--gold); }
+.lcp-n { font-size: 11px; font-weight: 700; }
+.lcp-l { font-size: 10px; color: var(--muted); margin-top: 2px; }
+.lcp-curve-info { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--muted); margin-top: 8px; }
+.lcp-curve-info b { color: var(--text); }
+.lcp-h { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 14px 0 6px; }
+.lcp-drops { display: grid; gap: 4px; }
+.lcp-drop { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--border); }
+.lcp-drop .an-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; background: var(--good); }
+.lcp-drop.warn .an-dot { background: var(--warn); }
+.lcp-drop-main { flex: 1; min-width: 0; display: grid; font-size: 13px; }
+.lcp-drop-main > small { font-size: 11px; }
+.lcp-pp { display: flex; gap: 10px; flex: none; }
+.lcp-pp span { display: grid; text-align: center; min-width: 38px; }
+.lcp-pp b { font-size: 14px; }
+.lcp-pp small { font-size: 10px; color: var(--muted); }
+.lcp-tips { margin: 10px 0 0; padding-left: 18px; font-size: 12.5px; line-height: 1.4; display: grid; gap: 3px; }
+.lcp-foot { margin: 8px 2px 0; line-height: 1.4; }
+.lcp--compact { margin-bottom: 10px; }

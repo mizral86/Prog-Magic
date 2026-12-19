@@ -121,7 +121,7 @@ export function bracketName(n: BracketN): string {
 
 // ------------------------------------------------------------------ UI
 
-function Thumb({ card, w = 30 }: { card?: { imageSmallUrl?: string; name: string }; w?: number }) {
+export function Thumb({ card, w = 30 }: { card?: { imageSmallUrl?: string; name: string }; w?: number }) {
   const h = Math.round(w * 1.39);
   if (card?.imageSmallUrl)
     return <img className="br-thumb" src={card.imageSmallUrl} alt="" width={w} height={h} loading="lazy" />;
@@ -137,7 +137,7 @@ function Thumb({ card, w = 30 }: { card?: { imageSmallUrl?: string; name: string
   );
 }
 
-function Crest({ n, size = "big" }: { n: BracketN; size?: "big" | "mini" }) {
+export function Crest({ n, size = "big" }: { n: BracketN; size?: "big" | "mini" }) {
   return (
     <div className={size === "big" ? "br-crest" : "br-mini"}>
       {size === "big" && <small>BRACKET</small>}
