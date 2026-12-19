@@ -1819,31 +1819,10 @@ Manca il comandante: sceglilo in cima alla scheda Carte. ⇒ No commander yet: c
 {0}: fuori dall'identità di colore del comandante ({1}). ⇒ {0}: outside the commander's color identity ({1}).
 
 // ── Bracket Commander ──
-Cosa decide il Bracket ⇒ What decides the Bracket
-Cosa dicono i siti EDH ⇒ What EDH sites say
-Combo nel mazzo ⇒ Combos in the deck
-Fast mana tra i Game Changers ⇒ Fast mana among Game Changers
-Combo a 2 carte ⇒ Two-card combos
-Turni extra ⇒ Extra turns
-Distruzione terre di massa ⇒ Mass land denial
-Velocità stimata ⇒ Estimated speed
-Carte che fanno arrabbiare il tavolo ⇒ Cards that annoy the table
-Scendi a {0} ⇒ Go down to {0}
-Sali a {0} ⇒ Go up to {0}
+Bracket Commander del mazzo ⇒ Commander Bracket of the deck
 Applica ⇒ Apply
-Da aggiungere ({0}) ⇒ To add ({0})
-Da cambiare ({0}) ⇒ To swap ({0})
-Da togliere ({0}) ⇒ To remove ({0})
-Da togliere per fare spazio ({0}) ⇒ To cut to make room ({0})
-Applica tutte le modifiche ({0}) ⇒ Apply all changes ({0})
-Il Bracket è una guida per parlarne al tavolo prima della partita, non una regola rigida. ⇒ The Bracket is a guide for talking with your table before the game, not a strict rule.
-Analizzo il mazzo: Game Changers, combo, tutor… ⇒ Analyzing the deck: Game Changers, combos, tutors…
-Quasi combo ({0}) ⇒ Near combos ({0})
 Mostra tutte ({0}) ⇒ Show all ({0})
 Mostra meno ⇒ Show less
-Carte da non aggiungere ({0}) ⇒ Cards not to add ({0})
-Combo a 3 carte possibili ({0}) ⇒ Possible three-card combos ({0})
-Combo a 3 carte nel mazzo ({0}) ⇒ Three-card combos in the deck ({0})
 
 // ── Genera mazzo Commander ──
 Genera mazzo Commander ⇒ Generate Commander deck
