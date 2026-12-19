@@ -131,7 +131,11 @@ const TINT: Record<string, string> = {
   G: "#3f8a55",
   "": "#8a8578",
 };
-function tint(colors: string): string {
+/** Sfondo quando non c'è un colore (piani, saghe): toni del cielo arcano dell'app. */
+const ARCANE = "linear-gradient(160deg, #2c3e6b, #5b3f7a 55%, #b0874a)";
+
+function tint(colors?: string): string {
+  if (colors === undefined) return ARCANE;
   const cs = (colors || "").split("");
   const a = TINT[cs[0] ?? ""] ?? TINT[""];
   const b = TINT[cs[1] ?? cs[0] ?? ""] ?? a;
@@ -142,7 +146,7 @@ function Art({
   art,
   refArt,
   h,
-  colors = "",
+  colors,
   round,
   credit,
   children,
@@ -158,14 +162,17 @@ function Art({
   className?: string;
 }) {
   const info = art[artKey(refArt)];
+  // Se l'illustrazione non arriva (offline, rete lenta) resta lo sfondo colorato, senza icona rotta.
+  const [broken, setBroken] = useState<string | null>(null);
+  const showImg = info && broken !== info.u;
   return (
     <div
       className={`lore-art ${round ? "round" : ""} ${className}`}
       style={{ height: h, background: tint(colors) }}
     >
-      {info && <img src={info.u} alt="" loading="lazy" draggable={false} />}
+      {showImg && <img src={info.u} alt="" loading="lazy" draggable={false} onError={() => setBroken(info.u)} />}
       {children}
-      {credit && info?.a && (
+      {credit && showImg && info?.a && (
         <span className="lore-credit">
           {ui("illustrazione di", "art by")} {info.a} · Scryfall
         </span>

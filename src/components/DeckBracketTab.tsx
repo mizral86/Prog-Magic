@@ -7,6 +7,7 @@ import { deckCommanders, useDecks } from "../decks";
 import type { SavedDeck } from "../decks";
 import type { CardInfo } from "../types";
 import { resolveCards } from "../scryfall";
+import { locale, tr } from "../i18n";
 import { findSimilar } from "../similar";
 import {
   Combo,
@@ -96,7 +97,7 @@ export function useBracket(deck: SavedDeck | undefined): {
         setLoaded({ infos, gcNames: gc.names, gcCards: gc.cards, combos, combos3, salt, edhrec });
         setError(null);
       })
-      .catch((e: unknown) => alive && setError(e instanceof Error ? e.message : "Dati non disponibili"));
+      .catch((e: unknown) => alive && setError(e instanceof Error ? e.message : tr("Dati non disponibili", "Data not available")));
     return () => {
       alive = false;
     };
@@ -176,19 +177,30 @@ export function DeckBracketTab({
   if (deckCommanders(deck).length === 0)
     return (
       <div className="br-empty">
-        <p>Scegli prima il comandante (scheda Carte, 👑): il Bracket dipende da lui e dalle sue combo.</p>
+        <p>
+          {tr(
+            "Scegli prima il comandante (scheda Carte, 👑): il Bracket dipende da lui e dalle sue combo.",
+            "Choose the commander first (Cards tab, 👑): the Bracket depends on it and its combos.",
+          )}
+        </p>
       </div>
     );
   if (error)
     return (
       <div className="br-empty">
-        <p>Non riesco a leggere i dati delle carte da Scryfall: {error}</p>
+        <p>
+          {tr(
+            "Non riesco a leggere i dati delle carte da Scryfall. Controlla la connessione e riapri la scheda.",
+            "I can't read the card data from Scryfall. Check your connection and open this tab again.",
+          )}
+        </p>
+        <p className="muted">{error}</p>
       </div>
     );
   if (!r || !input || !loaded)
     return (
       <div className="br-empty">
-        <p className="muted">Analizzo il mazzo: Game Changers, combo, tutor…</p>
+        <p className="muted">{tr("Analizzo il mazzo: Game Changers, combo, tutor…", "Analyzing the deck: Game Changers, combos, tutors…")}</p>
       </div>
     );
 
@@ -201,7 +213,7 @@ export function DeckBracketTab({
       <div className="segmented br-seg" style={{ gridTemplateColumns: `repeat(${1 + (down ? 1 : 0) + (up ? 1 : 0)}, 1fr)` }}>
         {down && (
           <button type="button" className={v === "down" ? "on" : ""} onClick={() => setView("down")}>
-            ⬇ Scendi a {down}
+            ⬇ {tr("Scendi a", "Down to")} {down}
           </button>
         )}
         <button type="button" className={v === "v" ? "on" : ""} onClick={() => setView("v")}>
@@ -209,7 +221,7 @@ export function DeckBracketTab({
         </button>
         {up && (
           <button type="button" className={v === "up" ? "on" : ""} onClick={() => setView("up")}>
-            ⬆ Sali a {up}
+            ⬆ {tr("Sali a", "Up to")} {up}
           </button>
         )}
       </div>
@@ -235,12 +247,17 @@ function Verdict({ r, loaded }: { r: BracketResult; loaded: Loaded }) {
             {r.pos && (
               <>
                 {" "}
-                Il mazzo è un <b>{r.n} {r.pos}</b>
-                {r.pos === "basso" && r.n > 2 ? `: vicino al ${r.n - 1}.` : r.pos === "alto" && r.n < 5 ? `: vicino al ${r.n + 1}.` : "."}
+                {tr("Il mazzo è un", "The deck is a")}{" "}
+                <b>{tr(`${r.n} ${r.pos}`, `${r.pos === "basso" ? "low" : "high"} ${r.n}`)}</b>
+                {r.pos === "basso" && r.n > 2
+                  ? tr(`: vicino al ${r.n - 1}.`, `: close to ${r.n - 1}.`)
+                  : r.pos === "alto" && r.n < 5
+                    ? tr(`: vicino al ${r.n + 1}.`, `: close to ${r.n + 1}.`)
+                    : "."}
               </>
             )}
           </div>
-          {r.why.length > 0 && <div className="br-why">Perché: {r.why.join(" · ")}</div>}
+          {r.why.length > 0 && <div className="br-why">{tr("Perché:", "Why:")} {r.why.join(" · ")}</div>}
         </div>
       </section>
       <div className="br-scale">
@@ -254,12 +271,16 @@ function Verdict({ r, loaded }: { r: BracketResult; loaded: Loaded }) {
       </div>
       {r.n === 2 && (
         <p className="br-foot">
-          Se il mazzo è costruito per il tema più che per vincere (carte deboli scelte apposta), è un <b>1 · Exhibition</b>: dalle carte
-          non si può capire.
+          {tr(
+            "Se il mazzo è costruito per il tema più che per vincere (carte deboli scelte apposta), è un",
+            "If the deck is built for its theme more than for winning (weak cards chosen on purpose), it's a",
+          )}{" "}
+          <b>1 · Exhibition</b>
+          {tr(": dalle carte non si può capire.", ": the cards alone can't tell.")}
         </p>
       )}
 
-      <h3 className="br-h">Cosa decide il Bracket</h3>
+      <h3 className="br-h">{tr("Cosa decide il Bracket", "What decides the Bracket")}</h3>
       <div className="br-checks">
         {r.checks.map((c) => (
           <div key={c.id} className={`br-chk ${c.ok}`}>
@@ -288,7 +309,7 @@ function Verdict({ r, loaded }: { r: BracketResult; loaded: Loaded }) {
 
       {(r.combos.length > 0 || r.softCombos.length > 0) && (
         <>
-          <h3 className="br-h">Combo nel mazzo</h3>
+          <h3 className="br-h">{tr("Combo nel mazzo", "Combos in the deck")}</h3>
           <div className="br-sites">
             {[...r.combos, ...r.softCombos].slice(0, 8).map((c) => (
               <a key={c.id} className="br-site" href={comboUrl(c)} target="_blank" rel="noreferrer">
@@ -308,22 +329,26 @@ function Verdict({ r, loaded }: { r: BracketResult; loaded: Loaded }) {
       {r.n <= 3 && (r.near3.length > 0 || r.combos3.length > 0) && <NearCombos3 r={r} loaded={loaded} />}
       {r.near.length > 0 && <NearCombos r={r} loaded={loaded} />}
 
-      <h3 className="br-h">Cosa dicono i siti EDH</h3>
+      <h3 className="br-h">{tr("Cosa dicono i siti EDH", "What the EDH sites say")}</h3>
       <div className="br-sites">
         <a className="br-site" href="https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026" target="_blank" rel="noreferrer">
           <div>
-            <b>Regole Wizards (14/12/2026)</b>
-            <small>Game Changers, combo, turni extra, terre</small>
+            <b>{tr("Regole Wizards (14/12/2026)", "Wizards rules (12/14/2026)")}</b>
+            <small>{tr("Game Changers, combo, turni extra, terre", "Game Changers, combos, extra turns, lands")}</small>
           </div>
           <span>Bracket {r.n}</span>
         </a>
         <a className="br-site" href="https://commanderspellbook.com/" target="_blank" rel="noreferrer">
           <div>
             <b>Commander Spellbook</b>
-            <small>{loaded.combos.length ? "combo a 2 carte nel mazzo" : "elenco combo non ancora scaricato"}</small>
+            <small>
+              {loaded.combos.length
+                ? tr("combo a 2 carte nel mazzo", "two-card combos in the deck")
+                : tr("elenco combo non ancora scaricato", "combo list not downloaded yet")}
+            </small>
           </div>
           <span>
-            {r.combos.length} combo{r.near.length ? ` · ${r.near.length} quasi` : ""}
+            {r.combos.length} combo{r.near.length ? tr(` · ${r.near.length} quasi`, ` · ${r.near.length} near`) : ""}
           </span>
         </a>
         {edh ? (
@@ -331,17 +356,22 @@ function Verdict({ r, loaded }: { r: BracketResult; loaded: Loaded }) {
             <a className="br-site" href={edh.url} target="_blank" rel="noreferrer">
               <div>
                 <b>EDHREC</b>
-                <small>carte tipiche dei mazzi {edh.name.split(",")[0]} ({edh.decks.toLocaleString("it-IT")} mazzi)</small>
+                <small>
+                  {tr(
+                    `carte tipiche dei mazzi ${edh.name.split(",")[0]} (${edh.decks.toLocaleString(locale())} mazzi)`,
+                    `typical cards of ${edh.name.split(",")[0]} decks (${edh.decks.toLocaleString(locale())} decks)`,
+                  )}
+                </small>
               </div>
-              <span>{r.edhrecShare != null ? `${Math.round(r.edhrecShare * 100)}% della lista` : "—"}</span>
+              <span>{r.edhrecShare != null ? tr(`${Math.round(r.edhrecShare * 100)}% della lista`, `${Math.round(r.edhrecShare * 100)}% of the list`) : "—"}</span>
             </a>
             {edh.salt != null && (
               <a className="br-site" href="https://edhrec.com/top/salt" target="_blank" rel="noreferrer">
                 <div>
                   <b>EDHREC</b>
-                  <small>Salt del comandante (0 = tranquillo, 4 = odiato)</small>
+                  <small>{tr("Salt del comandante (0 = tranquillo, 4 = odiato)", "Commander salt (0 = chill, 4 = hated)")}</small>
                 </div>
-                <span>{edh.salt.toFixed(2).replace(".", ",")}</span>
+                <span>{edh.salt.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
               </a>
             )}
           </>
@@ -349,13 +379,18 @@ function Verdict({ r, loaded }: { r: BracketResult; loaded: Loaded }) {
           <div className="br-site">
             <div>
               <b>EDHREC</b>
-              <small>non raggiungibile ora: consigli senza percentuali d'uso</small>
+              <small>{tr("non raggiungibile ora: consigli senza percentuali d'uso", "not reachable right now: advice without usage percentages")}</small>
             </div>
             <span>—</span>
           </div>
         )}
       </div>
-      <p className="br-foot">Il Bracket è una guida per parlarne al tavolo prima della partita, non una regola rigida.</p>
+      <p className="br-foot">
+        {tr(
+          "Il Bracket è una guida per parlarne al tavolo prima della partita, non una regola rigida.",
+          "The Bracket is a guide for talking with your table before the game, not a strict rule.",
+        )}
+      </p>
     </>
   );
 }
@@ -368,11 +403,19 @@ function NearCombos({ r, loaded }: { r: BracketResult; loaded: Loaded }) {
   const avoid = r.n <= 3;
   return (
     <>
-      <h3 className="br-h">{avoid ? `Carte da non aggiungere (${r.near.length})` : `Quasi combo (${r.near.length})`}</h3>
+      <h3 className="br-h">
+        {avoid ? tr(`Carte da non aggiungere (${r.near.length})`, `Cards not to add (${r.near.length})`) : tr(`Quasi combo (${r.near.length})`, `Near combos (${r.near.length})`)}
+      </h3>
       <p className="br-note br-near-intro">
         {avoid
-          ? `Ognuna farebbe una combo a 2 carte con una carta che hai già: dal regolamento del 14/12/2026 sono vietate fino al Bracket 3, quindi il mazzo passerebbe al 4.`
-          : "Combo a 2 carte di cui hai già un pezzo: nel Bracket 4 sono ammesse. Ordinate per quanto sono giocate."}
+          ? tr(
+              "Ognuna farebbe una combo a 2 carte con una carta che hai già: dal regolamento del 14/12/2026 sono vietate fino al Bracket 3, quindi il mazzo passerebbe al 4.",
+              "Each would make a two-card combo with a card you already have: since the 12/14/2026 rules they are banned up to Bracket 3, so the deck would move to 4.",
+            )
+          : tr(
+              "Combo a 2 carte di cui hai già un pezzo: nel Bracket 4 sono ammesse. Ordinate per quanto sono giocate.",
+              "Two-card combos you already have one piece of: they are allowed in Bracket 4. Sorted by how much they are played.",
+            )}
       </p>
       <div className="br-sites">
         {shown.map((x) => (
@@ -394,7 +437,7 @@ function NearCombos({ r, loaded }: { r: BracketResult; loaded: Loaded }) {
       </div>
       {r.near.length > 8 && (
         <button type="button" className="ghost br-more" onClick={() => setAll(!all)}>
-          {all ? "Mostra meno" : `Mostra tutte (${r.near.length})`}
+          {all ? tr("Mostra meno", "Show less") : tr(`Mostra tutte (${r.near.length})`, `Show all (${r.near.length})`)}
         </button>
       )}
     </>
@@ -415,7 +458,7 @@ function NearCombos3({ r, loaded }: { r: BracketResult; loaded: Loaded }) {
     <>
       {r.combos3.length > 0 && (
         <>
-          <h3 className="br-h">Combo a 3 carte nel mazzo ({r.combos3.length})</h3>
+          <h3 className="br-h">{tr(`Combo a 3 carte nel mazzo (${r.combos3.length})`, `Three-card combos in the deck (${r.combos3.length})`)}</h3>
           <div className="br-sites">
             {r.combos3.slice(0, 8).map((c) => (
               <a key={c.id} className="br-site br-near" href={comboUrl(c)} target="_blank" rel="noreferrer">
@@ -431,10 +474,12 @@ function NearCombos3({ r, loaded }: { r: BracketResult; loaded: Loaded }) {
       )}
       {r.near3.length > 0 && (
         <>
-          <h3 className="br-h">Combo a 3 carte possibili ({r.near3.length})</h3>
+          <h3 className="br-h">{tr(`Combo a 3 carte possibili (${r.near3.length})`, `Possible three-card combos (${r.near3.length})`)}</h3>
           <p className="br-note br-near-intro">
-            Fino al Bracket 3 sono ammesse solo le combo da 3 carte in su. Di queste ne hai già 2 pezzi: basta aggiungere la carta che manca.
-            Ordinate per quanto sono giocate.
+            {tr(
+              "Fino al Bracket 3 sono ammesse solo le combo da 3 carte in su. Di queste ne hai già 2 pezzi: basta aggiungere la carta che manca. Ordinate per quanto sono giocate.",
+              "Up to Bracket 3 only combos of 3 or more cards are allowed. You already have 2 pieces of these: just add the missing card. Sorted by how much they are played.",
+            )}
           </p>
           <div className="br-sites">
             {shown.map((x) => (
@@ -453,7 +498,7 @@ function NearCombos3({ r, loaded }: { r: BracketResult; loaded: Loaded }) {
           </div>
           {r.near3.length > 8 && (
             <button type="button" className="ghost br-more" onClick={() => setAll(!all)}>
-              {all ? "Mostra meno" : `Mostra tutte (${r.near3.length})`}
+              {all ? tr("Mostra meno", "Show less") : tr(`Mostra tutte (${r.near3.length})`, `Show all (${r.near3.length})`)}
             </button>
           )}
         </>
@@ -504,12 +549,18 @@ function Moves({
   const goal = BRACKETS[target - 1];
   const rules =
     target === 2
-      ? "0 Game Changers · niente combo a 2 carte · max 1 turno extra"
+      ? tr("0 Game Changers · niente combo a 2 carte · max 1 turno extra", "0 Game Changers · no two-card combos · max 1 extra turn")
       : target === 3
-        ? "max 3 Game Changers, nessuno di fast mana · niente combo a 2 carte · max 1 turno extra"
+        ? tr(
+            "max 3 Game Changers, nessuno di fast mana · niente combo a 2 carte · max 1 turno extra",
+            "max 3 Game Changers, no fast mana · no two-card combos · max 1 extra turn",
+          )
         : target === 4
-          ? "fino a 6 Game Changers (max 3 fast mana) · combo e turni extra ammessi · niente distruzione terre"
-          : "nessun limite: Game Changers oltre 6, fast mana, distruzione terre";
+          ? tr(
+              "fino a 6 Game Changers (max 3 fast mana) · combo e turni extra ammessi · niente distruzione terre",
+              "up to 6 Game Changers (max 3 fast mana) · combos and extra turns allowed · no land destruction",
+            )
+          : tr("nessun limite: Game Changers oltre 6, fast mana, distruzione terre", "no limits: more than 6 Game Changers, fast mana, land destruction");
 
   const chosen = (m: Move, i: number) => (alt[i] && m.more?.length ? [m.add, ...m.more][alt[i] % (m.more.length + 1)] : m.add);
 
@@ -564,55 +615,67 @@ function Moves({
         <Crest n={target} size="mini" />
         <div>
           <b>
-            Per {goingDown ? "scendere" : "salire"} a {goal.name}
+            {goingDown ? tr(`Per scendere a ${goal.name}`, `To go down to ${goal.name}`) : tr(`Per salire a ${goal.name}`, `To go up to ${goal.name}`)}
           </b>
           <small>{rules}</small>
         </div>
       </div>
-      {!plan && <p className="muted br-foot">Cerco le carte su EDHREC e Scryfall…</p>}
+      {!plan && <p className="muted br-foot">{tr("Cerco le carte su EDHREC e Scryfall…", "Looking for cards on EDHREC and Scryfall…")}</p>}
       {plan && plan.moves.length === 0 && (
         <p className="br-foot">
           {goingDown
-            ? "Non trovo carte da cambiare: il mazzo dovrebbe già stare in questo Bracket."
+            ? tr("Non trovo carte da cambiare: il mazzo dovrebbe già stare in questo Bracket.", "No cards to change: the deck should already fit this Bracket.")
             : target === 5
-              ? "Per il Bracket 5 servono più di 6 Game Changers o più di 3 fast mana: non trovo altri Game Changers adatti ai colori del mazzo."
-              : "Non trovo carte adatte ai colori del mazzo."}
+              ? tr(
+                  "Per il Bracket 5 servono più di 6 Game Changers o più di 3 fast mana: non trovo altri Game Changers adatti ai colori del mazzo.",
+                  "Bracket 5 needs more than 6 Game Changers or more than 3 fast mana: I can't find other Game Changers in the deck's colors.",
+                )
+              : tr("Non trovo carte adatte ai colori del mazzo.", "I can't find cards that fit the deck's colors.")}
         </p>
       )}
-      {swaps.length > 0 && <h3 className="br-h">Da cambiare ({swaps.length})</h3>}
+      {swaps.length > 0 && <h3 className="br-h">{tr(`Da cambiare (${swaps.length})`, `To swap (${swaps.length})`)}</h3>}
       {swaps.map((m) => (
         <MoveRow key={idx(m)} m={m} add={chosen(m, idx(m))} plan={plan!} deckCard={deckCard} input={input} busy={busy}
           onApply={() => apply([{ m, i: idx(m) }])} onMore={() => setAlt((a) => ({ ...a, [idx(m)]: (a[idx(m)] ?? 0) + 1 }))} />
       ))}
-      {adds.length > 0 && <h3 className="br-h">Da aggiungere ({adds.length})</h3>}
+      {adds.length > 0 && <h3 className="br-h">{tr(`Da aggiungere (${adds.length})`, `To add (${adds.length})`)}</h3>}
       {adds.map((m) => (
         <MoveRow key={idx(m)} m={m} add={chosen(m, idx(m))} plan={plan!} deckCard={deckCard} input={input} busy={busy}
           onApply={() => apply([{ m, i: idx(m) }])} onMore={() => setAlt((a) => ({ ...a, [idx(m)]: (a[idx(m)] ?? 0) + 1 }))} />
       ))}
-      {cuts.length > 0 && <h3 className="br-h">{goingDown ? "Da togliere" : "Da togliere per fare spazio"} ({cuts.length})</h3>}
+      {cuts.length > 0 && <h3 className="br-h">
+          {goingDown ? tr(`Da togliere (${cuts.length})`, `To cut (${cuts.length})`) : tr(`Da togliere per fare spazio (${cuts.length})`, `To cut to make room (${cuts.length})`)}
+        </h3>}
       {cuts.map((m) => (
         <MoveRow key={idx(m)} m={m} plan={plan!} deckCard={deckCard} input={input} busy={busy} onApply={() => apply([{ m, i: idx(m) }])} />
       ))}
       {plan && plan.moves.length > 0 && after && (
         <>
           <div className="br-after">
-            Dopo: <b>{after.gc.length} Game Changers</b>
-            {after.fast.length ? ` (${after.fast.length} fast mana)` : ""} · {after.combos.length} combo · velocità ~{after.setupTurns} turni
-            {priceDelta ? ` · prezzo ${priceDelta > 0 ? "+" : "−"}${Math.abs(priceDelta)} €` : ""} →{" "}
+            {tr("Dopo:", "After:")} <b>{after.gc.length} Game Changers</b>
+            {after.fast.length ? ` (${after.fast.length} fast mana)` : ""} ·{" "}
+            {tr(`${after.combos.length} combo · velocità ~${after.setupTurns} turni`, `${after.combos.length} combos · speed ~${after.setupTurns} turns`)}
+            {priceDelta ? tr(` · prezzo ${priceDelta > 0 ? "+" : "−"}${Math.abs(priceDelta)} €`, ` · price ${priceDelta > 0 ? "+" : "−"}€${Math.abs(priceDelta)}`) : ""} →{" "}
             <b>
               Bracket {after.n}
-              {after.n !== target ? ` (non ancora ${target})` : ""}
+              {after.n !== target ? tr(` (non ancora ${target})`, ` (not ${target} yet)`) : ""}
             </b>
           </div>
           <button type="button" className="primary br-all" disabled={busy} onClick={() => apply(plan.moves.map((m, i) => ({ m, i })))}>
-            Applica tutte le modifiche ({plan.moves.length})
+            {tr(`Applica tutte le modifiche (${plan.moves.length})`, `Apply all changes (${plan.moves.length})`)}
           </button>
         </>
       )}
       <p className="br-foot">
         {goingDown
-          ? `Sostituti scelti tra le carte che EDHREC vede con questo comandante, con lo stesso ruolo e costo simile, senza Game Changers${lim.combos ? "" : " né combo"}.`
-          : "Game Changers e combo adatti ai colori del mazzo, ordinati per quanto li usa EDHREC con questo comandante; i tagli sono le carte meno giocate con lui."}
+          ? tr(
+              `Sostituti scelti tra le carte che EDHREC vede con questo comandante, con lo stesso ruolo e costo simile, senza Game Changers${lim.combos ? "" : " né combo"}.`,
+              `Replacements picked from the cards EDHREC sees with this commander, with the same role and a similar cost, no Game Changers${lim.combos ? "" : " or combos"}.`,
+            )
+          : tr(
+              "Game Changers e combo adatti ai colori del mazzo, ordinati per quanto li usa EDHREC con questo comandante; i tagli sono le carte meno giocate con lui.",
+              "Game Changers and combos that fit the deck's colors, sorted by how much EDHREC uses them with this commander; the cuts are the cards least played with it.",
+            )}
       </p>
     </>
   );
@@ -658,11 +721,11 @@ function MoveRow({
       {note && <div className="br-pct">{note}</div>}
       <div className="br-acts">
         <button type="button" disabled={busy} onClick={onApply}>
-          Applica
+          {tr("Applica", "Apply")}
         </button>
         {onMore && m.more && m.more.length > 0 && (
           <button type="button" className="ghost" onClick={onMore}>
-            Altre idee ({m.more.length})
+            {tr(`Altre idee (${m.more.length})`, `More ideas (${m.more.length})`)}
           </button>
         )}
       </div>
@@ -725,7 +788,7 @@ async function planDown(
       out: cut.name,
       add: top[0]?.name,
       more: top.slice(1).map((c) => c.name),
-      why: cut.why + (top.length && role ? `. Al suo posto un'altra carta di ${role}.` : ""),
+      why: cut.why + (top.length && role ? tr(`. Al suo posto un'altra carta di ${role}.`, `. Replaced by another ${role} card.`) : ""),
     });
   }
   return { moves, infos };
@@ -757,7 +820,8 @@ async function planUp(
   };
   const gcWhy = (c: CardInfo) => {
     const role = ROLE_LABEL[mainRole(c)];
-    return `Game Changer${FAST_MANA_GC.has(key(c.name)) ? " di fast mana" : ""}${role ? ` · ${role}` : ""}`;
+    const fm = FAST_MANA_GC.has(key(c.name));
+    return (fm ? tr("Game Changer di fast mana", "fast mana Game Changer") : "Game Changer") + (role ? ` · ${role}` : "");
   };
 
   if (target === 3) {
@@ -770,7 +834,10 @@ async function planUp(
         moves.push({
           kind: "add",
           add: c.name,
-          why: `chiude una combo a 3 carte con ${x.have.join(" e ")} che hai già: ${x.combo.result || "infinita"} (ammessa nel Bracket 3)`,
+          why: tr(
+            `chiude una combo a 3 carte con ${x.have.join(" e ")} che hai già: ${x.combo.result || "infinita"} (ammessa nel Bracket 3)`,
+            `completes a three-card combo with ${x.have.join(" and ")}, which you already have: ${x.combo.result || "infinite"} (allowed in Bracket 3)`,
+          ),
         });
       }
     }
@@ -779,16 +846,21 @@ async function planUp(
     const near = r.near.slice(0, 6);
     const need = await infosFor(near.map((x) => x.missing));
     let added = 0;
+    const haveUsed = new Set<string>();
     for (const x of near) {
       const c = need.get(key(x.missing));
       if (!c || c.legalities?.commander !== "legal" || moves.some((m) => m.add === c.name)) continue;
       // Una combo per ogni carta che hai già: due modi di chiudere la stessa sono un doppione.
-      if (moves.some((m) => m.why.includes(`con ${x.have} che`))) continue;
+      if (haveUsed.has(key(x.have))) continue;
+      haveUsed.add(key(x.have));
       infos.set(key(c.name), c);
       moves.push({
         kind: "add",
         add: c.name,
-        why: `chiude la combo con ${x.have} che hai già: ${x.combo.result || "infinita"} (Commander Spellbook, ${COMBO_TAG_LABEL[x.combo.tag]})`,
+        why: tr(
+          `chiude la combo con ${x.have} che hai già: ${x.combo.result || "infinita"} (Commander Spellbook, ${COMBO_TAG_LABEL[x.combo.tag]})`,
+          `completes the combo with ${x.have}, which you already have: ${x.combo.result || "infinite"} (Commander Spellbook, ${COMBO_TAG_LABEL[x.combo.tag]})`,
+        ),
       });
       if (++added >= 2) break;
     }
@@ -797,7 +869,7 @@ async function planUp(
     if (r.fast.length === 0) pushGc(fast, 1, (c) => `${gcWhy(c)} (max 3 in Bracket 4)`);
   } else if (target === 5) {
     const needFast = Math.max(0, 4 - r.fast.length);
-    pushGc(fast, needFast, (c) => `${gcWhy(c)}: oltre 3 fast mana si passa al 5`);
+    pushGc(fast, needFast, (c) => gcWhy(c) + tr(": oltre 3 fast mana si passa al 5", ": more than 3 fast mana moves the deck to 5"));
     const total = r.gc.length + moves.length;
     if (total <= 6) pushGc(nonFast, 7 - total, gcWhy);
   }

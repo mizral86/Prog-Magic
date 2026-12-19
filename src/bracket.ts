@@ -15,15 +15,16 @@ import type { SavedDeck, DeckCard } from "./decks";
 import { deckCommanders } from "./decks";
 import { Combo, Combo3, EdhrecCommander, FAST_MANA_GC, isHardCombo, key } from "./edh";
 import type { CardInfo } from "./types";
+import { tr } from "./i18n";
 
 export type BracketN = 1 | 2 | 3 | 4 | 5;
 
 export const BRACKETS: { n: BracketN; name: string; turns: string; desc: string }[] = [
-  { n: 1, name: "Exhibition", turns: "~9 turni", desc: "Mazzi a tema, prima la storia poi la vittoria." },
-  { n: 2, name: "Battlecruiser", turns: "~8 turni", desc: "Partite lunghe e graduali, poca pressione nei primi turni." },
-  { n: 3, name: "Clash", turns: "~7 turni", desc: "Più interazione, coerenza e potenza, ma niente combo veloci." },
-  { n: 4, name: "High-Power", turns: "~5 turni", desc: "Mazzi esplosivi e rifiniti: combo e turni extra ammessi." },
-  { n: 5, name: "Unlimited", turns: "cEDH", desc: "Nessun limite: il massimo della potenza, cEDH compreso." },
+  { n: 1, name: "Exhibition", turns: tr("~9 turni", "~9 turns"), desc: tr("Mazzi a tema, prima la storia poi la vittoria.", "Themed decks: the story comes first, winning second.") },
+  { n: 2, name: "Battlecruiser", turns: tr("~8 turni", "~8 turns"), desc: tr("Partite lunghe e graduali, poca pressione nei primi turni.", "Long, gradual games with little pressure in the early turns.") },
+  { n: 3, name: "Clash", turns: tr("~7 turni", "~7 turns"), desc: tr("Più interazione, coerenza e potenza, ma niente combo veloci.", "More interaction, consistency and power, but no fast combos.") },
+  { n: 4, name: "High-Power", turns: tr("~5 turni", "~5 turns"), desc: tr("Mazzi esplosivi e rifiniti: combo e turni extra ammessi.", "Explosive, tuned decks: combos and extra turns allowed.") },
+  { n: 5, name: "Unlimited", turns: "cEDH", desc: tr("Nessun limite: il massimo della potenza, cEDH compreso.", "No limits: maximum power, cEDH included.") },
 ];
 
 /** Limiti di ogni Bracket. */
@@ -209,14 +210,14 @@ export function analyzeBracket(inp: BracketInput, names?: string[]): BracketResu
   if (gc.length > 0) n = 3;
   if (gc.length > 3 || fast.length > 0 || hard.length > 0 || extra.length > 1) n = 4;
   if (gc.length > 6 || fast.length > 3 || mld.length > 0) n = 5;
-  if (mld.length) why.push(`distruzione di terre di massa (${mld.join(", ")})`);
-  if (gc.length > 6) why.push(`${gc.length} Game Changers (più di 6)`);
-  if (fast.length > 3) why.push(`${fast.length} Game Changers di fast mana (più di 3)`);
+  if (mld.length) why.push(tr(`distruzione di terre di massa (${mld.join(", ")})`, `mass land destruction (${mld.join(", ")})`));
+  if (gc.length > 6) why.push(tr(`${gc.length} Game Changers (più di 6)`, `${gc.length} Game Changers (more than 6)`));
+  if (fast.length > 3) why.push(tr(`${fast.length} Game Changers di fast mana (più di 3)`, `${fast.length} fast mana Game Changers (more than 3)`));
   if (n >= 4) {
-    if (hard.length) why.push(hard.length === 1 ? "1 combo a 2 carte" : `${hard.length} combo a 2 carte`);
-    if (fast.length && fast.length <= 3) why.push(`fast mana tra i Game Changers (${fast.join(", ")})`);
-    if (gc.length > 3 && gc.length <= 6) why.push(`${gc.length} Game Changers (più di 3)`);
-    if (extra.length > 1) why.push(`${extra.length} carte con turni extra`);
+    if (hard.length) why.push(hard.length === 1 ? tr("1 combo a 2 carte", "1 two-card combo") : tr(`${hard.length} combo a 2 carte`, `${hard.length} two-card combos`));
+    if (fast.length && fast.length <= 3) why.push(tr(`fast mana tra i Game Changers (${fast.join(", ")})`, `fast mana among the Game Changers (${fast.join(", ")})`));
+    if (gc.length > 3 && gc.length <= 6) why.push(tr(`${gc.length} Game Changers (più di 3)`, `${gc.length} Game Changers (more than 3)`));
+    if (extra.length > 1) why.push(tr(`${extra.length} carte con turni extra`, `${extra.length} extra-turn cards`));
   }
   if (n === 3) why.push(gc.length === 1 ? "1 Game Changer" : `${gc.length} Game Changers`);
 
@@ -241,47 +242,57 @@ export function analyzeBracket(inp: BracketInput, names?: string[]): BracketResu
       ok: gc.length > LIMITS[4].gc ? "bad" : gc.length > lim3.gc ? "warn" : "ok",
       label: "Game Changers",
       value: n <= 4 && LIMITS[n].gc > 0 && LIMITS[n].gc < 99 ? `${gc.length} / ${LIMITS[n].gc}` : String(gc.length),
-      note: n <= 2 ? "nessuno ammesso fino al Bracket 2" : n === 3 ? "massimo 3 in Bracket 3" : n === 4 ? "massimo 6 in Bracket 4" : "più di 6: Bracket 5",
+      note:
+        n <= 2
+          ? tr("nessuno ammesso fino al Bracket 2", "none allowed up to Bracket 2")
+          : n === 3
+            ? tr("massimo 3 in Bracket 3", "at most 3 in Bracket 3")
+            : n === 4
+              ? tr("massimo 6 in Bracket 4", "at most 6 in Bracket 4")
+              : tr("più di 6: Bracket 5", "more than 6: Bracket 5"),
       cards: gc,
     },
     {
       id: "fast",
       ok: fast.length === 0 ? "ok" : fast.length > 3 ? "bad" : "warn",
-      label: "Fast mana tra i Game Changers",
+      label: tr("Fast mana tra i Game Changers", "Fast mana among the Game Changers"),
       value: String(fast.length),
-      note: "nessuno fino al Bracket 3, massimo 3 in Bracket 4",
+      note: tr("nessuno fino al Bracket 3, massimo 3 in Bracket 4", "none up to Bracket 3, at most 3 in Bracket 4"),
       cards: fast,
     },
     {
       id: "combo",
       ok: hard.length ? "warn" : near.length ? "info" : "ok",
-      label: "Combo a 2 carte",
+      label: tr("Combo a 2 carte", "Two-card combos"),
       value: String(hard.length),
       note: hard.length
         ? hard.map((c) => `${c.a} + ${c.b}`).join(" · ")
         : near.length
           ? n <= 3
-            ? `${near.length} carte da non aggiungere: creerebbero una combo vietata fino al Bracket 3 (elenco sotto)`
-            : `${near.length} a una carta di distanza (elenco sotto)`
+            ? tr(
+                `${near.length} carte da non aggiungere: creerebbero una combo vietata fino al Bracket 3 (elenco sotto)`,
+                `${near.length} cards not to add: they would make a combo banned up to Bracket 3 (list below)`,
+              )
+            : tr(`${near.length} a una carta di distanza (elenco sotto)`, `${near.length} one card away (list below)`)
           : soft.length
-            ? `${soft.length} combo lente o deboli, non contano`
-            : "nessuna combo trovata da Commander Spellbook",
+            ? tr(`${soft.length} combo lente o deboli, non contano`, `${soft.length} slow or weak combos, they don't count`)
+            : tr("nessuna combo trovata da Commander Spellbook", "no combos found by Commander Spellbook"),
       cards: hard.length ? [...new Set(hard.flatMap((c) => [c.a, c.b]))] : undefined,
     },
     {
       id: "extra",
       ok: extra.length > 1 ? "warn" : "ok",
-      label: "Turni extra",
+      label: tr("Turni extra", "Extra turns"),
       value: String(extra.length),
-      note: "massimo 1 carta fino al Bracket 3",
+      note: tr("massimo 1 carta fino al Bracket 3", "at most 1 card up to Bracket 3"),
       cards: extra.length ? extra : undefined,
     },
     {
       id: "mld",
       ok: mld.length ? "bad" : "ok",
-      label: "Distruzione terre di massa",
+      label: tr("Distruzione terre di massa", "Mass land destruction"),
       value: String(mld.length),
-      note: mld.length ? "ammessa solo in Bracket 5" : undefined,
+      note: mld.length ? tr("ammessa solo in Bracket 5", "allowed only in Bracket 5") : undefined,
       cards: mld.length ? mld : undefined,
     },
     {
@@ -291,25 +302,32 @@ export function analyzeBracket(inp: BracketInput, names?: string[]): BracketResu
       value: String(tutors.length),
       note: (() => {
         const g = tutors.filter((t) => gc.includes(t)).length;
-        return g ? `${g} ${g === 1 ? "è un Game Changer" : "sono Game Changers"}` : "nessun limite, ma rendono il mazzo più costante";
+        return g
+          ? g === 1
+            ? tr("1 è un Game Changer", "1 is a Game Changer")
+            : tr(`${g} sono Game Changers`, `${g} are Game Changers`)
+          : tr("nessun limite, ma rendono il mazzo più costante", "no limit, but they make the deck more consistent");
       })(),
       cards: tutors.length ? tutors : undefined,
     },
     {
       id: "speed",
       ok: "info",
-      label: "Velocità stimata",
-      value: `~${setup} turni`,
-      note: `${ramp} ramp · costo medio ${avgCmc.toFixed(1).replace(".", ",")} · ${draw} pescate`,
+      label: tr("Velocità stimata", "Estimated speed"),
+      value: tr(`~${setup} turni`, `~${setup} turns`),
+      note: tr(
+        `${ramp} ramp · costo medio ${avgCmc.toFixed(1).replace(".", ",")} · ${draw} pescate`,
+        `${ramp} ramp · average cost ${avgCmc.toFixed(1)} · ${draw} card draw`,
+      ),
     },
   ];
   if (salty.length)
     checks.push({
       id: "salt",
       ok: "info",
-      label: "Carte che fanno arrabbiare il tavolo",
+      label: tr("Carte che fanno arrabbiare il tavolo", "Cards that make the table angry"),
       value: String(salty.length),
-      note: "tra le 100 con più Salt su EDHREC: meglio dirlo prima di giocare",
+      note: tr("tra le 100 con più Salt su EDHREC: meglio dirlo prima di giocare", "among the 100 saltiest on EDHREC: better mention them before playing"),
       cards: salty.map((s) => s.name),
     });
 
@@ -344,7 +362,8 @@ const pct = (x: number) => `${Math.round(x * 100)}%`;
 export function usageNote(edh: EdhrecCommander | null | undefined, n: string): string | undefined {
   const c = edh?.cards.get(key(n));
   if (!edh || !c) return undefined;
-  return `nel ${pct(c.inclusion)} dei mazzi ${edh.name.split(",")[0]} su EDHREC`;
+  const cmd = edh.name.split(",")[0];
+  return tr(`nel ${pct(c.inclusion)} dei mazzi ${cmd} su EDHREC`, `in ${pct(c.inclusion)} of ${cmd} decks on EDHREC`);
 }
 
 /** Carte da togliere per scendere al Bracket `target`, con il motivo. */
@@ -355,7 +374,7 @@ export function cutsForTarget(r: BracketResult, inp: BracketInput, target: Brack
   const add = (n: string, why: string) => {
     if (!cmd.has(key(n)) && !out.has(n)) out.set(n, why);
   };
-  if (!lim.mld) r.mld.forEach((n) => add(n, "distruzione di terre di massa: solo Bracket 5"));
+  if (!lim.mld) r.mld.forEach((n) => add(n, tr("distruzione di terre di massa: solo Bracket 5", "mass land destruction: Bracket 5 only")));
   if (!lim.combos) {
     // Per ogni combo basta togliere un pezzo: quello che sta in più combo,
     // altrimenti quello meno giocato con il comandante.
@@ -367,22 +386,37 @@ export function cutsForTarget(r: BracketResult, inp: BracketInput, target: Brack
       if (!pieces.length) continue;
       pieces.sort((x, y) => (count.get(y)! - count.get(x)!) || inclusion(inp.edhrec, x) - inclusion(inp.edhrec, y));
       const other = pieces[0] === c.a ? c.b : c.a;
-      add(pieces[0], `fa una combo a 2 carte con ${other} (${c.result || "infinita"})`);
+      add(
+        pieces[0],
+        tr(`fa una combo a 2 carte con ${other} (${c.result || "infinita"})`, `makes a two-card combo with ${other} (${c.result || "infinite"})`),
+      );
     }
   }
   if (r.extra.length > lim.extra) {
     const sorted = [...r.extra].sort((a, b) => inclusion(inp.edhrec, b) - inclusion(inp.edhrec, a));
-    sorted.slice(lim.extra).forEach((n) => add(n, `turno extra: massimo ${lim.extra} fino al Bracket 3`));
+    sorted.slice(lim.extra).forEach((n) => add(n, tr(`turno extra: massimo ${lim.extra} fino al Bracket 3`, `extra turn: at most ${lim.extra} up to Bracket 3`)));
   }
   const fastLeft = r.fast.filter((n) => !out.has(n));
   if (fastLeft.length > lim.fast) {
     const sorted = [...fastLeft].sort((a, b) => inclusion(inp.edhrec, b) - inclusion(inp.edhrec, a));
-    sorted.slice(lim.fast).forEach((n) => add(n, lim.fast ? `Game Changer di fast mana: massimo ${lim.fast}` : "Game Changer di fast mana: non ammesso"));
+    sorted.slice(lim.fast).forEach((n) => add(
+        n,
+        lim.fast
+          ? tr(`Game Changer di fast mana: massimo ${lim.fast}`, `fast mana Game Changer: at most ${lim.fast}`)
+          : tr("Game Changer di fast mana: non ammesso", "fast mana Game Changer: not allowed"),
+      ),
+    );
   }
   const gcLeft = r.gc.filter((n) => !out.has(n));
   if (gcLeft.length > lim.gc) {
     const sorted = [...gcLeft].sort((a, b) => inclusion(inp.edhrec, b) - inclusion(inp.edhrec, a));
-    sorted.slice(lim.gc).forEach((n) => add(n, lim.gc ? `Game Changer: massimo ${lim.gc} nel Bracket ${target}` : `Game Changer: nessuno nel Bracket ${target}`));
+    sorted.slice(lim.gc).forEach((n) => add(
+        n,
+        lim.gc
+          ? tr(`Game Changer: massimo ${lim.gc} nel Bracket ${target}`, `Game Changer: at most ${lim.gc} in Bracket ${target}`)
+          : tr(`Game Changer: nessuno nel Bracket ${target}`, `Game Changer: none in Bracket ${target}`),
+      ),
+    );
   }
   return [...out].map(([name, why]) => ({ name, why }));
 }
@@ -404,14 +438,14 @@ export function mainRole(c: CardInfo): string {
 
 export const ROLE_LABEL: Record<string, string> = {
   tutor: "tutor",
-  extra: "turno extra",
-  boardwipe: "spazzavia",
+  extra: tr("turno extra", "extra turn"),
+  boardwipe: tr("spazzavia", "board wipe"),
   counter: "counter",
-  removal: "rimozione",
+  removal: tr("rimozione", "removal"),
   ramp: "ramp",
-  draw: "pescata",
-  land: "terra",
-  creature: "creatura",
+  draw: tr("pescata", "card draw"),
+  land: tr("terra", "land"),
+  creature: tr("creatura", "creature"),
 };
 
 /** Sceglie i sostituti dal pool (di solito le carte EDHREC del comandante). */
@@ -445,10 +479,9 @@ export function safeForTarget(c: CardInfo, inp: BracketInput, target: BracketN, 
   const lim = LIMITS[target];
   const k = key(c.name);
   if (c.legalities && c.legalities.commander !== "legal") return false;
-  if (inp.gcNames.has(k) || c.gameChanger) {
-    if (lim.gc === 0) return false;
-    if (FAST_MANA_GC.has(k) && lim.fast === 0) return false;
-  }
+  // Si usa per i sostituti quando si scende: un Game Changer al posto di un'altra carta
+  // ne aumenta il conto (es. Demonic Tutor → Vampiric Tutor), quindi mai.
+  if (inp.gcNames.has(k) || c.gameChanger) return false;
   if (!lim.mld && isMld(c)) return false;
   if (lim.extra <= 1 && isExtraTurn(c)) return false;
   if (!lim.combos) {
@@ -488,8 +521,11 @@ export function weakestCards(
     name: c.name,
     why: inp.edhrec
       ? incl
-        ? `poco giocata con questo comandante (${pct(incl)} dei mazzi${syn < 0 ? ", sinergia negativa" : ""})`
-        : "non compare tra le carte EDHREC di questo comandante"
-      : `costo ${c.cmc}, ruolo poco centrale`,
+        ? tr(
+            `poco giocata con questo comandante (${pct(incl)} dei mazzi${syn < 0 ? ", sinergia negativa" : ""})`,
+            `rarely played with this commander (${pct(incl)} of decks${syn < 0 ? ", negative synergy" : ""})`,
+          )
+        : tr("non compare tra le carte EDHREC di questo comandante", "not among this commander's EDHREC cards")
+      : tr(`costo ${c.cmc}, ruolo poco centrale`, `cost ${c.cmc}, minor role`),
   }));
 }
