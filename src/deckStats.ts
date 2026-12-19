@@ -271,8 +271,11 @@ export function deckAnalysis(deck: SavedDeck): DeckAnalysis {
   });
 
   // 3) Mano iniziale (7 carte): probabilità di avere 2, 3 o 4 terre.
-  const keep = [2, 3, 4].reduce((s, k) => s + hyp(mainCount, landCount, 7, k), 0);
-  const screw = [0, 1].reduce((s, k) => s + hyp(mainCount, landCount, 7, k), 0);
+  // In Commander il comandante non sta nel grimorio: si pesca dalle altre 99.
+  const inZone = commander ? main.filter((c) => c.commander).reduce((s, c) => s + c.qty, 0) : 0;
+  const libCount = mainCount - inZone;
+  const keep = [2, 3, 4].reduce((s, k) => s + hyp(libCount, landCount, 7, k), 0);
+  const screw = [0, 1].reduce((s, k) => s + hyp(libCount, landCount, 7, k), 0);
   const flood = Math.max(0, 1 - keep - screw);
   items.push({
     label: "Mano iniziale con 2-4 terre",
