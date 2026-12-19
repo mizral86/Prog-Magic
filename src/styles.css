@@ -10458,3 +10458,41 @@ button.primary.sim-go:disabled {
 .cg-row-main { flex: 1; min-width: 0; display: grid; }
 .cg-row-name { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cg-row-main small { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ── Terre e curva di mana ── */
+.lcp-head { display: flex; gap: 12px; align-items: center; padding: 10px; border-radius: 12px; border: 1px solid var(--border); background: var(--panel-2); }
+.lcp-head.good { border-color: var(--good); }
+.lcp-head.warn { border-color: var(--warn); }
+.lcp-big { display: grid; text-align: center; min-width: 54px; }
+.lcp-big b { font-size: 30px; line-height: 1; }
+.lcp-head.good .lcp-big b { color: var(--good); }
+.lcp-head.warn .lcp-big b { color: var(--warn); }
+.lcp-big span { font-size: 11px; color: var(--muted); }
+.lcp-head-main { flex: 1; min-width: 0; }
+.lcp-sum { font-size: 13px; line-height: 1.35; }
+.lcp-gauge { position: relative; height: 8px; border-radius: 99px; background: color-mix(in srgb, var(--warn) 30%, var(--panel-3)); margin-top: 8px; }
+.lcp-ok { position: absolute; top: 0; bottom: 0; border-radius: 99px; background: var(--good); }
+.lcp-mark { position: absolute; top: -4px; width: 4px; height: 16px; margin-left: -2px; border-radius: 2px; background: var(--text); box-shadow: 0 0 0 2px var(--panel); }
+.lcp-gauge-l { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); margin-top: 3px; }
+.lcp-curve { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; align-items: end; margin-top: 12px; height: 96px; max-width: 420px; }
+.lcp-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; min-width: 0; }
+.lcp-bar { width: 70%; min-height: 2px; border-radius: 4px 4px 0 0; background: var(--accent); opacity: .55; }
+.lcp-col.top .lcp-bar { opacity: 1; background: var(--gold); }
+.lcp-n { font-size: 11px; font-weight: 700; }
+.lcp-l { font-size: 10px; color: var(--muted); margin-top: 2px; }
+.lcp-curve-info { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--muted); margin-top: 8px; }
+.lcp-curve-info b { color: var(--text); }
+.lcp-h { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 14px 0 6px; }
+.lcp-drops { display: grid; gap: 4px; }
+.lcp-drop { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--border); }
+.lcp-drop .an-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; background: var(--good); }
+.lcp-drop.warn .an-dot { background: var(--warn); }
+.lcp-drop-main { flex: 1; min-width: 0; display: grid; font-size: 13px; }
+.lcp-drop-main > small { font-size: 11px; }
+.lcp-pp { display: flex; gap: 10px; flex: none; }
+.lcp-pp span { display: grid; text-align: center; min-width: 38px; }
+.lcp-pp b { font-size: 14px; }
+.lcp-pp small { font-size: 10px; color: var(--muted); }
+.lcp-tips { margin: 10px 0 0; padding-left: 18px; font-size: 12.5px; line-height: 1.4; display: grid; gap: 3px; }
+.lcp-foot { margin: 8px 2px 0; line-height: 1.4; }
+.lcp--compact { margin-bottom: 10px; }

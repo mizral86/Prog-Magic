@@ -12,6 +12,7 @@ import { analyzeBracket, BracketN, BracketResult, BRACKETS, LIMITS, mainRole } f
 import { Combo, EdhrecCommander, key, loadCombos, loadEdhrecCommander, loadGameChangers } from "../edh";
 import { BASIC_NAMES, generateDeck, GenResult, themeQueries } from "../commanderGen";
 import { Crest, Thumb } from "./DeckBracketTab";
+import { LandCurvePanel } from "./LandCurvePanel";
 
 interface GenData {
   edhrec: EdhrecCommander | null;
@@ -144,6 +145,11 @@ export function CommanderGenerator({ onClose, onSaved }: { onClose: () => void; 
       setStep(null);
     }
   }
+
+  const genDeck = useMemo<SavedDeck | null>(
+    () => (result ? { id: "gen", name: "", format: "commander", cards: result.cards, createdAt: 0, updatedAt: 0 } : null),
+    [result],
+  );
 
   // Analisi Bracket della lista generata (la stessa della scheda ⚖ Bracket).
   const analysis = useMemo<BracketResult | null>(() => {
@@ -312,6 +318,8 @@ export function CommanderGenerator({ onClose, onSaved }: { onClose: () => void; 
               </button>
             </div>
           </section>
+
+          {genDeck && <LandCurvePanel deck={genDeck} compact />}
 
           <div className="cg-list">
             <section className="panel cg-group">

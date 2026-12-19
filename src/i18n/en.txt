@@ -1877,3 +1877,17 @@ Nessun Game Changer, niente combo a 2 carte, al massimo 1 turno extra. ⇒ No Ga
 Fino a 3 Game Changers (nessuno di fast mana), niente combo a 2 carte: solo combo a 3 carte. ⇒ Up to 3 Game Changers (no fast mana), no 2-card combos: only 3-card combos.
 Fino a 6 Game Changers (massimo 3 di fast mana), combo a 2 carte e tutor: ne aggiungo una. ⇒ Up to 6 Game Changers (at most 3 fast mana), 2-card combos and tutors: I add one.
 Nessun limite: Game Changers, fast mana, tutor e combo. ⇒ No limits: Game Changers, fast mana, tutors and combos.
+
+// ── Terre e curva di mana ──
+Terre e curva di mana ⇒ Lands and mana curve
+Terre in tempo per lanciare le magie ⇒ Lands in time to cast your spells
+Mano iniziale e fonti di colore ⇒ Opening hand and color sources
+{0} terre al turno {1} ⇒ {0} lands by turn {1}
+inizi ⇒ on the play
+peschi ⇒ on the draw
+poche ⇒ too few
+troppe ⇒ too many
+~{0} consigliate ⇒ ~{0} recommended
+Costo medio ⇒ Average cost
+Magie da 5+ ⇒ Spells costing 5+
+Pesca/mana economiche ⇒ Cheap draw/mana

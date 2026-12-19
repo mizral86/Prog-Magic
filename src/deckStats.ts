@@ -314,6 +314,158 @@ export function deckAnalysis(deck: SavedDeck): DeckAnalysis {
   return { items, empty: false };
 }
 
+// --- Terre e curva di mana ------------------------------------------------------
+//
+// Se il numero di terre è giusto dipende dalla curva: quanto costano le magie
+// e a che turno le vuoi lanciare. Per ogni costo importante calcoliamo la
+// probabilità di avere abbastanza terre in tempo (ipergeometrica), e la
+// confrontiamo con quella che avrebbe lo stesso mazzo con le terre consigliate
+// dalla formula di Karsten.
+
+export interface CurveDrop {
+  /** Turno (= terre che servono). */
+  turn: number;
+  /** Magie del main con quel costo (l'ultima riga conta anche quelle più care). */
+  spells: number;
+  play: number;
+  draw: number;
+  /** Stessa probabilità con le terre consigliate (in gioco per primo). */
+  playTarget: number;
+  verdict: Verdict;
+  /** Riga del comandante (Commander). */
+  commander?: string;
+}
+
+export interface LandCurve {
+  empty: boolean;
+  lands: number;
+  target: number;
+  /** Intervallo considerato giusto (la formula sta un po' alta). */
+  min: number;
+  max: number;
+  verdict: Verdict;
+  /** Frase riassuntiva. */
+  summary: string;
+  avgCmc: number;
+  /** Costo "di punta": il 90% delle magie costa questo o meno. */
+  top: number;
+  buckets: { label: string; count: number }[];
+  drops: CurveDrop[];
+  /** Acceleratori economici (costo ≤ 2 che danno mana o pescano). */
+  cheap: number;
+  /** Magie da 5 o più. */
+  heavy: number;
+  /** Libreria da cui si pesca (Commander: senza comandante). */
+  library: number;
+  tips: string[];
+}
+
+function atLeast(N: number, L: number, draw: number, k: number): number {
+  let p = 0;
+  for (let i = k; i <= Math.min(draw, L); i++) p += hyp(N, L, draw, i);
+  return Math.min(1, p);
+}
+
+/** Terre consigliate (formula di Karsten), come nell'analisi qui sotto. */
+export function recommendedLands(deck: SavedDeck): { target: number; avgCmc: number; cheap: number } {
+  const main = deck.cards.filter((c) => c.board === "main");
+  const mainCount = main.reduce((s, c) => s + c.qty, 0);
+  const spells = main.filter((c) => !c.isLand);
+  const spellCount = spells.reduce((s, c) => s + c.qty, 0);
+  const commander = deck.format === "commander";
+  const avgCmc = spellCount ? spells.reduce((s, c) => s + c.cmc * c.qty, 0) / spellCount : 0;
+  const cheap = spells.filter((c) => c.drawRamp).reduce((s, c) => s + c.qty, 0);
+  const raw = commander
+    ? 31.42 + 3.13 * avgCmc - 0.28 * cheap
+    : (19.59 + 1.9 * avgCmc - 0.28 * cheap) *
+      (deck.format === "limited" ? mainCount / 60 : Math.max(1, mainCount / 60));
+  const target = commander ? clamp(Math.round(raw), 30, 42) : clamp(Math.round(raw), deck.format === "limited" ? 14 : 14, 28);
+  return { target, avgCmc, cheap };
+}
+
+export function landCurve(deck: SavedDeck): LandCurve {
+  const main = deck.cards.filter((c) => c.board === "main");
+  const commander = deck.format === "commander";
+  const cmdCards = commander ? main.filter((c) => c.commander) : [];
+  const lib = main.filter((c) => !(commander && c.commander));
+  const library = lib.reduce((s, c) => s + c.qty, 0);
+  const lands = lib.filter((c) => c.isLand).reduce((s, c) => s + c.qty, 0);
+  const spells = lib.filter((c) => !c.isLand);
+  const spellCount = spells.reduce((s, c) => s + c.qty, 0);
+  const { target, avgCmc, cheap } = recommendedLands(deck);
+  const min = target - 2;
+  const max = target + 1;
+  const empty = library < 7 || spellCount === 0;
+
+  const costs: number[] = [];
+  for (const c of spells) for (let i = 0; i < c.qty; i++) costs.push(Math.floor(c.cmc));
+  costs.sort((a, b) => a - b);
+  const top = costs.length ? clamp(costs[Math.min(costs.length - 1, Math.floor(costs.length * 0.9))], 1, 7) : 0;
+  const heavy = costs.filter((c) => c >= 5).length;
+  const buckets = [
+    { label: "0-1", count: costs.filter((c) => c <= 1).length },
+    { label: "2", count: costs.filter((c) => c === 2).length },
+    { label: "3", count: costs.filter((c) => c === 3).length },
+    { label: "4", count: costs.filter((c) => c === 4).length },
+    { label: "5", count: costs.filter((c) => c === 5).length },
+    { label: "6+", count: costs.filter((c) => c >= 6).length },
+  ];
+
+  // Turni da controllare: 2, 3, 4 e il costo di punta (se più alto), solo se ci sono magie con quel costo.
+  const turns = [...new Set([2, 3, 4, top].filter((t) => t >= 2 && t <= 7))].sort((a, b) => a - b);
+  // Il "Terre consigliate" con la stessa libreria: si scambiano magie con terre.
+  const tLands = clamp(target, 0, library);
+  const verdictOf = (p: number, ref: number): Verdict => (p >= ref - 0.05 ? "good" : "warn");
+  const drops: CurveDrop[] = [];
+  for (const t of turns) {
+    const n = t === turns[turns.length - 1] ? costs.filter((c) => c >= t).length : costs.filter((c) => c === t).length;
+    if (!n && t > 2) continue;
+    const play = atLeast(library, lands, 7 + t - 1, t);
+    const draw = atLeast(library, lands, 7 + t, t);
+    const playTarget = atLeast(library, tLands, 7 + t - 1, t);
+    drops.push({ turn: t, spells: n, play, draw, playTarget, verdict: verdictOf(play, playTarget) });
+  }
+  for (const c of cmdCards) {
+    const t = Math.max(1, Math.floor(c.cmc));
+    const play = atLeast(library, lands, 7 + t - 1, t);
+    drops.push({
+      turn: t,
+      spells: 1,
+      play,
+      draw: atLeast(library, lands, 7 + t, t),
+      playTarget: atLeast(library, tLands, 7 + t - 1, t),
+      verdict: verdictOf(play, atLeast(library, tLands, 7 + t - 1, t)),
+      commander: c.printedName ?? c.name,
+    });
+  }
+
+  const verdict: Verdict = lands >= min && lands <= max ? "good" : "warn";
+  const summary =
+    lands < min
+      ? `Poche terre: ${lands}, ne consiglio ~${target} per questa curva (costo medio ${avgCmc.toFixed(2).replace(".", ",")}).`
+      : lands > max
+        ? `Troppe terre: ${lands}, ne bastano ~${target} per questa curva (costo medio ${avgCmc.toFixed(2).replace(".", ",")}).`
+        : `Terre giuste: ${lands} per questa curva (consigliate ~${target}, va bene da ${min} a ${max}).`;
+
+  const tips: string[] = [];
+  const pct = (x: number) => `${Math.round(x * 100)}%`;
+  const topDrop = drops.filter((d) => !d.commander).slice(-1)[0];
+  if (topDrop && topDrop.turn >= 4 && topDrop.verdict === "warn")
+    tips.push(
+      `Le magie da ${topDrop.turn}${topDrop.turn === turns[turns.length - 1] ? " o più" : ""} arrivano in curva solo nel ${pct(topDrop.play)} delle partite: aggiungi terre o acceleratori, oppure abbassa la curva.`,
+    );
+  if (lands > max && costs.filter((c) => c <= 2).length >= spellCount * 0.5)
+    tips.push("Curva bassa: con meno terre peschi più magie nei turni avanzati (rischio di \"flood\").");
+  if (heavy >= Math.max(4, spellCount * 0.2) && cheap < 4 && !commander)
+    tips.push(`${heavy} magie da 5 o più con pochi acceleratori: valuta qualche ramp o pescata economica.`);
+  const rocks = spells.filter((c) => (c.producedMana?.length ?? 0) > 0 && c.cmc <= 3).reduce((s, c) => s + c.qty, 0);
+  if (commander && rocks < 6)
+    tips.push(`In Commander di solito si giocano 8-12 ramp: hai ${rocks} mana rock/creature che danno mana fino a costo 3 (più le magie che cercano terre).`);
+  if (cheap > 0) tips.push(`${cheap} magie economiche di pesca/mana contano come mezza terra nella formula.`);
+
+  return { empty, lands, target, min, max, verdict, summary, avgCmc, top, buckets, drops, cheap, heavy, library, tips };
+}
+
 const COLOR_NAME: Record<Color, string> = {
   W: "bianche",
   U: "blu",
