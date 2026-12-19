@@ -8,6 +8,7 @@ import { deckStats } from "../deckStats";
 import { formatMoney } from "../prices";
 import { DeckEditor } from "../components/DeckEditor";
 import { MetaPanel } from "../components/MetaPanel";
+import { CommanderGenerator } from "../components/CommanderGenerator";
 import { ManaSymbol } from "../components/ManaSymbol";
 import { COLORS } from "../types";
 import type { SavedDeck } from "../decks";
@@ -46,6 +47,8 @@ const FORMAT_LABEL: Record<Format, string> = {
   limited: "Limited",
 };
 
+const GEN_KEY = "mm.cmdGen";
+
 export default function DecksPage() {
   const decks = useDecks();
   // Il mazzo aperto sta nell'indirizzo (/mazzi/<id>): se la pagina si
@@ -60,9 +63,37 @@ export default function DecksPage() {
     else navigate("/mazzi", { replace: true });
   };
   const [newFormat, setNewFormat] = useState<Format>("modern");
+  // Generatore Commander aperto (resta aperto se la pagina si ricarica).
+  const [genOpen, setGenOpenState] = useState(() => {
+    try {
+      return sessionStorage.getItem(GEN_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const setGenOpen = (on: boolean) => {
+    setGenOpenState(on);
+    try {
+      if (on) sessionStorage.setItem(GEN_KEY, "1");
+      else sessionStorage.removeItem(GEN_KEY);
+    } catch {
+      /* ignora */
+    }
+  };
 
   if (selected) {
     return <DeckEditor key={selected} deckId={selected} onBack={backToList} />;
+  }
+  if (genOpen) {
+    return (
+      <CommanderGenerator
+        onClose={() => setGenOpen(false)}
+        onSaved={(id) => {
+          setGenOpen(false);
+          setSelected(id);
+        }}
+      />
+    );
   }
 
   return (
@@ -94,6 +125,14 @@ export default function DecksPage() {
             + Crea
           </button>
         </div>
+        <button type="button" className="cg-open" onClick={() => setGenOpen(true)}>
+          <span className="cg-open-ico">✨</span>
+          <span>
+            <b>Genera mazzo Commander</b>
+            <small className="muted">Scegli comandante e Bracket: creo la lista di 100 carte</small>
+          </span>
+          <span className="cg-open-arrow">›</span>
+        </button>
       </div>
 
       {decks.decks.length === 0 ? (
