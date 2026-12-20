@@ -2,6 +2,7 @@
 // iniziale, nomi, colore o illustrazione di ciascuno. Poi apre il segnapunti
 // a tutto schermo. La partita resta salvata nel telefono e si può riprendere.
 
+import { ArtCredit } from "./ArtCredit";
 import { useEffect, useState } from "react";
 import { deckCoverUrl, useDecks } from "../decks";
 import {
@@ -374,6 +375,7 @@ function LookPicker({
             ))}
           </div>
         )}
+        <ArtCredit sources={[art, ...covers.map((c) => c.url), ...results.map((c) => c.url)]} />
       </div>
     </div>
   );

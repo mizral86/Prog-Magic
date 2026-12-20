@@ -3,6 +3,7 @@
 // sinistra = −1, sulla destra = +1, tenendo premuto continua a contare.
 // Il medaglione al centro apre dadi, moneta, chi inizia e nuova partita.
 
+import { ArtTag } from "./ArtCredit";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   addCmdDamage,
@@ -371,6 +372,7 @@ function Tile({ p, game, seat, lit, starter, panelOpen, onPanel, apply }: TilePr
         style={{ width: w, height: h, transform: `translate(-50%, -50%) rotate(${seat.rot}deg)` }}
       >
         {p.art && <div className="lc-art" style={{ backgroundImage: `url("${p.art}")` }} />}
+        {p.art && <ArtTag src={p.art} short className="lc-art-credit" />}
         <div className="lc-shade" />
 
         <button className="lc-half minus" aria-label={`${p.name}: togli 1 vita`} {...holdProps(-1)}>

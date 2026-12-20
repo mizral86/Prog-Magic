@@ -4,6 +4,8 @@
 // dell'app nell'angolo; se Scryfall non risponde resta il solo simbolo. Scheda "Planeswalker": illustrazioni dei
 // planeswalker (art crop da Scryfall, una per illustrazione, più recenti prima).
 
+import { tr } from "../i18n";
+import { artIdFromUrl, rememberArtist, useArtists } from "../artists";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { symbolAvatarUrl } from "../friends";
 
@@ -68,6 +70,7 @@ export interface AvatarOption {
 
 interface ScryFace {
   name?: string;
+  artist?: string;
   type_line?: string;
   image_uris?: { art_crop?: string };
 }
@@ -132,8 +135,12 @@ function firstUrl(text: string): string {
 function toOption(c: ScryCard): AvatarOption | null {
   const faces = c.card_faces ?? [];
   const pw = faces.find((f) => /planeswalker/i.test(f.type_line ?? "") && f.image_uris?.art_crop);
-  if (pw) return { name: pw.name ?? c.name ?? "", url: pw.image_uris!.art_crop! };
+  if (pw) {
+    rememberArtist(artIdFromUrl(pw.image_uris!.art_crop), pw.artist ?? c.artist);
+    return { name: pw.name ?? c.name ?? "", url: pw.image_uris!.art_crop! };
+  }
   const url = c.image_uris?.art_crop ?? faces[0]?.image_uris?.art_crop;
+  rememberArtist(artIdFromUrl(url), c.artist ?? faces[0]?.artist);
   return url ? { name: (c.name ?? "").split(" // ")[0], url } : null;
 }
 
@@ -316,6 +323,7 @@ export default function AvatarPicker({
                         </span>
                         <span className="avatar-opt-name">{saving === val ? "Salvo…" : f.label}</span>
                         {art && <span className="avatar-opt-card">{f.card}</span>}
+                        {art && <ArtistName src={art} />}
                       </button>
                     );
                   })}
@@ -351,9 +359,11 @@ export default function AvatarPicker({
             >
               <span className="avatar-opt-img" style={{ backgroundImage: `url("${o.url}")` }} />
               <span className="avatar-opt-name">{saving === o.url ? "Salvo…" : o.name}</span>
+              <ArtistName src={o.url} />
             </button>
           ))}
         </div>
+        {items.length > 0 && <p className="art-credit muted small">{tr("Illustrazioni ©Wizards of the Coast e dei rispettivi artisti.", "Art ©Wizards of the Coast and the respective artists.")}</p>}
         {busy && <p className="muted small">Carico i planeswalker…</p>}
         {!busy && next && (
           <button type="button" className="ghost avatar-more" onClick={() => void load(next, true, !shown)}>
@@ -365,4 +375,10 @@ export default function AvatarPicker({
       </div>
     </div>
   );
+}
+
+/** Nome dell'artista sotto un'immagine della scelta. */
+function ArtistName({ src }: { src: string }) {
+  const [artist] = useArtists([src]);
+  return artist ? <span className="avatar-opt-artist">🎨 {artist}</span> : null;
 }

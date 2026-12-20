@@ -1,5 +1,6 @@
 // Pagina "Account": accesso, registrazione e stato della sincronizzazione.
 
+import { ArtTag } from "../components/ArtCredit";
 import { FormEvent, useEffect, useState } from "react";
 import { useAuth } from "../auth";
 import { googleEnabled } from "../cloud";
@@ -104,6 +105,7 @@ function Profile() {
                 {fr.me?.avatar ? "Cambia immagine profilo" : "Scegli un planeswalker come immagine"}
               </button>
             )}
+            {fr.status === "ready" && <ArtTag src={fr.me?.avatar} className="art-tag--inline" />}
             {fr.status === "needProfile" && (
               <Link to="/amici" className="small">
                 Scegli un nome utente in Amici per avere un'immagine profilo

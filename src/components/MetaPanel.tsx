@@ -4,6 +4,8 @@
 // statistiche non sono disponibili (Commander, offline) resta l'elenco
 // semplice con "+ Crea mazzo".
 
+import { byName } from "../artists";
+import { ArtCredit } from "./ArtCredit";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { CONSTRUCTED_FORMATS, Format } from "../decks";
@@ -209,6 +211,7 @@ function MetaOverview({ format, data }: { format: Format; data: MetaDetails }) {
           Tabella scontri ›
         </button>
       </div>
+      <ArtCredit sources={shown.map((a) => signatureCard(a, archs)).map((n) => (n ? byName(n) : undefined))} />
     </>
   );
 }

@@ -1,5 +1,6 @@
 // Sezione "Mazzi": elenco dei mazzi salvati, creazione, apertura editor.
 
+import { ArtCredit } from "../components/ArtCredit";
 import { useBackClose } from "../backClose";
 import { tr } from "../i18n";
 import { useState } from "react";
@@ -203,6 +204,9 @@ export default function DecksPage() {
             </div>
           );
         })
+      )}
+      {decks.decks.length > 0 && (
+        <ArtCredit lead={tr("Copertine:", "Covers:")} sources={decks.decks.map((d) => deckCoverUrl(d))} />
       )}
 
       <MetaPanel />

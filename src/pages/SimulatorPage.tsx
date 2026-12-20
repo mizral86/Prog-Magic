@@ -1,4 +1,5 @@
 import { locale } from "../i18n";
+import { ArtTag } from "../components/ArtCredit";
 import { useEffect, useMemo, useState } from "react";
 import { parseDecklist, ParsedLine } from "../deckParser";
 import { resolveCards } from "../scryfall";
@@ -787,6 +788,7 @@ function DeckSlot({
               </span>
             </div>
           )}
+          {!empty && <ArtTag src={art} short className="art-tag--inline" />}
         </div>
         <button type="button" className="sim-change" onClick={() => setOpen(!open)}>
           {open ? "Fatto" : empty ? "Scegli" : "Cambia"}
