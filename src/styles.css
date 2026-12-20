@@ -10383,6 +10383,7 @@ button.primary.sim-go:disabled {
 .lore-ch-nav button { flex: 1; }
 .lore-foot { margin-top: 20px; }
 .card-lore { margin: 14px 0 16px; }
+.lore-teaser { display: grid; gap: 8px; margin: 14px 0 6px; }
 .card-lore-flavor { font-style: italic; color: var(--muted); line-height: 1.5; margin: 6px 0 10px; }
 .card-lore-links { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .card-lore-link { display: flex; gap: 8px; align-items: center; text-align: left; background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px; color: var(--text); font: inherit; cursor: pointer; }
