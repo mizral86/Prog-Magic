@@ -307,6 +307,11 @@ export function CommanderGenerator({ onClose, onSaved }: { onClose: () => void; 
                 {n}
               </p>
             ))}
+            {cmd.artCropUrl && cmd.artist && (
+              <p className="muted small cg-art-credit">
+                {tr("Illustrazione di", "Art by")} {cmd.artist} · ©Wizards of the Coast
+              </p>
+            )}
             <div className="cg-acts">
               <button type="button" className="primary" onClick={save} disabled={busy}>
                 💾 Salva mazzo

@@ -69,7 +69,15 @@ export function CardRulings({
                 ? "Alcune regole non si sono potute tradurre: sono in inglese."
                 : english
                   ? "Testo originale in inglese."
-                  : "Tradotte automaticamente dall'inglese."}
+                  : (
+                    <>
+                      Tradotte automaticamente dall'inglese con{" "}
+                      <a href="https://translate.google.com/" target="_blank" rel="noreferrer">
+                        Google Traduttore
+                      </a>
+                      .
+                    </>
+                  )}
             </span>
             <button type="button" className="link-btn" onClick={() => setEnglish((v) => !v)}>
               {english ? "Mostra in italiano" : "Originale inglese"}
