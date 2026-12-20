@@ -168,9 +168,10 @@ export function CardStatsPanel({ c, ratings, fmt }: { c: LCard; ratings: SetRati
       )}
       {f && st?.s != null && (
         <p className="muted small lim-stats-src">
-          {tr("Fonte", "Source")}: 17lands (CC BY 4.0), {eventName(f.data.event, f.fmt)}, {f.data.games.toLocaleString("it-IT")}{" "}
+          {eventName(f.data.event, f.fmt)}, {f.data.games.toLocaleString("it-IT")}{" "}
           {tr("partite su MTG Arena", "MTG Arena games")}. {tr("Aggiornato il", "Updated")}{" "}
-          {new Date(ratings!.updated).toLocaleDateString("it-IT", { day: "numeric", month: "short" })}.
+          {new Date(ratings!.updated).toLocaleDateString("it-IT", { day: "numeric", month: "short" })}.{" "}
+          <SeventeenLandsCredit />
         </p>
       )}
     </div>
@@ -342,6 +343,12 @@ export function TierList({
               "17lands non ha dati per questa edizione: i voti sono stimati dall'app.",
               "No 17lands data for this set: grades are estimated by the app.",
             )}
+        {f && (
+          <>
+            {" "}
+            <SeventeenLandsCredit />
+          </>
+        )}
       </p>
       <div className="segmented lim-fmt">
         <button type="button" className={fmt === "draft" ? "on" : ""} onClick={() => setFmt("draft")}>
@@ -418,3 +425,24 @@ export function TierList({
 }
 
 export type { CardStats };
+
+/** Attribuzione richiesta dalla licenza CC BY 4.0 dei dataset pubblici di 17lands. */
+export function SeventeenLandsCredit() {
+  return (
+    <span className="lim-credit">
+      {tr("Dati", "Data")}:{" "}
+      <a href="https://www.17lands.com/public_datasets" target="_blank" rel="noopener noreferrer">
+        17lands
+      </a>
+      ,{" "}
+      <a href="https://creativecommons.org/licenses/by/4.0/deed.it" target="_blank" rel="noopener noreferrer">
+        CC BY 4.0
+      </a>
+      .{" "}
+      {tr(
+        "Voti e percentuali sono calcolati dall'app rielaborando i dati; 17lands non è coinvolto.",
+        "Grades and percentages are computed by the app from the data; 17lands is not involved.",
+      )}
+    </span>
+  );
+}
