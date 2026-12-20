@@ -1,5 +1,6 @@
 // Parti dell'editor del mazzo condivise dalle schede Carte / Statistiche / Info.
 
+import { useArtists } from "../artists";
 import { FormEvent, useEffect, useState } from "react";
 import { autoCover, Board, BOARD_LABEL, BOARDS, deckCardToInfo, useDecks } from "../decks";
 import type { DeckCard, SavedDeck } from "../decks";
@@ -293,9 +294,11 @@ export function CoverPicker({ deck, onClose }: { deck: SavedDeck; onClose: () =>
             >
               <span className="cover-img" style={{ backgroundImage: `url(${o.url})` }} />
               <span className="cover-name">{o.name}</span>
+              <CoverArtist url={o.url} />
             </button>
           ))}
         </div>
+        {options.length > 0 && <p className="art-credit muted small">Illustrazioni ©Wizards of the Coast e dei rispettivi artisti.</p>}
         {options.length === 0 && (
           <div className="muted small">Aggiungi qualche carta al mazzo per scegliere l'immagine.</div>
         )}
@@ -354,4 +357,10 @@ export function OwnBadge({ card, have, need }: { card: DeckCard; have: number; n
       {ok ? "✓" : `manca ${need - have}`} <span className="dl-own-plus">＋</span>
     </button>
   );
+}
+
+/** Artista sotto un'immagine proposta come copertina. */
+function CoverArtist({ url }: { url: string }) {
+  const [artist] = useArtists([url]);
+  return artist ? <span className="avatar-opt-artist">🎨 {artist}</span> : null;
 }

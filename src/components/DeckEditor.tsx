@@ -2,6 +2,8 @@
 // (curva, costi e produzione di mana, tipi, pedine) e Info (valore, note,
 // legalità, prova del mazzo, import/export).
 
+import { ArtCredit, ArtTag } from "./ArtCredit";
+import { tr } from "../i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { RowArt } from "./RowArt";
 import {
@@ -246,6 +248,7 @@ export function DeckEditor({ deckId, onBack }: { deckId: string; onBack: () => v
         >
           🖼
         </button>
+        <ArtTag src={cover} className="deck-head-art" />
       </header>
 
       <nav className="deck-tabs" role="tablist" style={{ gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }}>
@@ -267,6 +270,12 @@ export function DeckEditor({ deckId, onBack }: { deckId: string; onBack: () => v
       </nav>
 
       {shownTab === "cards" && <CardsTab deck={deck} sort={sort} setSort={setSort} onOpen={(c) => setSheet({ id: c.id, board: c.board })} />}
+      {shownTab === "cards" && deck.cards.length > 0 && (
+        <ArtCredit
+          sources={deck.cards.map((c) => c.artCropUrl ?? c.id)}
+          hint={tr("Tocca una carta per vedere chi l'ha disegnata.", "Tap a card to see who drew it.")}
+        />
+      )}
       {tab === "stats" && <DeckStatsTab deck={deck} enrichBusy={enrichBusy} />}
       {shownTab === "bracket" && <DeckBracketTab deck={deck} bracket={bracket} />}
       {tab === "games" && <DeckMatchesTab deck={deck} />}

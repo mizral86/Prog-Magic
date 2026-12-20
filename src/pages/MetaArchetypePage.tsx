@@ -3,6 +3,8 @@
 // immagini e i filtri per tipo, curva, quanto si gioca ogni carta (main e
 // side), scontri migliori/peggiori e liste recenti dei tornei.
 
+import { byName } from "../artists";
+import { ArtTag } from "../components/ArtCredit";
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useNavigationType, useParams } from "react-router-dom";
 import { ownedByName, useCollection } from "../collection";
@@ -128,12 +130,15 @@ function ArchetypeView({ format, a, data }: { format: Format; a: MetaArchetypeSt
 
   return (
     <>
-      <MetaArt
-        card={sig}
-        url={sig ? card(sig)?.artCropUrl : undefined}
-        colors={a.colors}
-        className="meta-banner"
-      />
+      <div className="meta-banner-wrap">
+        <MetaArt
+          card={sig}
+          url={sig ? card(sig)?.artCropUrl : undefined}
+          colors={a.colors}
+          className="meta-banner"
+        />
+        <ArtTag src={sig ? (card(sig)?.artCropUrl ?? byName(sig)) : undefined} className="meta-banner-art" />
+      </div>
       <div className="meta-head">
         <h1 className="page-title" style={{ margin: 0 }}>
           {a.name}
