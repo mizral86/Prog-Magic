@@ -1,6 +1,7 @@
 // Scheda di una carta DENTRO un mazzo: quantità, spostamento tra main, side e
 // maybeboard, cambio edizione, copertina del mazzo e carte simili.
 
+import { useBackClose } from "../backClose";
 import { useEffect, useRef, useState } from "react";
 import { Board, BOARD_LABEL, BOARDS, canBeCommander, deckCardToInfo, isScryfallId, useDecks } from "../decks";
 import { useCollection } from "../collection";
@@ -51,6 +52,7 @@ export function DeckCardSheet({
   const name = entry?.name;
   const collection = useCollection();
 
+  useBackClose(true, onClose);
   const backdrop = useRef<HTMLDivElement>(null);
   // Direzione dell'ultimo passaggio di carta (per l'animazione).
   const [slide, setSlide] = useState<{ dir: "prev" | "next"; n: number } | null>(null);
