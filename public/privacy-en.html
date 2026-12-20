@@ -160,9 +160,10 @@
         account data.
       </li>
       <li>
-        When the app is in Italian and you open a card's rulings, the English rulings text (only that, never your
-        data) is sent to <a href="https://policies.google.com/privacy">Google</a>'s translation service to show it
-        translated.
+        When the app is in Italian and you open a card's rulings, the app asks the app's server (Supabase) for the
+        translation, saying only which card, never your data. The server translates it once with Google Cloud
+        Translation (<a href="https://policies.google.com/privacy">Google</a>), which receives only the English rulings
+        text, and keeps it for everyone.
       </li>
       <li>Google sign-in goes through Google, under its own privacy policy.</li>
       <li>

@@ -1,23 +1,19 @@
 // Regole e casistiche ufficiali di una carta ("rulings"), in italiano.
 //
 // Scryfall pubblica le rulings (Wizards of the Coast e Scryfall) solo in
-// inglese: /cards/{id}/rulings. Le traduciamo al volo con Google Traduttore
-// (endpoint pubblico gratuito, lo stesso del widget web) e salviamo il
-// risultato nel telefono, così ogni carta si traduce una volta sola.
-// Se la traduzione non riesce si mostrano le regole in inglese.
+// inglese: /cards/{id}/rulings. La traduzione la fa la funzione Supabase
+// "translate-rulings" (supabase/functions/translate-rulings) con l'API ufficiale
+// di Google Cloud: ogni carta si traduce una volta sola per tutti e resta salvata
+// sul server; qui la teniamo anche nel telefono. Se la funzione non risponde
+// (offline, quota del mese finita, chiave mancante) si mostrano le regole in inglese.
+import { supabase } from "./cloud";
 
 const API = "https://api.scryfall.com";
-const TRANSLATE_URL =
-  "https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=it&dt=t";
 
 /** Cache locale (riscaricabile: vedi storageGuard). Non è pm.* → non si sincronizza. */
 export const RULINGS_CACHE_KEY = "mm.rulings.v1";
 const CACHE_MAX = 300;
 const CACHE_DAYS = 30;
-/** Separatore tra una ruling e l'altra nella stessa richiesta di traduzione. */
-const SEP = "\n@@\n";
-/** Lunghezza massima del testo in una richiesta (poi si spezza). */
-const MAX_CHARS = 4000;
 
 export interface Ruling {
   /** Data di pubblicazione, "AAAA-MM-GG". */
@@ -141,55 +137,24 @@ export function fixTerms(text: string): string {
   return FIXES.reduce((t, [re, rep]) => t.replace(re, rep), text);
 }
 
-async function googleTranslate(text: string): Promise<string> {
-  const body = new URLSearchParams({ q: text });
-  const res = await fetch(TRANSLATE_URL, { method: "POST", body });
-  if (!res.ok) throw new Error(`Traduttore: ${res.status}`);
-  const json = (await res.json()) as [Array<[string, ...unknown[]]>, ...unknown[]];
-  return (json[0] ?? []).map((s) => s[0] ?? "").join("");
-}
-
-/** Divide il risultato tradotto di più rulings unite da SEP. */
-export function splitTranslated(text: string): string[] {
-  return text.split(/\s*\n?\s*@@\s*\n?\s*/).map((s) => s.trim());
-}
-
-async function translateAll(texts: string[]): Promise<(string | undefined)[]> {
-  // Raggruppa le rulings in richieste da massimo MAX_CHARS caratteri.
-  const groups: number[][] = [];
-  let cur: number[] = [];
-  let len = 0;
-  texts.forEach((t, i) => {
-    if (cur.length && len + t.length > MAX_CHARS) {
-      groups.push(cur);
-      cur = [];
-      len = 0;
-    }
-    cur.push(i);
-    len += t.length + SEP.length;
-  });
-  if (cur.length) groups.push(cur);
-
-  const out: (string | undefined)[] = texts.map(() => undefined);
-  for (const g of groups) {
-    try {
-      const parts = splitTranslated(await googleTranslate(g.map((i) => texts[i]).join(SEP)));
-      if (parts.length === g.length) {
-        g.forEach((i, k) => (out[i] = parts[k]));
-        continue;
-      }
-    } catch {
-      /* si riprova una alla volta */
-    }
-    for (const i of g) {
-      try {
-        out[i] = (await googleTranslate(texts[i])).trim();
-      } catch {
-        /* resta in inglese */
-      }
-    }
+/** Traduzioni dal server (con i nomi come segnaposto); null se non disponibili. */
+async function serverRulings(scryfallId: string): Promise<Ruling[] | null> {
+  const sb = supabase();
+  if (!sb) return null;
+  try {
+    const { data, error } = await sb.functions.invoke("translate-rulings", { body: { id: scryfallId } });
+    if (error || !data || !Array.isArray(data.rulings)) return null;
+    return data.rulings as Ruling[];
+  } catch {
+    return null;
   }
-  return out;
+}
+
+async function scryfallId(card: { name: string; scryfallId?: string }): Promise<string | null> {
+  if (card.scryfallId) return card.scryfallId;
+  const res = await fetch(`${API}/cards/named?exact=${encodeURIComponent(card.name)}`, { headers: { Accept: "application/json" } });
+  if (!res.ok) return null;
+  return ((await res.json()) as { id?: string }).id ?? null;
 }
 
 /**
@@ -210,17 +175,16 @@ export async function getRulingsIt(card: {
   ) {
     return cached.rulings;
   }
-  const rulings = await fetchRulingsEn(card);
-  if (rulings.length === 0) {
+  const id = await scryfallId(card).catch(() => null);
+  const fromServer = id ? await serverRulings(id) : null;
+  if (!fromServer) return fetchRulingsEn(card);
+  if (fromServer.length === 0) {
     writeCache(key, []);
     return [];
   }
+  // Il server protegge gli stessi nomi inglesi, nello stesso ordine: qui diventano quelli italiani.
   const names = protectedNames(card.name, card.printedName);
-  const translated = await translateAll(rulings.map((r) => maskNames(r.en, names)));
-  const result = rulings.map((r, i) => {
-    const t = translated[i];
-    return t ? { ...r, it: fixTerms(unmaskNames(t, names)) } : r;
-  });
+  const result = fromServer.map((r) => (r.it ? { ...r, it: fixTerms(unmaskNames(r.it, names)) } : r));
   writeCache(key, result);
   return result;
 }
