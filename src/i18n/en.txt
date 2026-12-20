@@ -496,8 +496,8 @@ Sposta in ⇒ Move to
 (ne ha {0}) ⇒ (has {0})
 1 copia ⇒ 1 copy
 Tutte ( ⇒ All (
-★ Copertina del mazzo ⇒ ★ Deck cover
-☆ Usa come copertina ⇒ ☆ Use as cover
+Usa come copertina ⇒ Use as cover
+Copertina del mazzo ⇒ Deck cover
 ✕ Togli dal mazzo ⇒ ✕ Remove from deck
 foil di questa edizione ⇒ foil of this set
 ({0} in tutte le edizioni) ⇒ ({0} across all sets)
@@ -516,7 +516,7 @@ carte senza prezzo. ⇒ cards without price.
 Ti mancano ⇒ You're missing
 ♡ Metti le mancanti in wishlist ⇒ ♡ Put missing cards in wishlist
 Nome del mazzo ⇒ Deck name
-🖼 Scegli copertina… ⇒ 🖼 Choose cover…
+Scegli copertina… ⇒ Choose cover…
 Legalità · ⇒ Legality ·
 ✓ Nessun problema rilevato ⇒ ✓ No issues found
 Strumenti ⇒ Tools

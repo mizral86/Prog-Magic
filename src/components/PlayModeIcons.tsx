@@ -202,3 +202,14 @@ export function IconSearchSets() {
     </Svg>
   );
 }
+
+/** Copertina del mazzo: stendardo con la gemma, pieno quando la carta è la copertina. */
+export function IconCover({ on = false }: { on?: boolean }) {
+  return (
+    <Svg>
+      <path d="M6 2.8v18.4" />
+      <path d="M6 3.5h12v12.2l-6-3-6 3" fill={on ? "currentColor" : "none"} fillOpacity={on ? 0.25 : undefined} />
+      <path d="M12 6.2l1.8 2.4-1.8 2.4-1.8-2.4z" fill={on ? "currentColor" : "none"} />
+    </Svg>
+  );
+}

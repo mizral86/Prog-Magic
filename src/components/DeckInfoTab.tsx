@@ -14,6 +14,7 @@ import { setCompareSlot } from "../compareTray";
 import { deckToText, parseAndResolve } from "../deckIO";
 import { DeckExportSheet } from "./DeckExportSheet";
 import { missingCards } from "./DeckParts";
+import { IconCover } from "./PlayModeIcons";
 
 const FORMAT_LABEL: Record<Format, string> = {
   standard: "Standard",
@@ -159,8 +160,8 @@ export function DeckInfoTab({
               </option>
             ))}
           </select>
-          <button type="button" className="ghost" onClick={onCover}>
-            🖼 Scegli copertina…
+          <button type="button" className="ghost icon-btn-txt" onClick={onCover}>
+            <IconCover /> Scegli copertina…
           </button>
         </div>
       </div>

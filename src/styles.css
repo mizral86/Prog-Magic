@@ -10695,3 +10695,5 @@ button.primary.sim-go:disabled {
 .shd-cell img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .shd-cell .no-img { display: flex; align-items: center; justify-content: center; height: 100%; padding: 4px; background: var(--panel-2); text-align: center; }
 .shd-cell b { position: absolute; left: 4px; bottom: 4px; min-width: 20px; padding: 1px 5px; border-radius: 999px; background: rgba(0, 0, 0, 0.75); color: #fff; font-size: 12px; }
+.icon-btn-txt { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+.icon-btn-txt .pm-icon { width: 19px; height: 19px; flex: none; }
