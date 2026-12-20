@@ -105,7 +105,12 @@ export const SETS: Record<string, [string, number]> = {
   plc: ["Planar Chaos", 2007],
   fut: ["Future Sight", 2007],
   lrw: ["Lorwyn", 2007],
+  mor: ["Morningtide", 2008],
+  shm: ["Shadowmoor", 2008],
+  eve: ["Eventide", 2008],
   ala: ["Shards of Alara", 2008],
+  con: ["Conflux", 2009],
+  arb: ["Alara Reborn", 2009],
   zen: ["Zendikar", 2009],
   wwk: ["Worldwake", 2010],
   roe: ["Rise of the Eldrazi", 2010],
@@ -145,7 +150,9 @@ export const SETS: Record<string, [string, number]> = {
   znr: ["Zendikar Rising", 2020],
   mid: ["Innistrad: Midnight Hunt", 2021],
   vow: ["Innistrad: Crimson Vow", 2021],
+  stx: ["Strixhaven: School of Mages", 2021],
   neo: ["Kamigawa: Neon Dynasty", 2022],
+  snc: ["Streets of New Capenna", 2022],
   dmu: ["Dominaria United", 2022],
   bro: ["The Brothers' War", 2022],
   one: ["Phyrexia: All Will Be One", 2023],
@@ -154,7 +161,16 @@ export const SETS: Record<string, [string, number]> = {
   woe: ["Wilds of Eldraine", 2023],
   lci: ["The Lost Caverns of Ixalan", 2023],
   mkm: ["Murders at Karlov Manor", 2024],
+  otj: ["Outlaws of Thunder Junction", 2024],
+  big: ["The Big Score", 2024],
+  blb: ["Bloomburrow", 2024],
+  dsk: ["Duskmourn: House of Horror", 2024],
+  dft: ["Aetherdrift", 2025],
   tdm: ["Tarkir: Dragonstorm", 2025],
+  eoe: ["Edge of Eternities", 2025],
+  ecl: ["Lorwyn Eclipsed", 2026],
+  sos: ["Secrets of Strixhaven", 2026],
+  fra: ["Reality Fracture", 2026],
 };
 
 export const PLANES: Plane[] = [
@@ -187,8 +203,8 @@ export const PLANES: Plane[] = [
         "Ravnica is a plane covered almost entirely by a single city. There is no king: power is split among **ten guilds**, each tied to two colors of mana and to a duty, from law to trade, from war to research.",
       ],
       [
-        "Un antico patto magico, il **Patto delle Gilde**, le teneva in equilibrio. Quando si è rotto sono cominciati secoli di intrighi, fino alla **Guerra della Scintilla**, quando il drago Nicol Bolas ha usato la città come trappola per i planeswalker.",
-        "An ancient magical pact, the **Guildpact**, kept them in balance. When it broke, centuries of intrigue followed, up to the **War of the Spark**, when the dragon Nicol Bolas used the city as a trap for planeswalkers.",
+        "Un antico patto magico, il **Patto delle Gilde**, le teneva in equilibrio. Quando si è rotto sono cominciati anni di intrighi, fino alla **Guerra della Scintilla**, quando il drago Nicol Bolas ha usato la città come trappola per i planeswalker.",
+        "An ancient magical pact, the **Guildpact**, kept them in balance. When it broke, years of intrigue followed, up to the **War of the Spark**, when the dragon Nicol Bolas used the city as a trap for planeswalkers.",
       ],
     ],
     factionsTitle: ["Le dieci gilde", "The ten guilds"],
@@ -205,7 +221,7 @@ export const PLANES: Plane[] = [
       { name: ["Simic", "Simic"], colors: "GU", sub: ["biologi mutanti", "mutant biologists"] },
     ],
     sets: ["rav", "gpt", "dis", "rtr", "gtc", "dgm", "grn", "rna", "war", "mkm"],
-    people: ["jace", "vraska", "kaya", "bolas"],
+    people: ["jace", "vraska", "kaya", "ral", "bolas"],
   },
   {
     id: "innistrad",
@@ -231,7 +247,7 @@ export const PLANES: Plane[] = [
       { name: ["Lupi mannari", "Werewolves"], colors: "RG", sub: ["la bestia sotto la luna", "the beast under the moon"] },
     ],
     sets: ["isd", "dka", "avr", "soi", "emn", "mid", "vow"],
-    people: ["sorin", "liliana"],
+    people: ["sorin", "liliana", "tamiyo", "wrenn"],
   },
   {
     id: "zendikar",
@@ -265,8 +281,12 @@ export const PLANES: Plane[] = [
         "Dietro la bellezza c'è il **Consolato**, che controlla l'etere e perseguita chi inventa senza permesso. È il piano d'origine di Chandra, che ci torna da adulta per aiutare la rivolta.",
         "Behind the beauty stands the **Consulate**, which controls the aether and hunts down unlicensed inventors. It is Chandra's home plane, and she returns as an adult to help the revolt.",
       ],
+      [
+        "Oggi il piano si chiama **Avishkar**. Da Ghirapur parte il grande **Gran Premio**, una corsa che attraversa altri mondi grazie ai nuovi Sentieri dei Presagi.",
+        "Today the plane is called **Avishkar**. Ghirapur is the start of the great **Grand Prix**, a race that crosses other worlds through the new Omenpaths.",
+      ],
     ],
-    sets: ["kld", "aer"],
+    sets: ["kld", "aer", "dft"],
     people: ["chandra"],
   },
   {
@@ -311,7 +331,7 @@ export const PLANES: Plane[] = [
       ],
     ],
     sets: ["chk", "bok", "sok", "neo"],
-    people: [],
+    people: ["kaito", "tamiyo"],
   },
   {
     id: "amonkhet",
@@ -355,7 +375,7 @@ export const PLANES: Plane[] = [
       { name: ["Garenbrig", "Garenbrig"], colors: "G", sub: ["virtù della forza", "strength"] },
     ],
     sets: ["eld", "woe"],
-    people: [],
+    people: ["oko"],
   },
   {
     id: "phyrexia",
@@ -434,6 +454,187 @@ export const PLANES: Plane[] = [
     sets: ["ktk", "frf", "dtk", "tdm"],
     people: ["sarkhan", "ugin"],
   },
+  {
+    id: "lorwyn",
+    name: ["Lorwyn e Shadowmoor", "Lorwyn and Shadowmoor"],
+    sub: ["Un giorno eterno, poi una notte eterna", "An endless day, then an endless night"],
+    art: { set: "ecl", num: "263" },
+    text: [
+      [
+        "**Lorwyn** è un piano di prati assolati e boschi senza notte, abitato da kithkin, elfi, giganti, coboldi, tritoni e fate. Ogni trecento anni la **Grande Aurora** lo trasforma in **Shadowmoor**: lo stesso mondo, ma immerso in una notte eterna, dove ogni popolo diventa la sua versione più cupa.",
+        "**Lorwyn** is a plane of sunny meadows and nightless woods, home to kithkin, elves, giants, boggarts, merfolk and faeries. Every three hundred years the **Great Aurora** turns it into **Shadowmoor**: the same world, plunged into endless night, where every people becomes its darkest self.",
+      ],
+      [
+        "Il ciclo l'ha creato la regina delle fate **Oona**. Nella storia più recente, un gruppo di studenti di Strixhaven arriva qui da un Omenpath e risveglia in anticipo **Isilu**, la bestia della luna: solo quando lei e **Eirdu**, la bestia del sole, si incontrano, il piano ritrova l'equilibrio.",
+        "The cycle was created by the faerie queen **Oona**. In the latest story a group of Strixhaven students arrives through an Omenpath and wakes **Isilu**, the moon beast, too early: only when she and **Eirdu**, the sun beast, meet does the plane find its balance again.",
+      ],
+    ],
+    sets: ["lrw", "mor", "shm", "eve", "ecl"],
+    people: ["oko", "ajani"],
+  },
+  {
+    id: "alara",
+    name: ["Alara", "Alara"],
+    sub: ["Un mondo spezzato in cinque frammenti", "A world broken into five shards"],
+    art: { set: "ala", num: "221" },
+    text: [
+      [
+        "Un tempo Alara era un solo mondo. Una catastrofe antica lo ha spezzato in cinque **frammenti**, e ognuno ha perso due colori di mana: per secoli si sono sviluppati come mondi diversi, ognuno convinto di essere l'unico.",
+        "Alara was once a single world. An ancient catastrophe broke it into five **shards**, and each lost two colors of mana: for centuries they grew into separate worlds, each sure it was the only one.",
+      ],
+      [
+        "**Nicol Bolas** fa scontrare di nuovo i frammenti per raccogliere l'enorme energia della loro unione. Alara torna intera, ma tra guerre e caos: è qui che Ajani, Elspeth e Sarkhan incrociano per la prima volta la strada del drago.",
+        "**Nicol Bolas** makes the shards collide again to harvest the huge energy of their reunion. Alara becomes whole once more, but amid war and chaos: this is where Ajani, Elspeth and Sarkhan first cross the dragon's path.",
+      ],
+    ],
+    factionsTitle: ["I cinque frammenti", "The five shards"],
+    factions: [
+      { name: ["Bant", "Bant"], colors: "GWU", sub: ["onore e angeli", "honor and angels"] },
+      { name: ["Esper", "Esper"], colors: "WUB", sub: ["magia e metallo", "magic and metal"] },
+      { name: ["Grixis", "Grixis"], colors: "UBR", sub: ["morte e non morti", "death and the undead"] },
+      { name: ["Jund", "Jund"], colors: "BRG", sub: ["draghi e predatori", "dragons and predators"] },
+      { name: ["Naya", "Naya"], colors: "RGW", sub: ["giungle e giganti", "jungles and giants"] },
+    ],
+    sets: ["ala", "con", "arb"],
+    people: ["ajani", "bolas", "elspeth", "sarkhan"],
+  },
+  {
+    id: "strixhaven",
+    name: ["Strixhaven (Arcavios)", "Strixhaven (Arcavios)"],
+    sub: ["L'università della magia", "The university of magic"],
+    art: { set: "stx", num: "267" },
+    text: [
+      [
+        "Sul piano di **Arcavios** sorge **Strixhaven**, la più grande università di magia del Multiverso, fondata da cinque draghi. Ogni drago guida un **collegio**, che studia la magia da un punto di vista diverso: la storia, l'arte, la matematica, le parole, la vita e la morte.",
+        "On the plane of **Arcavios** stands **Strixhaven**, the greatest university of magic in the Multiverse, founded by five dragons. Each dragon leads a **college** that studies magic from a different angle: history, art, mathematics, words, life and death.",
+      ],
+      [
+        "Dopo l'invasione phyrexiana anche Liliana insegna qui. Nelle storie più recenti alcuni studenti, tra cui **Tam**, finiscono al centro di una minaccia al futuro stesso di Arcavios.",
+        "After the Phyrexian invasion even Liliana teaches here. In the latest stories a few students, including **Tam**, end up at the heart of a threat to the very future of Arcavios.",
+      ],
+    ],
+    factionsTitle: ["I cinque collegi", "The five colleges"],
+    factions: [
+      { name: ["Lorehold", "Lorehold"], colors: "RW", sub: ["storia e archeologia", "history and archaeology"] },
+      { name: ["Prismari", "Prismari"], colors: "UR", sub: ["arte e spettacolo", "art and performance"] },
+      { name: ["Quandrix", "Quandrix"], colors: "GU", sub: ["matematica e natura", "mathematics and nature"] },
+      { name: ["Silverquill", "Silverquill"], colors: "WB", sub: ["parole e poesia", "words and poetry"] },
+      { name: ["Witherbloom", "Witherbloom"], colors: "BG", sub: ["vita e morte", "life and death"] },
+    ],
+    sets: ["stx", "sos"],
+    people: ["liliana", "ajani", "chandra"],
+  },
+  {
+    id: "capenna",
+    name: ["New Capenna", "New Capenna"],
+    sub: ["Una metropoli di famiglie criminali", "A metropolis of crime families"],
+    art: { set: "snc", num: "248" },
+    text: [
+      [
+        "New Capenna è una città in stile anni Venti costruita dagli **angeli** dopo che Phyrexia aveva devastato il piano. Gli angeli se ne sono andati e oggi la città è in mano a **cinque famiglie** criminali, guidate spesso da demoni.",
+        "New Capenna is a 1920s-style city built by **angels** after Phyrexia ravaged the plane. The angels are gone, and today the city is run by **five crime families**, often led by demons.",
+      ],
+      [
+        "Le famiglie si contendono l'**Halo**, una sostanza luminosa fatta dall'essenza degli angeli. Durante l'invasione delle macchine si scopre che l'Halo può guarire chi è stato trasformato da Phyrexia. È il piano d'origine di Elspeth.",
+        "The families fight over **Halo**, a glowing substance made from the essence of angels. During the March of the Machine it turns out Halo can heal those compleated by Phyrexia. It is Elspeth's home plane.",
+      ],
+    ],
+    factionsTitle: ["Le cinque famiglie", "The five families"],
+    factions: [
+      { name: ["Brokers", "Brokers"], colors: "GWU", sub: ["contratti e avvocati", "contracts and lawyers"] },
+      { name: ["Obscura", "Obscura"], colors: "WUB", sub: ["segreti e informazioni", "secrets and information"] },
+      { name: ["Maestros", "Maestros"], colors: "UBR", sub: ["arte e omicidi", "art and assassination"] },
+      { name: ["Riveteers", "Riveteers"], colors: "BRG", sub: ["operai e teppisti", "workers and brawlers"] },
+      { name: ["Cabaretti", "Cabaretti"], colors: "RGW", sub: ["feste e spettacolo", "parties and showbiz"] },
+    ],
+    sets: ["snc"],
+    people: ["elspeth"],
+  },
+  {
+    id: "thunder",
+    name: ["Thunder Junction", "Thunder Junction"],
+    sub: ["Il selvaggio West del Multiverso", "The Multiverse's wild west"],
+    art: { set: "otj", num: "251" },
+    text: [
+      [
+        "Thunder Junction è un piano di deserti, canyon e città di frontiera che nessuno conosceva prima dell'invasione phyrexiana. Con gli **Omenpath** è diventato un crocevia di fuorilegge e cacciatori di taglie arrivati da tutto il Multiverso.",
+        "Thunder Junction is a plane of deserts, canyons and frontier towns that nobody knew before the Phyrexian invasion. With the **Omenpaths** it has become a crossroads for outlaws and bounty hunters from all over the Multiverse.",
+      ],
+      [
+        "Qui la banda del planeswalker **Oko** tenta il colpo del secolo contro il caveau di **Maag Taranau**, inseguita dagli Hellspur del drago-scorpione **Akul**. A fermare Akul è Kellan, il figlio di Oko.",
+        "Here the gang of the planeswalker **Oko** attempts the heist of the century on the vault of **Maag Taranau**, hunted by the Hellspurs of the scorpion dragon **Akul**. Akul is stopped by Kellan, Oko's son.",
+      ],
+    ],
+    sets: ["otj", "big"],
+    people: ["oko", "vraska", "ral", "jace"],
+  },
+  {
+    id: "bloomburrow",
+    name: ["Bloomburrow", "Bloomburrow"],
+    sub: ["Il mondo dei piccoli animali", "The world of small animals"],
+    art: { set: "blb", num: "253" },
+    text: [
+      [
+        "Bloomburrow è un piano abitato solo da animali: topi, conigli, rane, lontre, scoiattoli e altri vivono in villaggi nella **Valle**, divisi in **dieci famiglie**, una per ogni coppia di colori.",
+        "Bloomburrow is a plane inhabited only by animals: mice, rabbits, frogs, otters, squirrels and more live in villages in the **Valley**, split into **ten families**, one for each pair of colors.",
+      ],
+      [
+        "Il pericolo più grande sono le **Bestie Calamità**, giganteschi animali che sono forze della natura. Quando qualcuno ruba l'uovo di **Maha**, la Civetta della Notte, la topolina **Mabel** parte con un gruppo di amici, e con il planeswalker Ral Zarek, per riportarlo indietro.",
+        "The greatest danger is the **Calamity Beasts**, gigantic animals that are forces of nature. When someone steals the egg of **Maha**, the Night Owl, the mouse **Mabel** sets out with a band of friends, and the planeswalker Ral Zarek, to bring it back.",
+      ],
+    ],
+    factionsTitle: ["Le dieci famiglie", "The ten families"],
+    factions: [
+      { name: ["Uccelli", "Birds"], colors: "WU", sub: ["coraggio nel cielo", "courage in the sky"] },
+      { name: ["Ratti", "Rats"], colors: "UB", sub: ["ladri e spie", "thieves and spies"] },
+      { name: ["Lucertole", "Lizards"], colors: "BR", sub: ["fuoco e vendetta", "fire and vengeance"] },
+      { name: ["Procioni", "Raccoons"], colors: "RG", sub: ["esploratori", "explorers"] },
+      { name: ["Conigli", "Rabbits"], colors: "GW", sub: ["comunità", "community"] },
+      { name: ["Pipistrelli", "Bats"], colors: "WB", sub: ["vita e notte", "life and night"] },
+      { name: ["Rane", "Frogs"], colors: "GU", sub: ["acqua e ritorno", "water and return"] },
+      { name: ["Lontre", "Otters"], colors: "UR", sub: ["magia e gioco", "magic and play"] },
+      { name: ["Scoiattoli", "Squirrels"], colors: "BG", sub: ["scorte e cimiteri", "hoards and graveyards"] },
+      { name: ["Topi", "Mice"], colors: "RW", sub: ["eroi coraggiosi", "brave heroes"] },
+    ],
+    sets: ["blb"],
+    people: ["ral"],
+  },
+  {
+    id: "duskmourn",
+    name: ["Duskmourn", "Duskmourn"],
+    sub: ["Un piano che è una casa infestata", "A plane that is a haunted house"],
+    art: { set: "dsk", num: "255" },
+    text: [
+      [
+        "Duskmourn è un piano fatto da una sola, immensa **casa** viva: corridoi che si spostano, stanze che non finiscono mai e porte che imitano le voci dei tuoi cari per attirarti dentro. Chi ci vive è diviso tra sopravvissuti e un culto che venera la casa.",
+        "Duskmourn is a plane made of a single, immense living **house**: shifting corridors, rooms that never end and doors that mimic your loved ones' voices to lure you in. Its people are split between survivors and a cult that worships the house.",
+      ],
+      [
+        "Il cuore della casa è il demone **Valgavoth**, che si nutre della paura. Il ninja Kaito guida un gruppo di eroi a cercare Nashi, il figlio di Tamiyo: ferisce il demone ma non lo uccide, e la casa può ancora allargarsi ad altri piani.",
+        "The heart of the house is the demon **Valgavoth**, who feeds on fear. The ninja Kaito leads a group of heroes looking for Nashi, Tamiyo's son: he wounds the demon but does not kill it, and the house can still spread to other planes.",
+      ],
+    ],
+    sets: ["dsk"],
+    people: ["kaito", "tamiyo", "jace"],
+  },
+  {
+    id: "edge",
+    name: ["L'Edge (Sothera)", "The Edge (Sothera)"],
+    sub: ["Astronavi ai confini del Multiverso", "Starships at the edge of the Multiverse"],
+    art: { set: "eoe", num: "255" },
+    text: [
+      [
+        "Oltre i piani conosciuti c'è l'**Edge**, uno spazio di stelle e pianeti dove si viaggia in astronave. Il sistema di **Sothera** sta morendo: il suo sole sta collassando in un supervuoto, mentre fazioni in guerra e gli **Eldrazi** se ne contendono i resti.",
+        "Beyond the known planes lies the **Edge**, a space of stars and planets crossed by starship. The **Sothera** system is dying: its sun is collapsing into a supervoid, while warring factions and the **Eldrazi** fight over what is left.",
+      ],
+      [
+        "Il planeswalker **Tezzeret** e l'equipaggio della capitana **Sami** cercano la **Pietra della Fine** (Endstone), un uovo luminoso che può riscrivere il tempo e le scelte. All'ultimo momento la prende una figura misteriosa, simile a un planeswalker.",
+        "The planeswalker **Tezzeret** and Captain **Sami**'s crew hunt for the **Endstone**, a glowing egg that can rewrite time and choices. At the last moment it is taken by a mysterious, planeswalker-like figure.",
+      ],
+    ],
+    sets: ["eoe"],
+    people: [],
+  },
 ];
 
 export const WALKERS: Walker[] = [
@@ -464,6 +665,8 @@ export const WALKERS: Walker[] = [
       { year: "2016", where: ["Kaladesh", "Kaladesh"], what: ["Torna a casa e ritrova la madre", "Returns home and finds her mother"] },
       { year: "2019", where: ["War of the Spark", "War of the Spark"], what: ["Combatte Bolas su Ravnica", "Fights Bolas on Ravnica"] },
       { year: "2023", where: ["March of the Machine", "March of the Machine"], what: ["Resiste all'invasione phyrexiana", "Stands against the Phyrexian invasion"] },
+      { year: "2025", where: ["Aetherdrift", "Aetherdrift"], what: ["Corre nel Gran Premio di Ghirapur", "Races in the Ghirapur Grand Prix"] },
+      { year: "2026", where: ["Reality Fracture", "Reality Fracture"], what: ["Aiuta a fermare il Teorico", "Helps stop the Theorist"] },
     ],
   },
   {
@@ -483,8 +686,12 @@ export const WALKERS: Walker[] = [
         "Jace is a telepath: he reads, erases and rewrites thoughts. Brilliant and curious, his past is full of gaps, because someone tampered with his memory when he was young.",
       ],
       [
-        "Su Ravnica diventa il **Patto delle Gilde Vivente**, l'arbitro magico tra le dieci gilde. Fonda le **Sentinelle** e prova sempre a risolvere i problemi con la testa prima che con la forza.",
-        "On Ravnica he becomes the **Living Guildpact**, the magical arbiter of the ten guilds. He founds the **Gatewatch** and always tries to solve problems with his mind before using force.",
+        "Su Ravnica diventa il **Patto delle Gilde Vivente**, l'arbitro magico tra le dieci gilde. È tra i fondatori delle **Sentinelle** e prova sempre a risolvere i problemi con la testa prima che con la forza.",
+        "On Ravnica he becomes the **Living Guildpact**, the magical arbiter of the ten guilds. He is one of the founders of the **Gatewatch** and always tries to solve problems with his mind before using force.",
+      ],
+      [
+        "Dopo l'invasione phyrexiana sparisce e lavora nell'ombra. Come **il Teorico** prova a fondere il Multiverso con un suo mondo artificiale, l'Echoverso: Vraska e i suoi vecchi amici lo fermano e Jace muore tra le braccia di lei.",
+        "After the Phyrexian invasion he vanishes and works in the shadows. As **the Theorist** he tries to merge the Multiverse with an artificial world of his own, the Echoverse: Vraska and his old friends stop him and Jace dies in her arms.",
       ],
     ],
     moments: [
@@ -492,6 +699,10 @@ export const WALKERS: Walker[] = [
       { year: "2013", where: ["Dragon's Maze", "Dragon's Maze"], what: ["Diventa il Patto delle Gilde Vivente", "Becomes the Living Guildpact"] },
       { year: "2017", where: ["Ixalan", "Ixalan"], what: ["Perde la memoria e incontra Vraska", "Loses his memory and meets Vraska"] },
       { year: "2023", where: ["Phyrexia: All Will Be One", "Phyrexia: All Will Be One"], what: ["Viene catturato e trasformato dai phyrexiani", "Is captured and transformed by Phyrexia"] },
+      { year: "2024", where: ["Outlaws of Thunder Junction", "Outlaws of Thunder Junction"], what: ["Partecipa al colpo travestito da Ashiok", "Joins the heist disguised as Ashiok"] },
+      { year: "2024", where: ["Duskmourn", "Duskmourn"], what: ["Tradisce Kaito nella casa degli orrori", "Betrays Kaito in the house of horrors"] },
+      { year: "2025", where: ["Aetherdrift", "Aetherdrift"], what: ["Manipola i piloti del Gran Premio", "Controls the Grand Prix racers' minds"] },
+      { year: "2026", where: ["Reality Fracture", "Reality Fracture"], what: ["Diventa il Teorico e muore fermato da Vraska", "Becomes the Theorist and dies, stopped by Vraska"] },
     ],
   },
   {
@@ -516,10 +727,13 @@ export const WALKERS: Walker[] = [
     ],
     moments: [
       { year: "2007", where: ["Lorwyn", "Lorwyn"], what: ["Prima carta: Liliana Vess", "First card: Liliana Vess"] },
-      { year: "2011", where: ["Innistrad", "Innistrad"], what: ["Caccia i demoni su Innistrad", "Hunts her demons on Innistrad"] },
-      { year: "2017", where: ["Amonkhet", "Amonkhet"], what: ["Elimina altri due demoni", "Destroys two more demons"] },
-      { year: "2018", where: ["Dominaria", "Dominaria"], what: ["Si libera dell'ultimo patto", "Frees herself from the last pact"] },
+      { year: "2012", where: ["Avacyn Restored", "Avacyn Restored"], what: ["Uccide il demone Griselbrand", "Kills the demon Griselbrand"] },
+      { year: "2017", where: ["Hour of Devastation", "Hour of Devastation"], what: ["Uccide il demone Razaketh", "Kills the demon Razaketh"] },
+      { year: "2018", where: ["Dominaria", "Dominaria"], what: ["Uccide Belzenlok, l'ultimo demone", "Kills Belzenlok, the last demon"] },
       { year: "2019", where: ["War of the Spark", "War of the Spark"], what: ["Si ribella a Bolas", "Turns against Bolas"] },
+      { year: "2023", where: ["March of the Machine: The Aftermath", "March of the Machine: The Aftermath"], what: ["Perde la scintilla", "Loses her spark"] },
+      { year: "2026", where: ["Lorwyn Eclipsed", "Lorwyn Eclipsed"], what: ["Insegna a Strixhaven e manda Ajani su Lorwyn", "Teaches at Strixhaven and sends Ajani to Lorwyn"] },
+      { year: "2026", where: ["Reality Fracture", "Reality Fracture"], what: ["Aiuta a fermare il Teorico", "Helps stop the Theorist"] },
     ],
   },
   {
@@ -575,7 +789,8 @@ export const WALKERS: Walker[] = [
       { year: "2009", where: ["Zendikar", "Zendikar"], what: ["Prima carta: Nissa Revane", "First card: Nissa Revane"] },
       { year: "2016", where: ["Oath of the Gatewatch", "Oath of the Gatewatch"], what: ["Aiuta a distruggere due titani Eldrazi", "Helps destroy two Eldrazi titans"] },
       { year: "2019", where: ["War of the Spark", "War of the Spark"], what: ["Combatte su Ravnica", "Fights on Ravnica"] },
-      { year: "2023", where: ["March of the Machine", "March of the Machine"], what: ["Viene trasformata dai phyrexiani", "Is transformed by Phyrexia"] },
+      { year: "2023", where: ["Phyrexia: All Will Be One", "Phyrexia: All Will Be One"], what: ["Viene catturata e trasformata dai phyrexiani", "Is captured and compleated by Phyrexia"] },
+      { year: "2023", where: ["March of the Machine: The Aftermath", "March of the Machine: The Aftermath"], what: ["Guarita, ma senza scintilla", "Healed, but without her spark"] },
     ],
   },
   {
@@ -603,6 +818,8 @@ export const WALKERS: Walker[] = [
       { year: "2008", where: ["Shards of Alara", "Shards of Alara"], what: ["Cerca chi ha ucciso il fratello", "Hunts his brother's killer"] },
       { year: "2022", where: ["Dominaria United", "Dominaria United"], what: ["Si scopre che è stato trasformato", "Is revealed as compleated"] },
       { year: "2023", where: ["March of the Machine", "March of the Machine"], what: ["Torna se stesso", "Becomes himself again"] },
+      { year: "2026", where: ["Lorwyn Eclipsed", "Lorwyn Eclipsed"], what: ["Su Lorwyn durante l'eclissi", "On Lorwyn during the eclipse"] },
+      { year: "2026", where: ["Reality Fracture", "Reality Fracture"], what: ["Aiuta a fermare il Teorico", "Helps stop the Theorist"] },
     ],
   },
   {
@@ -626,10 +843,11 @@ export const WALKERS: Walker[] = [
       ],
     ],
     moments: [
-      { year: "1996", where: ["Mirage", "Mirage"], what: ["Prima apparizione come carta", "First appearance on a card"] },
-      { year: "2006", where: ["Time Spiral", "Time Spiral"], what: ["Rinuncia alla scintilla", "Gives up his spark"] },
+      { year: "1996", where: ["Mirage", "Mirage"], what: ["Compare nei nomi delle carte (Teferi's Isle…)", "Appears in card names (Teferi's Isle…)"] },
+      { year: "2006", where: ["Time Spiral", "Time Spiral"], what: ["Prima carta: Teferi, Mage of Zhalfir; rinuncia alla scintilla", "First card: Teferi, Mage of Zhalfir; gives up his spark"] },
       { year: "2018", where: ["Dominaria", "Dominaria"], what: ["Eroe di Dominaria", "Hero of Dominaria"] },
       { year: "2023", where: ["March of the Machine", "March of the Machine"], what: ["Zhalfir torna nel mondo", "Zhalfir returns to the world"] },
+      { year: "2023", where: ["March of the Machine: The Aftermath", "March of the Machine: The Aftermath"], what: ["Perde la scintilla", "Loses his spark"] },
     ],
   },
   {
@@ -666,13 +884,13 @@ export const WALKERS: Walker[] = [
     subtype: "Elspeth",
     colors: "W",
     title: ["Cavaliere errante", "Knight-errant"],
-    home: "",
-    homeName: ["un piano conquistato da Phyrexia", "a plane conquered by Phyrexia"],
+    home: "capenna",
+    homeName: ["New Capenna", "New Capenna"],
     art: { set: "ths", num: "9" },
     text: [
       [
-        "Elspeth cresce in un campo di prigionia phyrexiano e da allora non ha mai smesso di combattere Phyrexia. Cerca un luogo dove poter finalmente vivere in pace.",
-        "Elspeth grows up in a Phyrexian prison camp and has never stopped fighting Phyrexia since. She searches for a place where she can finally live in peace.",
+        "Elspeth nasce su New Capenna, ma da bambina finisce in un campo di prigionia phyrexiano e da allora non ha mai smesso di combattere Phyrexia. Cerca un luogo dove poter finalmente vivere in pace.",
+        "Elspeth is born on New Capenna, but as a child she ends up in a Phyrexian prison camp and has never stopped fighting Phyrexia since. She searches for a place where she can finally live in peace.",
       ],
       [
         "Crede di averlo trovato su Theros, ma il dio del sole la tradisce e la uccide. Riesce a fuggire dagli Inferi e torna per guidare l'ultima battaglia contro Elesh Norn.",
@@ -792,6 +1010,7 @@ export const WALKERS: Walker[] = [
       { year: "2015", where: ["Fate Reforged", "Fate Reforged"], what: ["Salva Ugin nel passato", "Saves Ugin in the past"] },
       { year: "2015", where: ["Dragons of Tarkir", "Dragons of Tarkir"], what: ["Il Tarkir dei draghi", "The Tarkir of dragons"] },
       { year: "2019", where: ["War of the Spark", "War of the Spark"], what: ["Su Ravnica, al servizio di Bolas", "On Ravnica, serving Bolas"] },
+      { year: "2023", where: ["March of the Machine: The Aftermath", "March of the Machine: The Aftermath"], what: ["Perde la scintilla", "Loses his spark"] },
     ],
   },
   {
@@ -819,6 +1038,7 @@ export const WALKERS: Walker[] = [
       { year: "2019", where: ["Ravnica Allegiance", "Ravnica Allegiance"], what: ["Guida la gilda Orzhov", "Leads the Orzhov guild"] },
       { year: "2019", where: ["War of the Spark", "War of the Spark"], what: ["Difende Ravnica", "Defends Ravnica"] },
       { year: "2023", where: ["Phyrexia: All Will Be One", "Phyrexia: All Will Be One"], what: ["Nella missione su Nuova Phyrexia", "On the mission to New Phyrexia"] },
+      { year: "2024", where: ["Murders at Karlov Manor", "Murders at Karlov Manor"], what: ["Indaga sugli omicidi di Villa Karlov", "Investigates the Karlov Manor murders"] },
     ],
   },
   {
@@ -846,6 +1066,142 @@ export const WALKERS: Walker[] = [
       { year: "2017", where: ["Ixalan", "Ixalan"], what: ["Capitana pirata con Jace", "Pirate captain with Jace"] },
       { year: "2018", where: ["Guilds of Ravnica", "Guilds of Ravnica"], what: ["Regina dei Golgari", "Queen of the Golgari"] },
       { year: "2023", where: ["Phyrexia: All Will Be One", "Phyrexia: All Will Be One"], what: ["Viene trasformata dai phyrexiani", "Is transformed by Phyrexia"] },
+      { year: "2023", where: ["March of the Machine: The Aftermath", "March of the Machine: The Aftermath"], what: ["Guarita, ma senza scintilla", "Healed, but without her spark"] },
+      { year: "2024", where: ["Outlaws of Thunder Junction", "Outlaws of Thunder Junction"], what: ["Nella banda del colpo di Oko", "In Oko's heist crew"] },
+      { year: "2026", where: ["Reality Fracture", "Reality Fracture"], what: ["Ferma il Teorico", "Stops the Theorist"] },
+    ],
+  },
+  {
+    id: "tamiyo",
+    name: "Tamiyo",
+    full: "Tamiyo",
+    subtype: "Tamiyo",
+    colors: "U",
+    title: ["Studiosa della luna", "Moon scholar"],
+    home: "kamigawa",
+    homeName: ["Kamigawa", "Kamigawa"],
+    art: { set: "emn", num: "190" },
+    text: [
+      [
+        "Tamiyo è una **moonfolk** di Kamigawa, una studiosa che viaggia tra i piani e annota tutto nei suoi rotoli di storie. Su Innistrad studia l'influenza della luna e aiuta a imprigionare il titano Eldrazi **Emrakul**.",
+        "Tamiyo is a **moonfolk** from Kamigawa, a scholar who travels between planes and writes everything down in her story scrolls. On Innistrad she studies the moon's influence and helps imprison the Eldrazi titan **Emrakul**.",
+      ],
+      [
+        "Catturata da Tezzeret, diventa la prima planeswalker trasformata dai phyrexiani. Muore su Kamigawa durante l'invasione, contro Kaito e suo figlio adottivo **Nashi**: il suo ricordo sopravvive in un rotolo, che Nashi andrà a cercare fino a Duskmourn.",
+        "Captured by Tezzeret, she becomes the first planeswalker compleated by Phyrexia. She dies on Kamigawa during the invasion, fighting Kaito and her adopted son **Nashi**: her memory survives in a scroll, which Nashi will chase all the way to Duskmourn.",
+      ],
+    ],
+    moments: [
+      { year: "2012", where: ["Avacyn Restored", "Avacyn Restored"], what: ["Prima carta: Tamiyo, the Moon Sage", "First card: Tamiyo, the Moon Sage"] },
+      { year: "2016", where: ["Eldritch Moon", "Eldritch Moon"], what: ["Aiuta a imprigionare Emrakul", "Helps imprison Emrakul"] },
+      { year: "2022", where: ["Kamigawa: Neon Dynasty", "Kamigawa: Neon Dynasty"], what: ["Catturata e trasformata dai phyrexiani", "Captured and compleated by Phyrexia"] },
+      { year: "2023", where: ["March of the Machine", "March of the Machine"], what: ["Muore su Kamigawa", "Dies on Kamigawa"] },
+      { year: "2024", where: ["Duskmourn", "Duskmourn"], what: ["Nashi libera il suo ricordo", "Nashi sets her memory free"] },
+    ],
+  },
+  {
+    id: "kaito",
+    name: "Kaito",
+    full: "Kaito Shizuki",
+    subtype: "Kaito",
+    colors: "UB",
+    title: ["Ninja cibernetico", "Cyber ninja"],
+    home: "kamigawa",
+    homeName: ["Kamigawa", "Kamigawa"],
+    art: { set: "dsk", num: "220" },
+    text: [
+      [
+        "Kaito è un **ninja** di Kamigawa, amico d'infanzia dell'Imperatrice. Quando lei scompare la cerca per anni tra i quartieri al neon di Towashi, finché la sua scintilla si accende.",
+        "Kaito is a **ninja** from Kamigawa, a childhood friend of the Emperor. When she disappears he searches for her for years in the neon districts, until his spark ignites.",
+      ],
+      [
+        "Difende Kamigawa dall'invasione phyrexiana e poi guida la squadra che entra a **Duskmourn**, la casa degli orrori, per salvare Nashi. Lì affronta il demone Valgavoth e viene tradito da Jace.",
+        "He defends Kamigawa from the Phyrexian invasion, then leads the team that enters **Duskmourn**, the house of horrors, to save Nashi. There he faces the demon Valgavoth and is betrayed by Jace.",
+      ],
+    ],
+    moments: [
+      { year: "2022", where: ["Kamigawa: Neon Dynasty", "Kamigawa: Neon Dynasty"], what: ["Prima carta: Kaito Shizuki", "First card: Kaito Shizuki"] },
+      { year: "2023", where: ["March of the Machine", "March of the Machine"], what: ["Difende Kamigawa contro Tamiyo", "Defends Kamigawa against Tamiyo"] },
+      { year: "2024", where: ["Duskmourn", "Duskmourn"], what: ["Ferisce Valgavoth e salva Nashi", "Wounds Valgavoth and saves Nashi"] },
+    ],
+  },
+  {
+    id: "wrenn",
+    name: "Wrenn",
+    full: "Wrenn",
+    subtype: "Wrenn",
+    colors: "G",
+    title: ["Driade degli alberi", "Dryad of the trees"],
+    home: "",
+    homeName: ["Sconosciuto", "Unknown"],
+    art: { set: "mom", num: "217" },
+    text: [
+      [
+        "Wrenn è una **driade** che porta con sé lo spirito di un albero: con lei viaggia prima **Sei**, poi **Sette**, un albero di Innistrad che lei salva da una magia del tempo con l'aiuto di Teferi.",
+        "Wrenn is a **dryad** who carries the spirit of a tree with her: first **Six** travels with her, then **Seven**, a tree from Innistrad that she saves from a time spell with Teferi's help.",
+      ],
+      [
+        "Durante l'invasione si lega al **Realmbreaker**, l'albero di metallo dei phyrexiani, e lo chiama Otto. Con il suo potere scambia di posto Nuova Phyrexia e Zhalfir, ma lo sforzo le costa la vita.",
+        "During the invasion she bonds with the **Realmbreaker**, the Phyrexians' metal tree, and names it Eight. With its power she swaps New Phyrexia and Zhalfir, but the effort costs her life.",
+      ],
+    ],
+    moments: [
+      { year: "2019", where: ["Modern Horizons", "Modern Horizons"], what: ["Prima carta: Wrenn and Six", "First card: Wrenn and Six"] },
+      { year: "2021", where: ["Innistrad: Midnight Hunt", "Innistrad: Midnight Hunt"], what: ["Trova Sette su Innistrad", "Finds Seven on Innistrad"] },
+      { year: "2023", where: ["March of the Machine", "March of the Machine"], what: ["Si lega al Realmbreaker e muore", "Bonds with the Realmbreaker and dies"] },
+    ],
+  },
+  {
+    id: "ral",
+    name: "Ral",
+    full: "Ral Zarek",
+    subtype: "Ral",
+    colors: "UR",
+    title: ["Mago della tempesta", "Storm mage"],
+    home: "ravnica",
+    homeName: ["Ravnica", "Ravnica"],
+    art: { set: "blb", num: "230" },
+    text: [
+      [
+        "Ral è un mago dei fulmini di Ravnica, geniale e impaziente. Diventa il capo della gilda **Izzet** e costruisce il grande faro che, senza saperlo, attira i planeswalker nella trappola di Bolas.",
+        "Ral is a lightning mage from Ravnica, brilliant and impatient. He becomes leader of the **Izzet** guild and builds the great beacon that, without knowing it, lures planeswalkers into Bolas's trap.",
+      ],
+      [
+        "Dopo l'invasione studia i nuovi **Sentieri dei Presagi**: a Thunder Junction costruisce torri per stabilizzarli, poi su Bloomburrow si unisce al gruppo della topolina Mabel prima di partire all'inseguimento di Jace.",
+        "After the invasion he studies the new **Omenpaths**: at Thunder Junction he builds towers to stabilize them, then on Bloomburrow he joins the mouse Mabel's party before leaving to chase Jace.",
+      ],
+    ],
+    moments: [
+      { year: "2013", where: ["Dragon's Maze", "Dragon's Maze"], what: ["Prima carta: Ral Zarek", "First card: Ral Zarek"] },
+      { year: "2019", where: ["War of the Spark", "War of the Spark"], what: ["Capo degli Izzet contro Bolas", "Izzet leader against Bolas"] },
+      { year: "2024", where: ["Outlaws of Thunder Junction", "Outlaws of Thunder Junction"], what: ["Costruisce torri per i Sentieri", "Builds towers for the Omenpaths"] },
+      { year: "2024", where: ["Bloomburrow", "Bloomburrow"], what: ["Aiuta Mabel a salvare l'uovo", "Helps Mabel save the egg"] },
+    ],
+  },
+  {
+    id: "oko",
+    name: "Oko",
+    full: "Oko",
+    subtype: "Oko",
+    colors: "UG",
+    title: ["Mutaforma imbroglione", "Shapeshifting trickster"],
+    home: "lorwyn",
+    homeName: ["Lorwyn", "Lorwyn"],
+    art: { set: "otj", num: "223" },
+    text: [
+      [
+        "Oko è un **fatato** mutaforma: cambia il proprio aspetto e trasforma gli altri in animali. Ama gli scherzi crudeli e i piani complicati, e mantiene le promesse solo quando gli conviene.",
+        "Oko is a shapeshifting **fae**: he changes his own appearance and turns others into animals. He loves cruel pranks and complicated schemes, and keeps promises only when it suits him.",
+      ],
+      [
+        "Su Eldraine trasforma il Re Supremo in un cervo. A Thunder Junction mette insieme una banda per il colpo del secolo, dove incontra il figlio **Kellan**. Su Lorwyn, la sua terra, attira degli studenti di Strixhaven nel mezzo dell'eclissi.",
+        "On Eldraine he turns the High King into a stag. At Thunder Junction he gathers a crew for the heist of the century, where he meets his son **Kellan**. On Lorwyn, his homeland, he lures Strixhaven students into the middle of the eclipse.",
+      ],
+    ],
+    moments: [
+      { year: "2019", where: ["Throne of Eldraine", "Throne of Eldraine"], what: ["Prima carta: Oko, Thief of Crowns", "First card: Oko, Thief of Crowns"] },
+      { year: "2024", where: ["Outlaws of Thunder Junction", "Outlaws of Thunder Junction"], what: ["Guida il colpo alla cassaforte", "Leads the vault heist"] },
+      { year: "2026", where: ["Lorwyn Eclipsed", "Lorwyn Eclipsed"], what: ["Trama durante l'eclissi di Lorwyn", "Schemes during Lorwyn's eclipse"] },
     ],
   },
 ];
@@ -932,8 +1288,8 @@ export const SAGAS: Saga[] = [
         title: ["La Weatherlight", "The Weatherlight"],
         text: [
           [
-            "L'erede del piano di Urza è **Gerrard**. Con l'equipaggio della Weatherlight viaggia fino a **Rath**, un piano artificiale di Phyrexia, per salvare la sua amata Hanna e raccogliere i pezzi dell'arma finale, l'**Eredità**.",
-            "The heir to Urza's plan is **Gerrard**. With the Weatherlight crew he travels to **Rath**, an artificial plane made by Phyrexia, to rescue his beloved Hanna and gather the pieces of the final weapon, the **Legacy**.",
+            "L'erede del piano di Urza è **Gerrard**. Con l'equipaggio della Weatherlight viaggia fino a **Rath**, un piano artificiale di Phyrexia, per salvare la capitana Sisay e raccogliere i pezzi dell'arma finale, l'**Eredità**.",
+            "The heir to Urza's plan is **Gerrard**. With the Weatherlight crew he travels to **Rath**, an artificial plane made by Phyrexia, to rescue the captain Sisay and gather the pieces of the final weapon, the **Legacy**.",
           ],
         ],
         sets: ["wth", "tmp"],
@@ -987,8 +1343,8 @@ export const SAGAS: Saga[] = [
         title: ["Chiudere le fratture", "Sealing the rifts"],
         text: [
           [
-            "Teferi, Jhoira, il giovane Venser e altri planeswalker cercano di chiudere le fratture una dopo l'altra. Ognuna costa moltissimo: chi la chiude spesso deve dare la vita o la propria scintilla.",
-            "Teferi, Jhoira, young Venser and other planeswalkers try to seal the rifts one by one. Each costs dearly: whoever seals one often has to give up their life or their spark.",
+            "Teferi, Jhoira, il giovane Venser e altri alleati cercano di chiudere le fratture una dopo l'altra. Ognuna costa moltissimo: chi la chiude spesso deve dare la vita o la propria scintilla.",
+            "Teferi, Jhoira, young Venser and other allies try to seal the rifts one by one. Each costs dearly: whoever seals one often has to give up their life or their spark.",
           ],
         ],
         sets: ["plc", "fut"],
@@ -1172,6 +1528,154 @@ export const SAGAS: Saga[] = [
           ],
         ],
         sets: ["mom", "mat"],
+      },
+    ],
+  },
+  {
+    id: "presagi",
+    title: ["I Sentieri dei Presagi", "The Omenpaths"],
+    sub: ["Dopo l'invasione i mondi sono collegati", "After the invasion the worlds are connected"],
+    years: ["Edizioni 2023-2025", "Sets 2023-2025"],
+    art: { set: "otj", num: "223" },
+    planes: ["ravnica", "thunder", "bloomburrow", "duskmourn", "kaladesh"],
+    walkers: ["kaya", "oko", "vraska", "jace", "ral", "kaito", "tamiyo", "chandra"],
+    chapters: [
+      {
+        id: "presagi-1",
+        title: ["Porte tra i mondi", "Doors between worlds"],
+        text: [
+          [
+            "La fine dell'invasione lascia aperti dei passaggi tra i piani, i **Sentieri dei Presagi**. Ora anche chi non ha la scintilla può viaggiare da un mondo all'altro, e molti planeswalker l'hanno persa.",
+            "The end of the invasion leaves passages open between the planes, the **Omenpaths**. Now even people without a spark can travel from one world to another, and many planeswalkers have lost theirs.",
+          ],
+        ],
+        sets: ["mat"],
+      },
+      {
+        id: "presagi-2",
+        title: ["Omicidi a Villa Karlov", "Murders at Karlov Manor"],
+        text: [
+          [
+            "Su Ravnica una serie di omicidi colpisce i capi delle gilde. L'Agenzia, con il detective **Alquist Proft** e Kaya, scopre che gli assassini agivano senza memoria, drogati da un polline.",
+            "On Ravnica a series of murders strikes the guild leaders. The Agency, with detective **Alquist Proft** and Kaya, discovers that the killers acted without memory, drugged by a pollen.",
+          ],
+          [
+            "Dietro tutto c'è la driade **Oba**, che vuole punire chi ha abbandonato Ravnica durante l'invasione. Kaya la ferma.",
+            "Behind it all is the dryad **Oba**, who wants to punish those who failed Ravnica during the invasion. Kaya stops her.",
+          ],
+        ],
+        sets: ["mkm"],
+      },
+      {
+        id: "presagi-3",
+        title: ["Il colpo di Thunder Junction", "The Thunder Junction heist"],
+        text: [
+          [
+            "Thunder Junction è un piano di frontiera raggiungibile dai Sentieri, pieno di fuorilegge. Oko mette insieme una banda, con Vraska e un misterioso «Ashiok», per svaligiare la cassaforte di un potente criminale.",
+            "Thunder Junction is a frontier plane reached through the Omenpaths, full of outlaws. Oko gathers a crew, with Vraska and a mysterious \"Ashiok\", to rob the vault of a powerful criminal.",
+          ],
+          [
+            "Il colpo riesce tra mille tradimenti. **Kellan**, il figlio di Oko, sconfigge il cacciatore di taglie Akul, e «Ashiok» si rivela essere Jace.",
+            "The heist succeeds amid countless betrayals. **Kellan**, Oko's son, defeats the bounty hunter Akul, and \"Ashiok\" turns out to be Jace.",
+          ],
+        ],
+        sets: ["otj", "big"],
+      },
+      {
+        id: "presagi-4",
+        title: ["Bloomburrow", "Bloomburrow"],
+        text: [
+          [
+            "Su Bloomburrow vivono animaletti parlanti, minacciati da enormi **Bestie della Calamità**. Un rospo ambizioso fa rubare l'uovo della civetta Maha, e la topolina **Mabel** parte con i suoi amici, e con Ral, per riportarlo indietro.",
+            "Bloomburrow is home to talking little animals, threatened by huge **Calamity Beasts**. An ambitious toad has the egg of Maha the owl stolen, and the mouse **Mabel** sets off with her friends, and with Ral, to bring it back.",
+          ],
+        ],
+        sets: ["blb"],
+      },
+      {
+        id: "presagi-5",
+        title: ["La casa degli orrori", "The house of horrors"],
+        text: [
+          [
+            "Duskmourn è un piano che è una casa infinita, governata dal demone **Valgavoth** che si nutre di paura. Kaito e i suoi entrano per salvare Nashi, attirato da una porta con la voce di sua madre Tamiyo.",
+            "Duskmourn is a plane that is an endless house, ruled by the demon **Valgavoth**, who feeds on fear. Kaito and his allies go in to save Nashi, lured by a door speaking with his mother Tamiyo's voice.",
+          ],
+          [
+            "Kaito ferisce Valgavoth, che però fugge. Jace tradisce il gruppo, e la casa potrebbe allargarsi ad altri mondi.",
+            "Kaito wounds Valgavoth, who escapes. Jace betrays the group, and the house may spread to other worlds.",
+          ],
+        ],
+        sets: ["dsk"],
+      },
+      {
+        id: "presagi-6",
+        title: ["Il Gran Premio di Ghirapur", "The Ghirapur Grand Prix"],
+        text: [
+          [
+            "Da Ghirapur, su Avishkar, parte una corsa che attraversa Amonkhet e Muraganda: il premio è l'**Aetherspark**. Jace manipola alcuni piloti e mette fuori gioco Chandra, ma la vittoria va a Zahur di Amonkhet.",
+            "From Ghirapur, on Avishkar, a race sets off across Amonkhet and Muraganda: the prize is the **Aetherspark**. Jace controls some racers and knocks Chandra out, but victory goes to Zahur of Amonkhet.",
+          ],
+        ],
+        sets: ["dft"],
+      },
+    ],
+  },
+  {
+    id: "frattura",
+    title: ["La frattura della realtà", "Reality Fracture"],
+    sub: ["Il piano segreto di Jace", "Jace's secret plan"],
+    years: ["Edizioni 2025-2026", "Sets 2025-2026"],
+    art: { set: "fra", num: "43" },
+    planes: ["edge", "lorwyn", "strixhaven", "innistrad"],
+    walkers: ["jace", "oko", "ajani", "liliana", "vraska", "chandra"],
+    chapters: [
+      {
+        id: "frattura-1",
+        title: ["Ai confini dell'eternità", "The edge of eternity"],
+        text: [
+          [
+            "Nel sistema di **Sothera**, ai confini del Multiverso, un sole sta collassando. Tezzeret cerca la **Pietra della Fine**, un oggetto di enorme potere, ma alla fine una figura misteriosa la porta via.",
+            "In the **Sothera** system, at the edge of the Multiverse, a sun is collapsing. Tezzeret hunts for the **Endstone**, an object of enormous power, but in the end someone mysterious takes it.",
+          ],
+        ],
+        sets: ["eoe"],
+      },
+      {
+        id: "frattura-2",
+        title: ["L'eclissi di Lorwyn", "Lorwyn's eclipse"],
+        text: [
+          [
+            "Su Lorwyn giorno e notte durano secoli. Oko attira degli studenti di Strixhaven attraverso un Sentiero e la notte arriva troppo presto; Ajani, mandato da Liliana, li aiuta. Alla fine il sole e la notte si incontrano e l'equilibrio torna.",
+            "On Lorwyn day and night last for centuries. Oko lures some Strixhaven students through an Omenpath and night falls too soon; Ajani, sent by Liliana, helps them. In the end sun and night meet and balance returns.",
+          ],
+        ],
+        sets: ["ecl"],
+      },
+      {
+        id: "frattura-3",
+        title: ["I segreti di Strixhaven", "Secrets of Strixhaven"],
+        text: [
+          [
+            "Nella scuola di magia gli spiriti degli archaic si comportano in modo strano: il futuro di Arcavios è in pericolo. La studentessa **Tam** finisce nelle mani di un uomo vestito di bianco: è Jace.",
+            "At the school of magic the archaic spirits are behaving strangely: Arcavios's future is in danger. The student **Tam** ends up with a man dressed in white: it is Jace.",
+          ],
+        ],
+        sets: ["sos"],
+      },
+      {
+        id: "frattura-4",
+        title: ["La frattura", "The fracture"],
+        text: [
+          [
+            "Jace, ora **il Teorico**, vuole fondere il Multiverso con l'Echoverso, un mondo creato da lui. Vraska, Ajani, Chandra, Garruk e Liliana lo fermano, e Jace muore tra le braccia di Vraska.",
+            "Jace, now **the Theorist**, wants to merge the Multiverse with the Echoverse, a world of his own making. Vraska, Ajani, Chandra, Garruk and Liliana stop him, and Jace dies in Vraska's arms.",
+          ],
+          [
+            "Il suo spirito dona una scintilla a Tam, che chiama **Emrakul** dalla luna di Innistrad per divorare l'Echoverso.",
+            "His spirit gives a spark to Tam, who calls **Emrakul** from Innistrad's moon to devour the Echoverse.",
+          ],
+        ],
+        sets: ["fra"],
       },
     ],
   },

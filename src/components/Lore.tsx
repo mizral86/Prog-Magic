@@ -202,7 +202,7 @@ type View =
   | { k: "saga"; id: string; ch?: number }
   | { k: "set"; code: string; back: View };
 
-/** "plane:ravnica", "walker:chandra", "saga:scintilla:2", "time". */
+/** "plane:ravnica", "walker:chandra", "saga:scintilla:2", "time", "home". */
 export function parseLoreStart(s: string | null | undefined): View | null {
   if (!s) return null;
   const [k, id, ch] = s.split("#")[0].split(":");
@@ -210,6 +210,7 @@ export function parseLoreStart(s: string | null | undefined): View | null {
   if (k === "walker" && walkerById(id)) return { k, id };
   if (k === "saga" && sagaById(id)) return { k, id, ch: ch != null && ch !== "" ? Number(ch) : undefined };
   if (k === "time") return { k };
+  if (k === "home") return { k };
   return null;
 }
 

@@ -1,10 +1,30 @@
 // Scheda carta > "Dalla storia": piano dell'edizione, planeswalker raffigurato
 // e capitolo della saga, con i link alle pagine di Gioca > Impara > Storia.
 
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { getLang } from "../i18n";
-import { chapterForSet, planeForSet, T, walkerForType } from "../lore/data";
+import type { T } from "../lore/data";
 import { CardInfo } from "../types";
+
+// I testi della Storia sono tanti: si caricano solo quando si apre una scheda
+// carta, così non pesano sull'avvio dell'app.
+type LoreData = typeof import("../lore/data");
+let loreData: LoreData | null = null;
+let loreLoad: Promise<LoreData> | null = null;
+function useLoreData(): LoreData | null {
+  const [data, setData] = useState(loreData);
+  useEffect(() => {
+    if (data) return;
+    let alive = true;
+    loreLoad ??= import("../lore/data").then((m) => (loreData = m));
+    loreLoad.then((m) => alive && setData(m)).catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [data]);
+  return data;
+}
 
 const EN = getLang() === "en";
 const L = (t: T) => (EN ? t[1] : t[0]);
@@ -12,9 +32,10 @@ const ui = (it: string, en: string) => (EN ? en : it);
 
 export function CardLore({ card, onClose }: { card: CardInfo; onClose: () => void }) {
   const navigate = useNavigate();
-  const plane = planeForSet(card.setCode);
-  const walker = walkerForType(card.typeLine);
-  const ch = chapterForSet(card.setCode);
+  const lore = useLoreData();
+  const plane = lore?.planeForSet(card.setCode);
+  const walker = lore?.walkerForType(card.typeLine);
+  const ch = lore?.chapterForSet(card.setCode);
   if (!plane && !walker && !ch && !card.flavorText) return null;
   const open = (target: string) => {
     onClose();

@@ -2,6 +2,8 @@
 
 import FanNotice from "../components/FanNotice";
 import { FormEvent, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { tr } from "../i18n";
 import { ManaCost } from "../components/ManaSymbol";
 import { searchCards, SortOrder } from "../scryfall";
 import { CardInfo } from "../types";
@@ -9,6 +11,32 @@ import { formatPrice } from "../prices";
 import { CardDetail } from "../components/CardDetail";
 import { AdvancedFilters, buildQuery, emptyFilters, Filters, SORTS } from "../components/AdvancedFilters";
 
+
+/** Invito alla Storia del Multiverso sotto la ricerca, finché non si cerca niente. */
+function LoreTeaser() {
+  const navigate = useNavigate();
+  const open = (target: string) => navigate(`/gioca?storia=${encodeURIComponent(target)}`);
+  return (
+    <div className="lore-teaser">
+      <button type="button" className="card-lore-link wide" onClick={() => open("home")}>
+        <span className="card-lore-ico">🌌</span>
+        <span>
+          <b>{tr("La storia del Multiverso", "The story of the Multiverse")}</b>
+          <span className="muted small">
+            {tr("Piani, planeswalker e saghe dietro le tue carte", "Planes, planeswalkers and sagas behind your cards")}
+          </span>
+        </span>
+      </button>
+      <button type="button" className="card-lore-link wide" onClick={() => open("saga:frattura")}>
+        <span className="card-lore-ico">✦</span>
+        <span>
+          <b>{tr("Ultimo capitolo: La frattura della realtà", "Latest chapter: Reality Fracture")}</b>
+          <span className="muted small">{tr("Il piano segreto di Jace (2026)", "Jace's secret plan (2026)")}</span>
+        </span>
+      </button>
+    </div>
+  );
+}
 
 export default function SearchPage() {
   const [query, setQuery] = useState("");
@@ -107,6 +135,8 @@ export default function SearchPage() {
           </select>
         </label>
       </div>
+
+      {results === null && !loading && !advanced && <LoreTeaser />}
 
       {advanced && (
         <AdvancedFilters filters={filters} setFilters={setFilters} composed={composed} />
