@@ -447,7 +447,6 @@ Nome del nuovo mazzo ⇒ New deck name
 Mazzo non trovato. ⇒ Deck not found.
 Tutti i mazzi ⇒ All decks
 · side {0} ⇒ · side {0}
-Cambia immagine del mazzo ⇒ Change deck image
 Carte ⇒ Cards
 Statistiche ⇒ Stats
 per tipo ⇒ by type
@@ -517,7 +516,7 @@ carte senza prezzo. ⇒ cards without price.
 Ti mancano ⇒ You're missing
 ♡ Metti le mancanti in wishlist ⇒ ♡ Put missing cards in wishlist
 Nome del mazzo ⇒ Deck name
-🖼 Cambia immagine ⇒ 🖼 Change image
+🖼 Scegli copertina… ⇒ 🖼 Choose cover…
 Legalità · ⇒ Legality ·
 ✓ Nessun problema rilevato ⇒ ✓ No issues found
 Strumenti ⇒ Tools
