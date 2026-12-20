@@ -4110,18 +4110,6 @@ label.primary-file {
   font-size: 18px;
   cursor: pointer;
 }
-.deck-head-cover {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.45);
-  background: rgba(0, 0, 0, 0.45);
-  color: #fff;
-  border-radius: 999px;
-  padding: 5px 11px;
-  font-size: 12px;
-  cursor: pointer;
-}
 .deck-head-main {
   flex: 1;
   min-width: 0;
@@ -4555,13 +4543,6 @@ label.primary-file {
 .dk-tags .dl-own-btn {
   padding: 1px 6px;
   font-size: 11px;
-}
-.deck-head-cover {
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  border-radius: 50%;
-  font-size: 16px;
 }
 .powned {
   font-size: 11px;
@@ -10551,7 +10532,7 @@ button.primary.sim-go:disabled {
 .art-credit::first-letter {
   text-transform: uppercase;
 }
-.deck-head-art { top: 14px; right: 54px; max-width: calc(100% - 112px); }
+.deck-head-art { top: 16px; right: 10px; max-width: calc(100% - 66px); }
 .meta-banner-wrap { position: relative; }
 .meta-banner-art { right: 10px; bottom: 22px; }
 .art-tag.art-tag--inline { position: static; display: block; background: none; padding: 0; margin-top: 2px; color: var(--muted); text-shadow: none; max-width: 100%; }

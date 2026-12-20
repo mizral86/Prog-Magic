@@ -239,15 +239,6 @@ export function DeckEditor({ deckId, onBack }: { deckId: string; onBack: () => v
           </div>
         </div>
         <span className="deck-head-price">{formatMoney(stats.totalPriceEur, "EUR")}</span>
-        <button
-          type="button"
-          className="deck-head-cover"
-          onClick={() => setCoverOpen(true)}
-          aria-label="Cambia immagine del mazzo"
-          title="Cambia immagine del mazzo"
-        >
-          🖼
-        </button>
         <ArtTag src={cover} className="deck-head-art" />
       </header>
 

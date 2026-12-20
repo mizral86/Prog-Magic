@@ -159,7 +159,7 @@ export function DeckInfoTab({
             ))}
           </select>
           <button type="button" className="ghost" onClick={onCover}>
-            🖼 Cambia immagine
+            🖼 Scegli copertina…
           </button>
         </div>
       </div>
