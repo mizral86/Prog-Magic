@@ -37,6 +37,7 @@ import {
   Move,
   pickReplacements,
   ROLE_LABEL,
+  RULES_DATE,
   safeForTarget,
   usageNote,
   weakestCards,
@@ -269,6 +270,12 @@ function Verdict({ r, loaded }: { r: BracketResult; loaded: Loaded }) {
           </div>
         ))}
       </div>
+      <p className="br-foot br-date">
+        {tr(
+          `Calcolato con le regole Wizards del ${RULES_DATE[0]} (i Bracket sono ancora in beta: se Wizards li cambia, il risultato può cambiare).`,
+          `Based on the Wizards rules of ${RULES_DATE[1]} (Brackets are still in beta: if Wizards changes them, the result may change).`,
+        )}
+      </p>
       {r.n === 2 && (
         <p className="br-foot">
           {tr(

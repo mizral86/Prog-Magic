@@ -96,4 +96,18 @@ export default defineConfig({
   worker: {
     format: "es",
   },
+  build: {
+    rollupOptions: {
+      output: {
+        // Librerie in file separati: cambiano di rado, quindi dopo un
+        // aggiornamento dell'app il telefono riscarica solo il codice nostro.
+        manualChunks(id) {
+          if (!id.includes("node_modules")) return undefined;
+          if (/[\\/]node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/.test(id)) return "vendor-react";
+          if (/[\\/]node_modules[\\/](@supabase|iceberg-js|tslib)[\\/]/.test(id)) return "vendor-supabase";
+          return undefined;
+        },
+      },
+    },
+  },
 });

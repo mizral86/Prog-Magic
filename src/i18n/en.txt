@@ -1027,16 +1027,9 @@ Il mazzo selezionato non ha carte nel main. ⇒ The selected deck has no cards i
 Troppe poche carte risolte per giocare (controlla i nomi). ⇒ Too few cards resolved to play (check the names).
 Per sfidare un amico devi aver fatto l'accesso. ⇒ You need to be signed in to challenge a friend.
 Tavolo ⇒ Table
-= solitario libero senza regole: trascini le carte dalla mano al campo, tappi, peschi; ⇒ = free solo play with no rules: drag cards from hand to battlefield, tap, draw;
 Automatico ⇒ Automatic
-= guardi la partita giocata dall'euristica; ⇒ = watch the game played by the heuristic;
 Segnapunti ⇒ Life counter
-= punti vita e segnalini per giocare dal vivo con gli amici, un solo telefono al centro del tavolo. ⇒ = life totals and counters to play in person with friends, one phone in the middle of the table.
-= punti vita e segnalini per giocare dal vivo con gli amici, un solo telefono al centro del tavolo; ⇒ = life totals and counters to play in person with friends, one phone in the middle of the table;
 Impara ⇒ Learn
-= le regole di Magic in brevi lezioni con esempi e quiz. ⇒ = the rules of Magic in short lessons with examples and quizzes.
-= le regole di Magic in brevi lezioni con esempi e quiz; ⇒ = the rules of Magic in short lessons with examples and quizzes;
-= le regole di Magic in brevi lezioni con esempi e quiz, e la storia del Multiverso; ⇒ = the rules of Magic in short lessons with examples and quizzes, and the story of the Multiverse;
 🎓 Impara ⇒ 🎓 Learn
 🃏 Tavolo ⇒ 🃏 Table
 👁 Automatico ⇒ 👁 Automatic
@@ -1671,7 +1664,6 @@ Retro ⇒ Back
 
 // ── Gioca > Limited (sealed e draft) ──
 Limited ⇒ Limited
-= sealed e draft con buste virtuali, poi il mazzo da 40; ⇒ = sealed and draft with virtual packs, then the 40-card deck;
 Apri buste virtuali con le rarità come nelle buste vere, poi costruisci un mazzo da 40 carte. ⇒ Open virtual packs with the same rarities as real packs, then build a 40-card deck.
 Draft in corso ⇒ Draft in progress
 Abbandona ⇒ Abandon
@@ -1720,7 +1712,6 @@ Apri Limited ⇒ Open Limited
 
 // ── Gioca > Eventi ──
 Eventi ⇒ Events
-= tornei dal vivo vicino a te (RCQ, Fanfinity, Paupergeddon). ⇒ = live tournaments near you (RCQ, Fanfinity, Paupergeddon).
 Grandi tornei di Magic dal vivo: Regional Championship, Magic Spotlight e CommandFest di Fanfinity in tutta Europa e il Paupergeddon. Per gli RCQ nei negozi vicini c'è il riquadro qui sotto. ⇒ Big live Magic tournaments: Fanfinity's Regional Championships, Magic Spotlights and CommandFests all over Europe, plus Paupergeddon. For RCQs in stores near you, see the box below.
 Dove sei ⇒ Where you are
 Cerco la posizione… ⇒ Finding your location…

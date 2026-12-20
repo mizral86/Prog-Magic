@@ -2,6 +2,7 @@
 // goldfish) con la visualizzazione del tavolo. Riusa il motore di simulazione
 // giocando UNA partita riproducibile (seed) e mostrandone lo stato passo-passo.
 
+import { tr } from "../i18n";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useDecks } from "../decks";
@@ -103,6 +104,17 @@ function attackPower(
   }
   return p;
 }
+
+// Una riga sola sotto le schede: spiega solo la modalità aperta (prima un
+// paragrafo con tutte le modalità occupava un terzo dello schermo a 360px).
+const MODE_HINT: Record<string, [string, string]> = {
+  interactive: ["Solitario libero senza regole: trascini, tappi, peschi.", "Free solo play with no rules: drag, tap, draw."],
+  auto: ["Guardi la partita giocata dall'app, turno per turno.", "Watch the app play the game, turn by turn."],
+  life: ["Punti vita e segnalini per giocare dal vivo, un telefono al centro del tavolo.", "Life totals and counters for live games, one phone in the middle of the table."],
+  limited: ["Sealed e draft con buste virtuali, poi il mazzo da 40.", "Sealed and draft with virtual packs, then the 40-card deck."],
+  learn: ["Le regole in brevi lezioni con quiz, e la storia del Multiverso.", "The rules in short lessons with quizzes, and the story of the Multiverse."],
+  events: ["Tornei dal vivo vicino a te.", "Live tournaments near you."],
+};
 
 export default function PlayPage() {
   const { decks } = useDecks();
@@ -341,16 +353,6 @@ export default function PlayPage() {
   return (
     <div className="page">
       <h1 className="page-title">Gioca</h1>
-      <p className="muted small" style={{ marginTop: -6 }}>
-        <strong>Tavolo</strong> = solitario libero senza regole: trascini le
-        carte dalla mano al campo, tappi, peschi;{" "}
-        <strong>Automatico</strong> = guardi la partita giocata dall'euristica;{" "}
-        <strong>Segnapunti</strong> = punti vita e segnalini per giocare dal
-        vivo con gli amici, un solo telefono al centro del tavolo;{" "}
-        <strong>Limited</strong> = sealed e draft con buste virtuali, poi il mazzo da 40;{" "}
-        <strong>Impara</strong> = le regole di Magic in brevi lezioni con esempi e quiz, e la storia del Multiverso;{" "}
-        <strong>Eventi</strong> = tornei dal vivo vicino a te (RCQ, Fanfinity, Paupergeddon).
-      </p>
 
       <div className="segmented play-modes" style={{ marginBottom: 10 }}>
         <button
@@ -396,6 +398,7 @@ export default function PlayPage() {
           <span className="pm-label">Eventi</span>
         </button>
       </div>
+      <p className="muted small play-mode-hint">{tr(...MODE_HINT[mode])}</p>
 
       {mode === "life" && <LifeSetup />}
       {mode === "learn" && <Learn start={learnStart} loreStart={loreStart} />}
