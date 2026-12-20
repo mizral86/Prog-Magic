@@ -10,6 +10,7 @@ import { cardById, cardByFuzzyName, getPrintings } from "../scryfall";
 import { bestPrice, formatMoney, formatPrice } from "../prices";
 import { findSimilar, SimilarResult } from "../similar";
 import { ManaCost } from "./ManaSymbol";
+import { IconCover } from "./PlayModeIcons";
 import { CardDetail } from "./CardDetail";
 import { faceSrc, FlipButton, flipClass, useCardFaces } from "./CardFaces";
 
@@ -305,11 +306,11 @@ export function DeckCardSheet({
               <div className="collect-actions">
                 <button
                   type="button"
-                  className={`ghost${isCover ? " active" : ""}`}
+                  className={`ghost icon-btn-txt${isCover ? " active" : ""}`}
                   disabled={!art}
                   onClick={() => decks.setCover(deckId, isCover ? undefined : art)}
                 >
-                  {isCover ? "★ Copertina del mazzo" : "☆ Usa come copertina"}
+                  <IconCover on={isCover} /> {isCover ? "Copertina del mazzo" : "Usa come copertina"}
                 </button>
                 <button
                   type="button"
