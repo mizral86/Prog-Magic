@@ -10459,6 +10459,7 @@ button.primary.sim-go:disabled {
 .cg-hero { position: relative; overflow: hidden; }
 .cg-art { position: absolute; inset: 0; background-size: cover; background-position: center 25%; opacity: .18; pointer-events: none; }
 .cg-hero > *:not(.cg-art) { position: relative; }
+.cg-art-credit { margin: 6px 0 0; font-size: 11px; }
 .cg-hero-row { display: flex; gap: 12px; align-items: center; }
 .cg-hero-main { flex: 1; min-width: 0; display: grid; gap: 4px; }
 .cg-name { width: 100%; margin: 0; font-weight: 700; }
