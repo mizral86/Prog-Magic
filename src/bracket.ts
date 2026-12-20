@@ -17,6 +17,9 @@ import { Combo, Combo3, EdhrecCommander, FAST_MANA_GC, isHardCombo, key } from "
 import type { CardInfo } from "./types";
 import { tr } from "./i18n";
 
+/** Data dell'aggiornamento Wizards su cui si basano le regole qui sotto. */
+export const RULES_DATE: [string, string] = ["14/12/2026", "12/14/2026"];
+
 export type BracketN = 1 | 2 | 3 | 4 | 5;
 
 export const BRACKETS: { n: BracketN; name: string; turns: string; desc: string }[] = [

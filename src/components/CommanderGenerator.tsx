@@ -8,7 +8,8 @@ import type { SavedDeck } from "../decks";
 import { resolveCards, searchCards } from "../scryfall";
 import type { CardInfo } from "../types";
 import { formatMoney } from "../prices";
-import { analyzeBracket, BracketN, BracketResult, BRACKETS, LIMITS, mainRole } from "../bracket";
+import { analyzeBracket, BracketN, BracketResult, BRACKETS, LIMITS, mainRole, RULES_DATE } from "../bracket";
+import { tr } from "../i18n";
 import { Combo, EdhrecCommander, key, loadCombos, loadEdhrecCommander, loadGameChangers } from "../edh";
 import { BASIC_NAMES, generateDeck, GenResult, themeQueries } from "../commanderGen";
 import { Crest, Thumb } from "./DeckBracketTab";
@@ -258,6 +259,9 @@ export function CommanderGenerator({ onClose, onSaved }: { onClose: () => void; 
             </div>
             <p className="muted small cg-rule">
               {BRACKETS[bracket - 1].desc} {ruleText(bracket)}
+            </p>
+            <p className="muted small cg-rule">
+              {tr(`Regole Wizards del ${RULES_DATE[0]}.`, `Wizards rules of ${RULES_DATE[1]}.`)}
             </p>
           </div>
 

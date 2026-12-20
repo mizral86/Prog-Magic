@@ -10521,3 +10521,6 @@ button.primary.sim-go:disabled {
 .lcp-tips { margin: 10px 0 0; padding-left: 18px; font-size: 12.5px; line-height: 1.4; display: grid; gap: 3px; }
 .lcp-foot { margin: 8px 2px 0; line-height: 1.4; }
 .lcp--compact { margin-bottom: 10px; }
+
+/* Gioca: una riga di spiegazione sotto le schede, solo per la modalità aperta. */
+.play-mode-hint { margin: -4px 2px 10px; }
