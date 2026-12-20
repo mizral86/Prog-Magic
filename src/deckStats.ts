@@ -2,6 +2,7 @@
 
 import { DeckCard, Format, SavedDeck } from "./decks";
 import { CardCategory, Color, TokenRef } from "./types";
+import { tr } from "./i18n";
 
 export interface Bucket {
   label: string;
@@ -440,28 +441,63 @@ export function landCurve(deck: SavedDeck): LandCurve {
   }
 
   const verdict: Verdict = lands >= min && lands <= max ? "good" : "warn";
+  const avgIt = avgCmc.toFixed(2).replace(".", ",");
+  const avgEn = avgCmc.toFixed(2);
   const summary =
     lands < min
-      ? `Poche terre: ${lands}, ne consiglio ~${target} per questa curva (costo medio ${avgCmc.toFixed(2).replace(".", ",")}).`
+      ? tr(
+          `Poche terre: ${lands}, ne consiglio ~${target} per questa curva (costo medio ${avgIt}).`,
+          `Too few lands: ${lands}, I suggest ~${target} for this curve (average cost ${avgEn}).`,
+        )
       : lands > max
-        ? `Troppe terre: ${lands}, ne bastano ~${target} per questa curva (costo medio ${avgCmc.toFixed(2).replace(".", ",")}).`
-        : `Terre giuste: ${lands} per questa curva (consigliate ~${target}, va bene da ${min} a ${max}).`;
+        ? tr(
+            `Troppe terre: ${lands}, ne bastano ~${target} per questa curva (costo medio ${avgIt}).`,
+            `Too many lands: ${lands}, ~${target} are enough for this curve (average cost ${avgEn}).`,
+          )
+        : tr(
+            `Terre giuste: ${lands} per questa curva (consigliate ~${target}, va bene da ${min} a ${max}).`,
+            `Right number of lands: ${lands} for this curve (suggested ~${target}, ${min} to ${max} is fine).`,
+          );
 
   const tips: string[] = [];
   const pct = (x: number) => `${Math.round(x * 100)}%`;
   const topDrop = drops.filter((d) => !d.commander).slice(-1)[0];
   if (topDrop && topDrop.turn >= 4 && topDrop.verdict === "warn")
     tips.push(
-      `Le magie da ${topDrop.turn}${topDrop.turn === turns[turns.length - 1] ? " o più" : ""} arrivano in curva solo nel ${pct(topDrop.play)} delle partite: aggiungi terre o acceleratori, oppure abbassa la curva.`,
+      tr(
+        `Le magie da ${topDrop.turn}${topDrop.turn === turns[turns.length - 1] ? " o più" : ""} arrivano in curva solo nel ${pct(topDrop.play)} delle partite: aggiungi terre o acceleratori, oppure abbassa la curva.`,
+        `Spells costing ${topDrop.turn}${topDrop.turn === turns[turns.length - 1] ? " or more" : ""} are on curve in only ${pct(topDrop.play)} of games: add lands or ramp, or lower the curve.`,
+      ),
     );
   if (lands > max && costs.filter((c) => c <= 2).length >= spellCount * 0.5)
-    tips.push("Curva bassa: con meno terre peschi più magie nei turni avanzati (rischio di \"flood\").");
+    tips.push(
+      tr(
+        "Curva bassa: con meno terre peschi più magie nei turni avanzati (rischio di \"flood\").",
+        "Low curve: with fewer lands you draw more spells in the late game (less \"flood\").",
+      ),
+    );
   if (heavy >= Math.max(4, spellCount * 0.2) && cheap < 4 && !commander)
-    tips.push(`${heavy} magie da 5 o più con pochi acceleratori: valuta qualche ramp o pescata economica.`);
+    tips.push(
+      tr(
+        `${heavy} magie da 5 o più con pochi acceleratori: valuta qualche ramp o pescata economica.`,
+        `${heavy} spells costing 5 or more with little acceleration: consider some ramp or cheap card draw.`,
+      ),
+    );
   const rocks = spells.filter((c) => (c.producedMana?.length ?? 0) > 0 && c.cmc <= 3).reduce((s, c) => s + c.qty, 0);
   if (commander && rocks < 6)
-    tips.push(`In Commander di solito si giocano 8-12 ramp: hai ${rocks} mana rock/creature che danno mana fino a costo 3 (più le magie che cercano terre).`);
-  if (cheap > 0) tips.push(`${cheap} magie economiche di pesca/mana contano come mezza terra nella formula.`);
+    tips.push(
+      tr(
+        `In Commander di solito si giocano 8-12 ramp: hai ${rocks} mana rock/creature che danno mana fino a costo 3 (più le magie che cercano terre).`,
+        `Commander decks usually run 8-12 ramp pieces: you have ${rocks} mana rocks/creatures costing up to 3 (plus spells that fetch lands).`,
+      ),
+    );
+  if (cheap > 0)
+    tips.push(
+      tr(
+        `${cheap} magie economiche di pesca/mana contano come mezza terra nella formula.`,
+        `${cheap} cheap draw/mana spells count as half a land in the formula.`,
+      ),
+    );
 
   return { empty, lands, target, min, max, verdict, summary, avgCmc, top, buckets, drops, cheap, heavy, library, tips };
 }

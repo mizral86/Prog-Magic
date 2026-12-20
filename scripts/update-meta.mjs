@@ -48,6 +48,11 @@ const MU_DAYS = 30; // finestra per vittorie e scontri (servono più partite)
 const TOP = 8; // archetipi mostrati per formato
 const MIN_DECKS = 30; // sotto questa soglia il formato non viene toccato
 
+/** Nome del giocatore da mostrare: senza il codice "#abc123" degli account Melee. */
+function showName(p) {
+  return String(p ?? "").replace(/#[A-Za-z0-9]{3,12}$/, "");
+}
+
 /** Formato dell'app → cartella in MTGOFormatData, giorni considerati. */
 const FORMATS = {
   standard: { dir: "Standard", label: "Standard", days: 14 },
@@ -367,7 +372,7 @@ function buildFormat(key, tournaments, today, banned) {
       return {
         name,
         share: pct(list.length / total),
-        source: `${best.deck.Player}, ${best.t.info.Name ?? "torneo"}, ${itDate(best.t.date)}, ${resultLabel(best.deck, best.t)}`,
+        source: `${showName(best.deck.Player)}, ${best.t.info.Name ?? "torneo"}, ${itDate(best.t.date)}, ${resultLabel(best.deck, best.t)}`,
         deck: deckText(best.deck),
       };
     });
@@ -507,7 +512,7 @@ function buildDetails(key, tournaments, today, banned) {
       })
       .slice(0, 5)
       .map((e) => ({
-        player: e.deck.Player,
+        player: showName(e.deck.Player),
         event: e.t.info.Name ?? "Torneo",
         date: e.t.date,
         result: resultLabel(e.deck, e.t),

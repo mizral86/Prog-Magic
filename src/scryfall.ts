@@ -485,13 +485,16 @@ function nameScore(name: string, q: string): number {
   return 0;
 }
 
-function relevance(c: ScryCard, q: string): number {
+export function relevance(c: Pick<ScryCard, "name" | "printed_name">, q: string): number {
   const names = [c.name, c.printed_name ?? ""];
-  // Le carte bifronte hanno il nome "A // B": contano anche le singole facce.
-  for (const full of [c.name, c.printed_name ?? ""]) {
-    if (full.includes("//")) names.push(...full.split("//"));
+  const faces: string[] = [];
+  // Le carte bifronte hanno il nome "A // B": contano anche le singole facce,
+  // ma un poco meno del nome intero: "Lightning Bolt" viene prima di
+  // "Emeritus of Conflict // Lightning Bolt".
+  for (const full of names) {
+    if (full.includes("//")) faces.push(...full.split("//"));
   }
-  return Math.max(...names.map((n) => nameScore(n, q)));
+  return Math.max(...names.map((n) => nameScore(n, q)), ...faces.map((n) => nameScore(n, q) - 1));
 }
 
 // Ricerca carte per query (nome o sintassi Scryfall). Prima pagina di risultati.
