@@ -38,7 +38,7 @@ export const DEFAULT_EXPORT: ExportOptions = {
   tokens: false,
 };
 
-const TYPE_ORDER: CardCategory[] = [
+export const TYPE_ORDER: CardCategory[] = [
   "creature",
   "planeswalker",
   "instant",
@@ -50,7 +50,7 @@ const TYPE_ORDER: CardCategory[] = [
   "other",
 ];
 
-function typeLabel(t: CardCategory): string {
+export function typeLabel(t: CardCategory): string {
   const L: Record<CardCategory, [string, string]> = {
     creature: ["Creature", "Creatures"],
     planeswalker: ["Planeswalker", "Planeswalkers"],
@@ -65,7 +65,7 @@ function typeLabel(t: CardCategory): string {
   return tr(...L[t]);
 }
 
-function primaryType(c: DeckCard): CardCategory {
+export function primaryType(c: DeckCard): CardCategory {
   for (const t of TYPE_ORDER) if (c.categories.includes(t)) return t;
   return "other";
 }
@@ -132,7 +132,7 @@ function sortLines(lines: Line[], o: ExportOptions): Line[] {
   });
 }
 
-function costGroup(c: DeckCard): string {
+export function costGroup(c: DeckCard): string {
   if (c.isLand) return tr("Terre", "Lands");
   const n = Math.floor(c.cmc);
   if (n <= 1) return tr("Costo 0-1", "Cost 0-1");
@@ -140,7 +140,7 @@ function costGroup(c: DeckCard): string {
   return tr(`Costo ${n}`, `Cost ${n}`);
 }
 
-function costRank(c: DeckCard): number {
+export function costRank(c: DeckCard): number {
   return c.isLand ? 99 : Math.min(6, Math.max(1, Math.floor(c.cmc)));
 }
 

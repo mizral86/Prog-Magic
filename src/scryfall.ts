@@ -71,6 +71,7 @@ interface ScryCard {
     eur_foil?: string | null;
     usd?: string | null;
     usd_foil?: string | null;
+    tix?: string | null;
   };
 }
 
@@ -323,6 +324,7 @@ export function toCardInfo(card: ScryCard): CardInfo {
       eurFoil: num(card.prices?.eur_foil),
       usd: num(card.prices?.usd),
       usdFoil: num(card.prices?.usd_foil),
+      tix: num(card.prices?.tix),
     },
   };
 }

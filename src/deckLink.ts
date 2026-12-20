@@ -19,6 +19,8 @@ export interface LinkDeck {
   name: string;
   format: Format;
   cards: LinkCard[];
+  /** Ultima modifica del mazzo (ms), se presente nel link. */
+  updatedAt?: number;
 }
 
 const BOARDS: Board[] = ["main", "side", "maybe"];
@@ -29,6 +31,7 @@ export function deckToLinkData(deck: SavedDeck): LinkDeck {
   return {
     name: deck.name,
     format: deck.format,
+    updatedAt: deck.updatedAt,
     cards: deck.cards.map((c) => ({
       qty: c.qty,
       board: c.board,
@@ -67,7 +70,7 @@ export async function encodeDeckLink(d: LinkDeck): Promise<string> {
     c.set ? c.number ?? "" : "",
     c.commander ? 1 : 0,
   ]);
-  const json = JSON.stringify({ v: 1, n: d.name, f: d.format, c: rows });
+  const json = JSON.stringify({ v: 1, n: d.name, f: d.format, t: d.updatedAt ? Math.round(d.updatedAt / 86400000) : undefined, c: rows });
   const packed = await pipe(new TextEncoder().encode(json), new CompressionStream("deflate-raw"));
   return toBase64Url(packed);
 }
@@ -76,11 +79,12 @@ export async function encodeDeckLink(d: LinkDeck): Promise<string> {
 export async function decodeDeckLink(code: string): Promise<LinkDeck | null> {
   try {
     const raw = await pipe(fromBase64Url(code), new DecompressionStream("deflate-raw"));
-    const o = JSON.parse(new TextDecoder().decode(raw)) as { v: number; n: string; f: Format; c: Row[] };
+    const o = JSON.parse(new TextDecoder().decode(raw)) as { v: number; n: string; f: Format; t?: number; c: Row[] };
     if (o.v !== 1 || !Array.isArray(o.c)) return null;
     return {
       name: String(o.n || "Mazzo"),
       format: o.f,
+      updatedAt: typeof o.t === "number" ? o.t * 86400000 : undefined,
       cards: o.c
         .filter((r) => Array.isArray(r) && r[0] > 0)
         .map(([qty, b, a, num, cmd]) => ({
