@@ -180,3 +180,25 @@ export function IconDraftFriends() {
     </LimSvg>
   );
 }
+
+/** Cerca › Carte: carta con lente (icone "Simbolo d'espansione"). */
+export function IconSearchCards() {
+  return (
+    <Svg>
+      <rect className="st-cover" x="4" y="3" width="11" height="16" rx="1.6" />
+      <path d="M7 7h5M7 10h3" />
+      <circle className="st-cover" cx="15.5" cy="15.5" r="3.6" />
+      <path d="M18.2 18.2L21 21" />
+    </Svg>
+  );
+}
+
+/** Cerca › Set: stemma a scudo con gemma, come un simbolo d'espansione. */
+export function IconSearchSets() {
+  return (
+    <Svg>
+      <path d="M12 2.8l7.5 3v6c0 4.6-3.2 8-7.5 9.4C7.7 19.8 4.5 16.4 4.5 11.8v-6z" />
+      <path d="M12 7.5l3 4-3 4-3-4z" />
+    </Svg>
+  );
+}

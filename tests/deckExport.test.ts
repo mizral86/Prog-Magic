@@ -56,3 +56,9 @@ test("link: codifica e decodifica il mazzo", async () => {
   assert.equal(back?.cards[1].name, "Goblin Guide");
   assert.equal(await decodeDeckLink("rotto!!"), null);
 });
+
+test("link: porta il giorno dell'ultima modifica", async () => {
+  const day = Date.UTC(2026, 11, 20);
+  const back = await decodeDeckLink(await encodeDeckLink({ ...deckToLinkData(d), updatedAt: day + 3600000 }));
+  assert.equal(back?.updatedAt, day);
+});

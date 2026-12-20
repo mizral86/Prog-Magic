@@ -97,6 +97,8 @@ export interface CardInfo {
     eurFoil?: number;
     usd?: number;
     usdFoil?: number;
+    /** Prezzo su MTGO in ticket. */
+    tix?: number;
   };
 }
 
