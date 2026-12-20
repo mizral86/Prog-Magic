@@ -554,6 +554,8 @@ export interface SetInfo {
   iconUrl?: string;
   setType?: string;
   digital?: boolean;
+  /** Set principale (es. il set di pedine o Commander punta all'espansione). */
+  parentCode?: string;
 }
 
 const SETS_URL = "https://api.scryfall.com/sets";
@@ -573,6 +575,7 @@ export async function getSets(): Promise<SetInfo[]> {
       icon_svg_uri?: string;
       set_type?: string;
       digital?: boolean;
+      parent_set_code?: string;
     }[];
   };
   return json.data
@@ -584,6 +587,7 @@ export async function getSets(): Promise<SetInfo[]> {
       iconUrl: s.icon_svg_uri,
       setType: s.set_type,
       digital: s.digital,
+      parentCode: s.parent_set_code,
     }))
     .sort((a, b) => (b.released ?? "").localeCompare(a.released ?? ""));
 }

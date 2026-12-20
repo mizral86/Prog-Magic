@@ -523,7 +523,7 @@ Strumenti ⇒ Tools
 ⚔ Simula come Mazzo A ⇒ ⚔ Simulate as Deck A
 ⚔ Simula come Mazzo B ⇒ ⚔ Simulate as Deck B
 Importa lista ⇒ Import list
-Esporta lista ⇒ Export list
+⤴ Esporta / condividi ⇒ ⤴ Export / share
 Importo… ⇒ Importing…
 Sostituisci main e side con questa lista ⇒ Replace main and side with this list
 Eliminare il mazzo "{0}"? ⇒ Delete the deck "{0}"?

@@ -1,8 +1,9 @@
 // Sezione "Cerca": ricerca carte su Scryfall con prezzi, filtri avanzati e dettaglio.
 
 import FanNotice from "../components/FanNotice";
-import { FormEvent, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { FormEvent, lazy, Suspense, useMemo, useState } from "react";
+const SetsBrowser = lazy(() => import("../components/SetsBrowser").then((m) => ({ default: m.SetsBrowser })));
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { tr } from "../i18n";
 import { ManaCost } from "../components/ManaSymbol";
 import { searchCards, SortOrder } from "../scryfall";
@@ -38,7 +39,24 @@ function LoreTeaser() {
   );
 }
 
+/** Schede Carte | Set in cima a Cerca (la scelta sta nell'URL: ?tab=set). */
+function SearchTabs({ tab, onTab }: { tab: "cards" | "sets"; onTab: (t: "cards" | "sets") => void }) {
+  return (
+    <div className="search-tabs" role="tablist">
+      <button type="button" role="tab" aria-selected={tab === "cards"} className={tab === "cards" ? "on" : ""} onClick={() => onTab("cards")}>
+        🃏 {tr("Carte", "Cards")}
+      </button>
+      <button type="button" role="tab" aria-selected={tab === "sets"} className={tab === "sets" ? "on" : ""} onClick={() => onTab("sets")}>
+        📦 Set
+      </button>
+    </div>
+  );
+}
+
 export default function SearchPage() {
+  const [params, setParams] = useSearchParams();
+  const tab = params.get("tab") === "set" ? "sets" : "cards";
+  const setTab = (t: "cards" | "sets") => setParams(t === "sets" ? { tab: "set" } : {});
   const [query, setQuery] = useState("");
   const [advanced, setAdvanced] = useState(false);
   const [filters, setFilters] = useState<Filters>(emptyFilters);
@@ -90,6 +108,18 @@ export default function SearchPage() {
     }
   }
 
+  if (tab === "sets")
+    return (
+      <div className="page">
+        <h1 className="page-title">{tr("Cerca set", "Search sets")}</h1>
+        <SearchTabs tab={tab} onTab={setTab} />
+        <Suspense fallback={<div className="muted small">…</div>}>
+          <SetsBrowser />
+        </Suspense>
+        <FanNotice />
+      </div>
+    );
+
   return (
     <div className="page">
       {results === null && !loading && (
@@ -99,6 +129,7 @@ export default function SearchPage() {
         </div>
       )}
       <h1 className="page-title">Cerca carte</h1>
+      <SearchTabs tab={tab} onTab={setTab} />
       <form className="search-bar" onSubmit={doSearch}>
         <input
           type="search"

@@ -12,6 +12,7 @@ import { ownedByName, useCollection } from "../collection";
 import { useWishlist } from "../wishlist";
 import { setCompareSlot } from "../compareTray";
 import { deckToText, parseAndResolve } from "../deckIO";
+import { DeckExportSheet } from "./DeckExportSheet";
 import { missingCards } from "./DeckParts";
 
 const FORMAT_LABEL: Record<Format, string> = {
@@ -49,7 +50,7 @@ export function DeckInfoTab({
   const [importText, setImportText] = useState("");
   const [importMsg, setImportMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [exportText, setExportText] = useState<string | null>(null);
+  const [exportOpen, setExportOpen] = useState(false);
   const mainEmpty = stats.mainCount === 0;
 
   function missingToWishlist() {
@@ -199,7 +200,6 @@ export function DeckInfoTab({
             className="ghost"
             onClick={() => {
               setImportOpen((v) => !v);
-              setExportText(null);
             }}
           >
             Importa lista
@@ -208,11 +208,11 @@ export function DeckInfoTab({
             type="button"
             className="ghost"
             onClick={() => {
-              setExportText(deckToText(deck));
+              setExportOpen(true);
               setImportOpen(false);
             }}
           >
-            Esporta lista
+            ⤴ Esporta / condividi
           </button>
         </div>
         {importOpen && (
@@ -232,15 +232,7 @@ export function DeckInfoTab({
             </div>
           </div>
         )}
-        {exportText !== null && (
-          <textarea
-            className="deck-input"
-            style={{ marginTop: 8, minHeight: 120 }}
-            readOnly
-            value={exportText}
-            onFocus={(e) => e.currentTarget.select()}
-          />
-        )}
+        {exportOpen && <DeckExportSheet deck={deck} onClose={() => setExportOpen(false)} />}
       </div>
 
       <div className="deck-dates muted small">
