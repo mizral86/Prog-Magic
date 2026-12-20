@@ -3,12 +3,9 @@
 import { FormEvent, useEffect, useState } from "react";
 import { parseDecklist } from "../deckParser";
 import {
-  getSetCards,
-  getSets,
   resolveCards,
   searchCards,
   resolveIdentifiers,
-  SetInfo,
 } from "../scryfall";
 import {
   collectionToCSV,
@@ -19,20 +16,20 @@ import {
 } from "../collectionIO";
 import { CardInfo } from "../types";
 import { useCollection } from "../collection";
-import { useWishlist } from "../wishlist";
 import { formatPrice } from "../prices";
 import { CardDetail } from "./CardDetail";
 import { AdvancedFilters, buildQuery, emptyFilters, Filters } from "./AdvancedFilters";
 import { dayKey } from "../priceHistory";
+import { useNavigate } from "react-router-dom";
 
 const AUTO_KEY = "pm.prices.lastAuto";
 
 export function CollectionTools() {
+  const navigate = useNavigate();
   const collection = useCollection();
   // Con la collezione vuota la ricerca è già aperta: è il primo passo.
   const [searchOpen, setSearchOpen] = useState(() => collection.entries.length === 0);
   const [importOpen, setImportOpen] = useState(false);
-  const [setsOpen, setSetsOpen] = useState(false);
   const [csvOpen, setCsvOpen] = useState(false);
   const [backupOpen, setBackupOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -105,8 +102,8 @@ export function CollectionTools() {
         </button>
         <button
           type="button"
-          className={`ghost${setsOpen ? " active" : ""}`}
-          onClick={() => setSetsOpen((v) => !v)}
+          className="ghost"
+          onClick={() => navigate("/cerca?tab=set&kind=mine")}
         >
           🗂 Sfoglia i set
         </button>
@@ -157,7 +154,6 @@ export function CollectionTools() {
       {csvOpen && <CsvPanel />}
       {backupOpen && <BackupPanel />}
       {importOpen && <ImportPanel />}
-      {setsOpen && <SetBrowser />}
     </div>
   );
 }
@@ -476,226 +472,3 @@ function BackupPanel() {
   );
 }
 
-// --- Browser dei set ---------------------------------------------------------
-
-/** Stampe diverse possedute per codice set (numero da collezionista). */
-function ownedBySet(entries: { setCode?: string; collectorNumber?: string }[]) {
-  const m = new Map<string, Set<string>>();
-  for (const e of entries) {
-    if (!e.setCode) continue;
-    const k = e.setCode.toLowerCase();
-    if (!m.has(k)) m.set(k, new Set());
-    m.get(k)!.add(e.collectorNumber ?? "");
-  }
-  return m;
-}
-
-function SetBrowser() {
-  const collection = useCollection();
-  const owned = ownedBySet(collection.entries);
-  const [onlyMine, setOnlyMine] = useState(false);
-  const [sets, setSets] = useState<SetInfo[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [filter, setFilter] = useState("");
-  const [selected, setSelected] = useState<SetInfo | null>(null);
-
-  useEffect(() => {
-    let alive = true;
-    getSets()
-      .then((s) => alive && setSets(s))
-      .catch((e) => alive && setError(e instanceof Error ? e.message : String(e)));
-    return () => {
-      alive = false;
-    };
-  }, []);
-
-  if (selected) {
-    return <SetCards set={selected} onBack={() => setSelected(null)} />;
-  }
-
-  if (error) {
-    return (
-      <div className="tool-panel">
-        <div className="status-line error">{error}</div>
-      </div>
-    );
-  }
-  if (!sets) {
-    return (
-      <div className="tool-panel">
-        <div className="muted small">Caricamento set…</div>
-      </div>
-    );
-  }
-
-  const q = filter.trim().toLowerCase();
-  const shown = sets.filter(
-    (s) =>
-      (!q || s.name.toLowerCase().includes(q) || s.code.toLowerCase().includes(q)) &&
-      (!onlyMine || owned.has(s.code.toLowerCase())),
-  );
-
-  return (
-    <div className="tool-panel">
-      <input
-        className="deck-name-input"
-        style={{ margin: "0 0 8px" }}
-        value={filter}
-        onChange={(e) => setFilter(e.target.value)}
-        placeholder="Filtra set per nome o codice (es. Ravnica, MH3)…"
-      />
-      <label className="small" style={{ display: "inline-flex", gap: 6, alignItems: "center", margin: "0 0 8px" }}>
-        <input type="checkbox" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} />
-        Solo i set di cui ho carte
-      </label>
-      <div className="set-list">
-        {shown.slice(0, 200).map((s) => (
-          <button
-            key={s.code}
-            type="button"
-            className="set-row"
-            onClick={() => setSelected(s)}
-          >
-            {s.iconUrl ? (
-              <img className="set-icon" src={s.iconUrl} alt="" aria-hidden />
-            ) : (
-              <span className="set-icon" />
-            )}
-            <span className="set-name">{s.name}</span>
-            <span className="muted small set-meta">
-              {s.code.toUpperCase()} · {s.cardCount} carte
-              {s.released ? ` · ${s.released.slice(0, 4)}` : ""}
-            </span>
-            {owned.has(s.code.toLowerCase()) && (
-              <SetProgress have={owned.get(s.code.toLowerCase())!.size} total={s.cardCount} />
-            )}
-          </button>
-        ))}
-        {shown.length === 0 && (
-          <div className="muted small">Nessun set per "{filter}".</div>
-        )}
-      </div>
-      {!q && !onlyMine && sets.length > 200 && (
-        <div className="muted small" style={{ marginTop: 6 }}>
-          Mostrati i 200 set più recenti — usa il filtro per trovarne altri.
-        </div>
-      )}
-    </div>
-  );
-}
-
-function SetProgress({ have, total }: { have: number; total: number }) {
-  const pct = total > 0 ? Math.min(100, Math.round((have / total) * 100)) : 0;
-  return (
-    <span className="set-progress" title={`${have} di ${total} carte`}>
-      <span className="sp-bar">
-        <span style={{ width: `${pct}%` }} />
-      </span>
-      <span className="sp-num">
-        {have}/{total}
-      </span>
-    </span>
-  );
-}
-
-function SetCards({ set, onBack }: { set: SetInfo; onBack: () => void }) {
-  const collection = useCollection();
-  const wishlist = useWishlist();
-  const [show, setShow] = useState<"all" | "missing" | "owned">("all");
-  const [cards, setCards] = useState<CardInfo[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [selected, setSelected] = useState<CardInfo | null>(null);
-
-  useEffect(() => {
-    let alive = true;
-    setCards(null);
-    setError(null);
-    getSetCards(set.code)
-      .then((c) => alive && setCards(c))
-      .catch((e) => alive && setError(e instanceof Error ? e.message : String(e)));
-    return () => {
-      alive = false;
-    };
-  }, [set.code]);
-
-  return (
-    <div className="tool-panel">
-      <div className="row" style={{ gap: 10, alignItems: "center", marginBottom: 8 }}>
-        <button type="button" className="ghost" onClick={onBack}>
-          ← Set
-        </button>
-        {set.iconUrl && <img className="set-icon" src={set.iconUrl} alt="" aria-hidden />}
-        <strong>{set.name}</strong>
-        <span className="muted small">{set.code.toUpperCase()}</span>
-      </div>
-
-      {error && <div className="status-line error">{error}</div>}
-      {!cards && !error && <div className="muted small">Caricamento carte…</div>}
-
-      {cards && (() => {
-        const qtyOf = (c: CardInfo) => {
-          const e = c.scryfallId ? collection.get(c.scryfallId) : undefined;
-          return e ? e.qty + e.foilQty : 0;
-        };
-        const have = cards.filter((c) => qtyOf(c) > 0).length;
-        const missingCards = cards.filter((c) => qtyOf(c) === 0);
-        const list =
-          show === "missing" ? missingCards : show === "owned" ? cards.filter((c) => qtyOf(c) > 0) : cards;
-        return (
-        <>
-          <div className="set-head">
-            <SetProgress have={have} total={cards.length} />
-            <span className="small">
-              Hai <strong>{have}</strong> carte su {cards.length}
-            </span>
-          </div>
-          <div className="row" style={{ gap: 6, margin: "8px 0", flexWrap: "wrap", alignItems: "center" }}>
-            <span className="view-toggle" role="group" aria-label="Mostra">
-              <button type="button" aria-pressed={show === "all"} onClick={() => setShow("all")}>
-                Tutte
-              </button>
-              <button type="button" aria-pressed={show === "missing"} onClick={() => setShow("missing")}>
-                Mancanti
-              </button>
-              <button type="button" aria-pressed={show === "owned"} onClick={() => setShow("owned")}>
-                Possedute
-              </button>
-            </span>
-            {show === "missing" && missingCards.length > 0 && (
-              <button
-                type="button"
-                className="ghost"
-                onClick={() => missingCards.forEach((c) => wishlist.add(c))}
-              >
-                ♡ Tutte le mancanti in wishlist
-              </button>
-            )}
-          </div>
-          <div className="card-grid">
-            {list.map((c) => (
-              <button
-                key={c.scryfallId ?? c.name}
-                type="button"
-                className={`card-cell${qtyOf(c) === 0 ? " not-owned" : ""}`}
-                onClick={() => setSelected(c)}
-              >
-                {qtyOf(c) > 0 && <span className="ct-qty">×{qtyOf(c)}</span>}
-                {c.imageSmallUrl ? (
-                  <img src={c.imageSmallUrl} alt={c.name} loading="lazy" />
-                ) : (
-                  <div className="no-img small">{c.name}</div>
-                )}
-                <span className="card-cell-price">{formatPrice(c)}</span>
-              </button>
-            ))}
-          </div>
-        </>
-        );
-      })()}
-
-      {selected && (
-        <CardDetail card={selected} onClose={() => setSelected(null)} />
-      )}
-    </div>
-  );
-}
