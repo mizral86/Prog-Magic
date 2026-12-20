@@ -522,6 +522,27 @@ body {
   border-radius: 5px;
   flex-shrink: 0;
 }
+.cr-open {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.cr-open img {
+  width: 46px;
+  border-radius: 5px;
+  display: block;
+}
+button.cr-name {
+  display: block;
+  max-width: 100%;
+  font-weight: 600;
+  font-size: 13.5px;
+}
 .cr-main {
   flex: 1;
   min-width: 0;
@@ -10454,7 +10475,10 @@ button.primary.sim-go:disabled {
 @media (min-width: 900px) { .cg-list { grid-template-columns: 1fr 1fr; align-items: start; } }
 .cg-group { margin: 0; }
 .cg-gh { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; margin: 0 0 6px; }
-.cg-row { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-top: 1px solid var(--border); }
+.cg-row { display: flex; align-items: center; gap: 8px; padding: 4px 0; border: 0; border-top: 1px solid var(--border); width: 100%; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.cg-row:active { background: var(--panel-2); }
+.cg-cmd-img { background: none; border: 0; padding: 0; cursor: zoom-in; }
+.cg-cmd-img img { display: block; }
 .cg-row:first-of-type { border-top: none; }
 .cg-row-main { flex: 1; min-width: 0; display: grid; }
 .cg-row-name { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

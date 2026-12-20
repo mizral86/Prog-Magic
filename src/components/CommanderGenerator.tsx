@@ -13,6 +13,7 @@ import { Combo, EdhrecCommander, key, loadCombos, loadEdhrecCommander, loadGameC
 import { BASIC_NAMES, generateDeck, GenResult, themeQueries } from "../commanderGen";
 import { Crest, Thumb } from "./DeckBracketTab";
 import { LandCurvePanel } from "./LandCurvePanel";
+import { CardZoomFor } from "./CardDetail";
 
 interface GenData {
   edhrec: EdhrecCommander | null;
@@ -93,6 +94,7 @@ export function CommanderGenerator({ onClose, onSaved }: { onClose: () => void; 
   const [results, setResults] = useState<CardInfo[]>([]);
   const [searching, setSearching] = useState(false);
   const [cmd, setCmd] = useState<CardInfo | null>(null);
+  const [zoom, setZoom] = useState<CardInfo | null>(null);
   const [bracket, setBracket] = useState<BracketN>(3);
   const [step, setStep] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -188,7 +190,11 @@ export function CommanderGenerator({ onClose, onSaved }: { onClose: () => void; 
             <strong className="cg-h">1 · Comandante</strong>
             {cmd ? (
               <div className="cg-cmd">
-                {cmd.imageSmallUrl && <img src={cmd.imageSmallUrl} alt="" width={60} height={84} />}
+                {cmd.imageSmallUrl && (
+                  <button type="button" className="cg-cmd-img" onClick={() => setZoom(cmd)} aria-label="Ingrandisci il comandante">
+                    <img src={cmd.imageSmallUrl} alt="" width={60} height={84} />
+                  </button>
+                )}
                 <div className="cg-cmd-main">
                   <b>{cmd.printedName ?? cmd.name}</b>
                   <span className="muted small">{cmd.typeLine}</span>
@@ -324,7 +330,7 @@ export function CommanderGenerator({ onClose, onSaved }: { onClose: () => void; 
           <div className="cg-list">
             <section className="panel cg-group">
               <h3 className="cg-gh">👑 Comandante</h3>
-              <Row card={cmd} why="zona di comando" />
+              <Row card={cmd} why="zona di comando" onOpen={setZoom} />
             </section>
             {GROUPS.map((g) => {
               const items = result.picks.filter((p) => groupOf(p.role, p.card) === g.id);
@@ -339,7 +345,7 @@ export function CommanderGenerator({ onClose, onSaved }: { onClose: () => void; 
                     .slice()
                     .sort((a, b) => a.card.cmc - b.card.cmc || a.card.name.localeCompare(b.card.name))
                     .map((p) => (
-                      <Row key={p.card.name} card={p.card} qty={p.qty} why={p.why} />
+                      <Row key={p.card.name} card={p.card} qty={p.qty} why={p.why} onOpen={setZoom} />
                     ))}
                 </section>
               );
@@ -347,6 +353,7 @@ export function CommanderGenerator({ onClose, onSaved }: { onClose: () => void; 
           </div>
         </>
       )}
+      {zoom && <CardZoomFor card={zoom} onClose={() => setZoom(null)} />}
     </div>
   );
 }
@@ -377,18 +384,18 @@ function Stat({ label, n, max }: { label: string; n?: number; max?: number }) {
   );
 }
 
-function Row({ card, qty = 1, why }: { card: CardInfo; qty?: number; why: string }) {
+function Row({ card, qty = 1, why, onOpen }: { card: CardInfo; qty?: number; why: string; onOpen: (c: CardInfo) => void }) {
   return (
-    <div className="cg-row">
+    <button type="button" className="cg-row" onClick={() => onOpen(card)} title="Tocca per ingrandire">
       <Thumb card={card} w={26} />
-      <div className="cg-row-main">
+      <span className="cg-row-main">
         <span className="cg-row-name">
           {qty > 1 && <b>{qty}× </b>}
           {card.printedName ?? card.name}
         </span>
         <small className="muted">{why}</small>
-      </div>
+      </span>
       <span className="muted small">{card.prices?.eur ? formatMoney(card.prices.eur * qty, "EUR") : ""}</span>
-    </div>
+    </button>
   );
 }
