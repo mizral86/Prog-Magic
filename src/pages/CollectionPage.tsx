@@ -90,6 +90,20 @@ export default function CollectionPage() {
 
   const shelfBar = <ShelfBar shelf={shelf} onChange={setShelf} />;
 
+  // Scheda carta aperta: ‹ › e swipe passano alla carta vicina nell'elenco
+  // così come è filtrato e ordinato.
+  const detailIdx = detail ? filtered.findIndex((e) => e.id === detail.scryfallId) : -1;
+  const detailNav =
+    detailIdx >= 0
+      ? {
+          index: detailIdx,
+          total: filtered.length,
+          onPrev: detailIdx > 0 ? () => setDetail(entryToCard(filtered[detailIdx - 1])) : undefined,
+          onNext:
+            detailIdx < filtered.length - 1 ? () => setDetail(entryToCard(filtered[detailIdx + 1])) : undefined,
+        }
+      : undefined;
+
   if (shelf === "wishlist") {
     return (
       <div className="page">
@@ -249,7 +263,7 @@ export default function CollectionPage() {
       {view === "list" ? (
         <div className="collection-list">
           {filtered.map((e) => (
-            <CollectionRow key={e.id} entry={e} />
+            <CollectionRow key={e.id} entry={e} onOpen={() => setDetail(entryToCard(e))} />
           ))}
         </div>
       ) : (
@@ -279,7 +293,7 @@ export default function CollectionPage() {
           ))}
         </div>
       )}
-      {detail && <CardDetail card={detail} onClose={() => setDetail(null)} />}
+      {detail && <CardDetail card={detail} onClose={() => setDetail(null)} nav={detailNav} />}
     </div>
   );
 }
@@ -327,21 +341,25 @@ const SORTERS: Record<SortKey, (a: CollectionEntry, b: CollectionEntry) => numbe
     }),
 };
 
-function CollectionRow({ entry }: { entry: CollectionEntry }) {
+function CollectionRow({ entry, onOpen }: { entry: CollectionEntry; onOpen: () => void }) {
   const collection = useCollection();
   const lineValue = entry.qty * eurUnit(entry) + entry.foilQty * eurFoilUnit(entry);
 
   return (
     <div className="collection-row">
-      {entry.imageSmallUrl ? (
-        <img src={entry.imageSmallUrl} alt={entry.name} loading="lazy" />
-      ) : (
-        <div className="no-img small" style={{ width: 46 }}>
-          {entry.name}
-        </div>
-      )}
+      <button type="button" className="cr-open" onClick={onOpen} aria-label={`Apri ${entry.name}`}>
+        {entry.imageSmallUrl ? (
+          <img src={entry.imageSmallUrl} alt={entry.name} loading="lazy" />
+        ) : (
+          <div className="no-img small" style={{ width: 46 }}>
+            {entry.name}
+          </div>
+        )}
+      </button>
       <div className="cr-main">
-        <div className="cr-name">{entry.name}</div>
+        <button type="button" className="cr-name cr-open" onClick={onOpen}>
+          {entry.name}
+        </button>
         <div className="muted small">
           {(entry.setCode ?? "").toUpperCase()}
           {entry.collectorNumber ? ` #${entry.collectorNumber}` : ""}

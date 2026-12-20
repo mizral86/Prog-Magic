@@ -18,6 +18,15 @@ interface CardDetailProps {
   onClose: () => void;
   /** Mazzo proposto nel riquadro "Aggiungi al mazzo" (aperto dall'editor). */
   deckId?: string;
+  /** Scorrimento tra le carte di un elenco (Collezione): frecce e swipe. */
+  nav?: CardNav;
+}
+
+export interface CardNav {
+  index: number;
+  total: number;
+  onPrev?: () => void;
+  onNext?: () => void;
 }
 
 interface StackEntry {
@@ -33,7 +42,7 @@ interface StackEntry {
  * "Chiudi" (o "← Torna a…") riporta alla scheda di partenza con i
  * suggerimenti ancora aperti; solo dalla prima scheda si chiude davvero.
  */
-export function CardDetail({ card, onClose, deckId }: CardDetailProps) {
+export function CardDetail({ card, onClose, deckId, nav }: CardDetailProps) {
   const [stack, setStack] = useState<StackEntry[]>([{ card }]);
   useEffect(() => {
     setStack([{ card }]);
@@ -46,11 +55,22 @@ export function CardDetail({ card, onClose, deckId }: CardDetailProps) {
       rest[rest.length - 1] = { ...rest[rest.length - 1], returned: true };
       return rest;
     });
+  // Direzione dell'ultimo passaggio di carta (per l'animazione).
+  const [slide, setSlide] = useState<"prev" | "next" | undefined>();
+  const go = (dir: "prev" | "next") => {
+    const fn = dir === "prev" ? nav?.onPrev : nav?.onNext;
+    if (!fn) return;
+    setSlide(dir);
+    fn();
+  };
   return (
     <CardDetailView
       key={`${stack.length}:${top.card.scryfallId ?? top.card.name}`}
       card={top.card}
       deckId={deckId}
+      nav={previous ? undefined : nav}
+      onGo={go}
+      slide={previous ? undefined : slide}
       similar={top.similar}
       returned={top.returned}
       onSimilar={(r) =>
@@ -73,6 +93,8 @@ interface CardDetailViewProps extends CardDetailProps {
   similar?: SimilarResult;
   onSimilar: (r: SimilarResult) => void;
   returned?: boolean;
+  onGo: (dir: "prev" | "next") => void;
+  slide?: "prev" | "next";
 }
 
 function CardDetailView({
@@ -84,6 +106,9 @@ function CardDetailView({
   onSimilar,
   returned,
   deckId,
+  nav,
+  onGo,
+  slide,
 }: CardDetailViewProps) {
   const [shown, setShown] = useState<CardInfo>(card);
   const [printings, setPrintings] = useState<CardInfo[] | null>(null);
@@ -96,6 +121,36 @@ function CardDetailView({
   const [similarLoading, setSimilarLoading] = useState(false);
   const [similarError, setSimilarError] = useState<string | null>(null);
   const similarRef = useRef<HTMLDivElement>(null);
+
+  // Carta precedente/successiva: frecce della tastiera e scorrimento col dito,
+  // solo se il gesto è chiaramente di lato (non disturba lo scroll in verticale).
+  useEffect(() => {
+    if (!nav) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (zoomOpen) return;
+      const t = e.target as HTMLElement | null;
+      if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
+      if (e.key === "ArrowLeft") onGo("prev");
+      if (e.key === "ArrowRight") onGo("next");
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+  const touch = useRef<{ x: number; y: number; t: number } | null>(null);
+  const onTouchStart = (e: React.TouchEvent) => {
+    const p = e.touches[0];
+    touch.current = e.touches.length === 1 ? { x: p.clientX, y: p.clientY, t: Date.now() } : null;
+  };
+  const onTouchEnd = (e: React.TouchEvent) => {
+    const start = touch.current;
+    touch.current = null;
+    if (!start || !nav || zoomOpen) return;
+    const p = e.changedTouches[0];
+    const dx = p.clientX - start.x;
+    const dy = p.clientY - start.y;
+    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.8 || Date.now() - start.t > 800) return;
+    onGo(dx < 0 ? "next" : "prev");
+  };
 
   // Tornando da una carta suggerita, riporta in vista l'elenco dei suggerimenti.
   useEffect(() => {
@@ -164,7 +219,13 @@ function CardDetailView({
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
+      <div
+        className={`modal${nav ? " deck-sheet" : ""}`}
+        onClick={(e) => e.stopPropagation()}
+        onTouchStart={nav ? onTouchStart : undefined}
+        onTouchEnd={nav ? onTouchEnd : undefined}
+        onTouchCancel={() => (touch.current = null)}
+      >
         <button
           type="button"
           className="modal-close"
@@ -173,12 +234,39 @@ function CardDetailView({
         >
           ✕
         </button>
+        {nav && nav.total > 1 && (
+          <div className="sheet-nav">
+            <button
+              type="button"
+              className="sheet-nav-btn"
+              onClick={() => onGo("prev")}
+              disabled={!nav.onPrev}
+              aria-label="Carta precedente"
+              title="Carta precedente (←)"
+            >
+              ‹
+            </button>
+            <span className="sheet-nav-pos">
+              {nav.index + 1} / {nav.total}
+            </span>
+            <button
+              type="button"
+              className="sheet-nav-btn"
+              onClick={() => onGo("next")}
+              disabled={!nav.onNext}
+              aria-label="Carta successiva"
+              title="Carta successiva (→)"
+            >
+              ›
+            </button>
+          </div>
+        )}
         {back && (
           <button type="button" className="link-btn detail-back" onClick={back.go}>
             ← Torna a {back.name}
           </button>
         )}
-        <div className="detail">
+        <div className={`detail${slide ? ` sheet-slide-${slide}` : ""}`}>
           <div className="detail-img">
             {shown.imageUrl ? (
               <div className="card-face-wrap">
@@ -473,6 +561,29 @@ function CardDetailView({
         />
       )}
     </div>
+  );
+}
+
+/** Solo la carta a tutto schermo (con retro), per gli elenchi che non aprono la scheda. */
+export function CardZoomFor({ card, onClose }: { card: CardInfo; onClose: () => void }) {
+  const faces = useCardFaces(card);
+  const [flipped, setFlipped] = useState(false);
+  const src = faceSrc(card, faces, flipped, true) ?? card.imageUrl;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  if (!src) return null;
+  return (
+    <CardZoom
+      src={src}
+      alt={flipped && faces.backName ? faces.backName : card.name}
+      faces={faces}
+      flipped={flipped}
+      onFlip={() => setFlipped((f) => !f)}
+      onClose={onClose}
+    />
   );
 }
 
