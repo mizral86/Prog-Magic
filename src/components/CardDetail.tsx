@@ -11,6 +11,7 @@ import { findSimilar, SimilarResult } from "../similar";
 import { AddToDeckBox } from "./AddToDeckBox";
 import { CardRulings } from "./CardRulings";
 import { CardLore } from "./CardLore";
+import { useBackClose } from "../backClose";
 import { CardFaces, faceSrc, FlipButton, flipClass, useCardFaces } from "./CardFaces";
 
 interface CardDetailProps {
@@ -43,6 +44,7 @@ interface StackEntry {
  * suggerimenti ancora aperti; solo dalla prima scheda si chiude davvero.
  */
 export function CardDetail({ card, onClose, deckId, nav }: CardDetailProps) {
+  useBackClose(true, onClose);
   const [stack, setStack] = useState<StackEntry[]>([{ card }]);
   useEffect(() => {
     setStack([{ card }]);
@@ -617,6 +619,7 @@ function CardZoom({
   onFlip: () => void;
   onClose: () => void;
 }) {
+  useBackClose(true, onClose);
   const [zoomed, setZoomed] = useState(false);
 
   useEffect(() => {

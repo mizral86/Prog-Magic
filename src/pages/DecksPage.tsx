@@ -1,5 +1,6 @@
 // Sezione "Mazzi": elenco dei mazzi salvati, creazione, apertura editor.
 
+import { useBackClose } from "../backClose";
 import { tr } from "../i18n";
 import { useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
@@ -80,6 +81,8 @@ export default function DecksPage() {
       /* ignora */
     }
   };
+
+  useBackClose(genOpen && !selected, () => setGenOpen(false));
 
   if (selected) {
     return <DeckEditor key={selected} deckId={selected} onBack={backToList} />;
