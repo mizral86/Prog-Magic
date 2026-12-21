@@ -1,6 +1,7 @@
 // Voce "Spike e cali di prezzo" della Collezione: confronta il prezzo di oggi
 // con quello di un mese fa, di inizio anno e del giorno di inserimento.
 
+import spikeIco from "../assets/icone/spike.webp";
 import { useMemo, useState } from "react";
 import { CollectionEntry } from "../collection";
 import { formatMoney } from "../prices";
@@ -74,7 +75,7 @@ export function PriceMoves({
   return (
     <details className="coll-more price-moves">
       <summary>
-        📈 Spike e cali di prezzo
+        <img className="ico-tile" src={spikeIco} alt="" width={46} height={26} /> Spike e cali di prezzo
         {(head.up > 0 || head.down > 0) && (
           <span className="pm-badges">
             {head.up > 0 && <span className="pm-badge up">▲ {head.up}</span>}

@@ -347,6 +347,7 @@ rispetto all'inizio dell'anno ⇒ compared to the start of the year
 Inserimento ⇒ Added
 rispetto a quando l'hai aggiunta ⇒ compared to when you added it
 📈 Spike e cali di prezzo ⇒ 📈 Price spikes and drops
+Spike e cali di prezzo ⇒ Price spikes and drops
 Periodo di confronto ⇒ Comparison period
 Soglia ⇒ Threshold
 Valore della collezione ⇒ Collection value
