@@ -238,6 +238,19 @@ export function useMetaDetails(format: Format): DetailsState & { retry: () => vo
   return { status: snap, retry };
 }
 
+/** Statistiche di un formato, scaricate se servono (null se mancano). */
+export async function getMetaDetails(format: Format): Promise<MetaDetails | null> {
+  const version = current.formats[format]?.details;
+  if (!version) return null;
+  const k = `${format}:${version}`;
+  if (!detailsCache.has(k)) {
+    failed.delete(k);
+    await loadDetails(format, version);
+    while (loading.has(k)) await new Promise((r) => setTimeout(r, 100));
+  }
+  return detailsCache.get(k) ?? null;
+}
+
 /** Indirizzo della pagina di un archetipo. */
 export function archetypePath(format: Format, name: string): string {
   return `/mazzi/meta/${format}/${encodeURIComponent(name)}`;

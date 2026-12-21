@@ -11,6 +11,7 @@ import { formatMoney } from "../prices";
 import { DeckEditor } from "../components/DeckEditor";
 import { MetaPanel } from "../components/MetaPanel";
 import { CommanderGenerator } from "../components/CommanderGenerator";
+import { ConstructedGenerator } from "../components/ConstructedGenerator";
 import { ManaSymbol } from "../components/ManaSymbol";
 import { COLORS } from "../types";
 import type { SavedDeck } from "../decks";
@@ -65,35 +66,37 @@ export default function DecksPage() {
     else navigate("/mazzi", { replace: true });
   };
   const [newFormat, setNewFormat] = useState<Format>("modern");
-  // Generatore Commander aperto (resta aperto se la pagina si ricarica).
-  const [genOpen, setGenOpenState] = useState(() => {
+  // Generatore aperto ("1" = Commander, "con" = costruito): resta aperto se la pagina si ricarica.
+  const [genOpen, setGenOpenState] = useState<null | "cmd" | "con">(() => {
     try {
-      return sessionStorage.getItem(GEN_KEY) === "1";
+      const v = sessionStorage.getItem(GEN_KEY);
+      return v === "1" ? "cmd" : v === "con" ? "con" : null;
     } catch {
-      return false;
+      return null;
     }
   });
-  const setGenOpen = (on: boolean) => {
-    setGenOpenState(on);
+  const setGenOpen = (which: null | "cmd" | "con") => {
+    setGenOpenState(which);
     try {
-      if (on) sessionStorage.setItem(GEN_KEY, "1");
+      if (which) sessionStorage.setItem(GEN_KEY, which === "cmd" ? "1" : "con");
       else sessionStorage.removeItem(GEN_KEY);
     } catch {
       /* ignora */
     }
   };
 
-  useBackClose(genOpen && !selected, () => setGenOpen(false));
+  useBackClose(!!genOpen && !selected, () => setGenOpen(null));
 
   if (selected) {
     return <DeckEditor key={selected} deckId={selected} onBack={backToList} />;
   }
   if (genOpen) {
+    const Gen = genOpen === "cmd" ? CommanderGenerator : ConstructedGenerator;
     return (
-      <CommanderGenerator
-        onClose={() => setGenOpen(false)}
+      <Gen
+        onClose={() => setGenOpen(null)}
         onSaved={(id) => {
-          setGenOpen(false);
+          setGenOpen(null);
           setSelected(id);
         }}
       />
@@ -129,11 +132,19 @@ export default function DecksPage() {
             + Crea
           </button>
         </div>
-        <button type="button" className="cg-open" onClick={() => setGenOpen(true)}>
+        <button type="button" className="cg-open" onClick={() => setGenOpen("cmd")}>
           <span className="cg-open-ico">✨</span>
           <span>
             <b>Genera mazzo Commander</b>
             <small className="muted">Scegli comandante e Bracket: creo la lista di 100 carte</small>
+          </span>
+          <span className="cg-open-arrow">›</span>
+        </button>
+        <button type="button" className="cg-open" onClick={() => setGenOpen("con")}>
+          <span className="cg-open-ico">🃏</span>
+          <span>
+            <b>Genera mazzo costruito</b>
+            <small className="muted">Scegli formato e archetipo (e se vuoi colori e carte): creo 60 carte + sideboard</small>
           </span>
           <span className="cg-open-arrow">›</span>
         </button>
