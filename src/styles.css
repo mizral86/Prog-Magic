@@ -10697,3 +10697,23 @@ button.primary.sim-go:disabled {
 .shd-cell b { position: absolute; left: 4px; bottom: 4px; min-width: 20px; padding: 1px 5px; border-radius: 999px; background: rgba(0, 0, 0, 0.75); color: #fff; font-size: 12px; }
 .icon-btn-txt { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
 .icon-btn-txt .pm-icon { width: 19px; height: 19px; flex: none; }
+
+/* ---- Genera mazzo costruito ---- */
+.cg-open + .cg-open { margin-top: 8px; }
+.kg-archs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.kg-arch { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 8px; align-items: center; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--border); background: var(--panel-2); color: inherit; text-align: left; cursor: pointer; font: inherit; }
+.kg-arch.on { border-color: var(--gold); background: var(--gold-soft); box-shadow: 0 0 0 1px var(--gold) inset; }
+.kg-arch:disabled { opacity: .6; }
+.kg-arch-ico { grid-row: 1 / span 2; font-size: 22px; }
+.kg-arch b { font-size: 13.5px; }
+.kg-arch small { font-size: 11px; color: var(--muted); line-height: 1.25; }
+.kg-tribe { margin-top: 8px; }
+.kg-incs { display: grid; gap: 4px; margin-bottom: 8px; }
+.kg-inc { box-sizing: border-box; max-width: 100%; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--border); }
+.kg-inc-name { flex: 1; min-width: 0; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kg-qty { display: inline-flex; align-items: center; gap: 6px; }
+.kg-qty button { width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--border-strong); background: var(--panel-3); color: inherit; font: inherit; cursor: pointer; line-height: 1; }
+.kg-qty b { min-width: 14px; text-align: center; }
+.kg-x { flex: none; padding: 2px 8px; margin: 0; }
+.kg-qty, .kg-inc .cg-cmd-img { flex: none; }
+.kg-colors { display: flex; gap: 2px; flex-wrap: wrap; max-width: 52px; }

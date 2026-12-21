@@ -1814,6 +1814,19 @@ Applica ⇒ Apply
 Mostra tutte ({0}) ⇒ Show all ({0})
 Mostra meno ⇒ Show less
 
+// ── Genera mazzo costruito ──
+Genera mazzo costruito ⇒ Generate constructed deck
+Scegli formato e archetipo (e se vuoi colori e carte): creo 60 carte + sideboard ⇒ Pick a format and an archetype (and colours and cards if you like): I'll build 60 cards + sideboard
+1 · Formato ⇒ 1 · Format
+2 · Archetipo ⇒ 2 · Archetype
+3 · Colori ⇒ 3 · Colours
+4 · Carte da includere ⇒ 4 · Cards to include
+(facoltativo) ⇒ (optional)
+✨ Genera il mazzo ⇒ ✨ Generate the deck
+🎲 Altra versione ⇒ 🎲 Another version
+Se non scegli, decido io dai colori delle carte che includi o dal mazzo del meta più giocato con questo archetipo. ⇒ If you don't pick, I'll decide from the cards you include or from the most played meta deck of this archetype.
+Le carte scelte entrano nel mazzo e il resto viene costruito attorno a loro (stesso tema, stessi colori). ⇒ The chosen cards go in the deck and the rest is built around them (same theme, same colours).
+
 // ── Genera mazzo Commander ──
 Genera mazzo Commander ⇒ Generate Commander deck
 Scegli comandante e Bracket: creo la lista di 100 carte ⇒ Pick a commander and a Bracket: I'll build the 100-card list
