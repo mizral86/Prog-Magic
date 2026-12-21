@@ -15,6 +15,7 @@ import { useSessionState } from "../sessionState";
 import { CommanderGenerator } from "../components/CommanderGenerator";
 import { ConstructedGenerator } from "../components/ConstructedGenerator";
 import { ManaSymbol } from "../components/ManaSymbol";
+import { CreateDeckIcon } from "../components/CreateDeckIcons";
 import { COLORS } from "../types";
 import type { SavedDeck } from "../decks";
 
@@ -274,22 +275,22 @@ function CreateDeck({
     <>
       <div className="mz-opts">
         <button type="button" className={`mz-opt${mode === "empty" ? " on" : ""}`} onClick={() => setMode(mode === "empty" ? "none" : "empty")}>
-          <span className="mz-opt-ico">📄</span>
+          <span className="mz-opt-ico"><CreateDeckIcon kind="empty" /></span>
           <b>Mazzo vuoto</b>
           <small>Scegli il formato e aggiungi le carte</small>
         </button>
         <button type="button" className={`mz-opt${mode === "paste" ? " on" : ""}`} onClick={() => setMode(mode === "paste" ? "none" : "paste")}>
-          <span className="mz-opt-ico">📋</span>
+          <span className="mz-opt-ico"><CreateDeckIcon kind="paste" /></span>
           <b>Incolla una lista</b>
           <small>Da Arena, MTGO, Moxfield…</small>
         </button>
         <button type="button" className="mz-opt hi" onClick={() => onGen("con")}>
-          <span className="mz-opt-ico">🃏</span>
+          <span className="mz-opt-ico"><CreateDeckIcon kind="con" /></span>
           <b>Genera costruito</b>
           <small>Formato, archetipi, colori e carte: 60 + side</small>
         </button>
         <button type="button" className="mz-opt hi" onClick={() => onGen("cmd")}>
-          <span className="mz-opt-ico">✨</span>
+          <span className="mz-opt-ico"><CreateDeckIcon kind="cmd" /></span>
           <b>Genera Commander</b>
           <small>Comandante e Bracket: 100 carte</small>
         </button>
