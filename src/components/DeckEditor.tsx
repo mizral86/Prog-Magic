@@ -4,7 +4,7 @@
 
 import { ArtCredit, ArtTag } from "./ArtCredit";
 import { tr } from "../i18n";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { RowArt } from "./RowArt";
 import {
   Board,
@@ -29,6 +29,7 @@ import { DeckStatsTab } from "./DeckStatsTab";
 import { DeckInfoTab } from "./DeckInfoTab";
 import { DeckMatchesTab } from "./DeckMatchesTab";
 import { CommanderZone } from "./CommanderZone";
+import { MetaSideboard } from "./MetaSideboard";
 import { bracketName, DeckBracketTab, useBracket } from "./DeckBracketTab";
 
 export const FORMAT_LABEL: Record<Format, string> = {
@@ -367,15 +368,10 @@ function CardsTab({
       {isCommanderDeck(deck) && <CommanderZone deck={deck} onOpen={onOpen} />}
 
       {BOARDS.map((b) => (
-        <BoardList
-          key={b}
-          deck={deck}
-          board={b}
-          sort={sort}
-          owned={owned}
-          need={need}
-          onOpen={onOpen}
-        />
+        <Fragment key={b}>
+          {b === "side" && <MetaSideboard deck={deck} />}
+          <BoardList deck={deck} board={b} sort={sort} owned={owned} need={need} onOpen={onOpen} />
+        </Fragment>
       ))}
     </>
   );

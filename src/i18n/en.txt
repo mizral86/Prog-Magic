@@ -1827,6 +1827,12 @@ Scegli formato e archetipo (e se vuoi colori e carte): creo 60 carte + sideboard
 Se non scegli, decido io dai colori delle carte che includi o dal mazzo del meta più giocato con questo archetipo. ⇒ If you don't pick, I'll decide from the cards you include or from the most played meta deck of this archetype.
 Le carte scelte entrano nel mazzo e il resto viene costruito attorno a loro (stesso tema, stessi colori). ⇒ The chosen cards go in the deck and the rest is built around them (same theme, same colours).
 
+(puoi combinarne fino a 3) ⇒ (you can combine up to 3)
+Sideboard dal meta ⇒ Sideboard from the meta
+15 carte nei colori del mazzo contro i mazzi più giocati oggi ⇒ 15 cards in the deck's colours against today's most played decks
+Metti nel Maybe ⇒ Put in Maybe
+Usa come sideboard ⇒ Use as sideboard
+
 // ── Genera mazzo Commander ──
 Genera mazzo Commander ⇒ Generate Commander deck
 Scegli comandante e Bracket: creo la lista di 100 carte ⇒ Pick a commander and a Bracket: I'll build the 100-card list

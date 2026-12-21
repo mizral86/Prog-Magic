@@ -10717,3 +10717,8 @@ button.primary.sim-go:disabled {
 .kg-x { flex: none; padding: 2px 8px; margin: 0; }
 .kg-qty, .kg-inc .cg-cmd-img { flex: none; }
 .kg-colors { display: flex; gap: 2px; flex-wrap: wrap; max-width: 52px; }
+.ms-open { margin: 12px 0 0; }
+.ms-panel { margin-top: 12px; }
+.ms-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.ms-plans { margin: 0 0 6px; line-height: 1.4; }
+.ms-list { display: grid; margin-bottom: 6px; }

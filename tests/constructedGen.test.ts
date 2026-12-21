@@ -81,3 +81,25 @@ test("ruoli: una rianimazione non è una rimozione, il ramp è solo economico", 
   const big = card("Big", { cmc: 7, typeLine: "Creature — Giant", categories: ["creature"], oracleText: "{T}: Add {G}{G}." });
   assert.ok(!tagsOf(big).has("ramp"));
 });
+
+import { combineArchetypes } from "../src/constructedGen";
+import { answersOf, plansOf } from "../src/metaSideboard";
+
+test("archetipi combinati: nome, posti per ruolo di entrambi, terre in mezzo", () => {
+  const a = combineArchetypes(["aggro", "tokens"]);
+  assert.equal(a.label, "Aggro + Pedine");
+  assert.deepEqual(a.ids, ["aggro", "tokens"]);
+  assert.ok(a.slots.some((s) => s.tag === "token") && a.slots.some((s) => s.tag === "cheapCreature"));
+  assert.ok(a.lands[0] >= 19 && a.lands[1] <= 24);
+  assert.equal(combineArchetypes(["control"]).id, "control");
+});
+
+test("sideboard dal meta: piani dei mazzi e risposte", () => {
+  assert.ok(plansOf("Dimir Reanimator").includes("graveyard"));
+  assert.ok(plansOf("Grixis Affinity").includes("artifacts"));
+  assert.ok(plansOf("Ruby Storm").includes("combo"));
+  const rip = card("Rest in Peace", { cmc: 2, typeLine: "Enchantment", categories: ["enchantment"], oracleText: "When Rest in Peace enters, exile all graveyards. If a card or token would be put into a graveyard from anywhere, exile it instead." });
+  assert.ok(answersOf(rip).has("graveHate"));
+  const grapeshot = card("Grapeshot", { cmc: 2, typeLine: "Sorcery", categories: ["sorcery"], oracleText: "Grapeshot deals 1 damage to any target. Storm" });
+  assert.ok(!answersOf(grapeshot).has("cheapRemoval"));
+});

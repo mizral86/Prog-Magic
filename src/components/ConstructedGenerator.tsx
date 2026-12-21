@@ -15,8 +15,8 @@ import { themeQueries } from "../commanderGen";
 import { key } from "../edh";
 import {
   ARCHETYPES,
-  archetype,
   ArchId,
+  combineArchetypes,
   chooseColors,
   ColorChoice,
   colorsName,
@@ -31,6 +31,7 @@ import {
   IncludeCard,
   metaNamesFor,
 } from "../constructedGen";
+import { PLAN_LABEL, topMainNames } from "../metaSideboard";
 import { Thumb } from "./DeckBracketTab";
 import { LandCurvePanel } from "./LandCurvePanel";
 import { CardZoomFor } from "./CardDetail";
@@ -72,11 +73,11 @@ async function tribeColorsFromScryfall(format: ConFormat, tribe: string): Promis
 }
 
 async function loadConData(
-  opts: { format: ConFormat; arch: ArchId; tribe: string; colors: Color[]; include: IncludeCard[] },
+  opts: { format: ConFormat; archs: ArchId[]; tribe: string; colors: Color[]; include: IncludeCard[] },
   onStep: (s: string) => void,
 ): Promise<ConData> {
-  const arch = archetype(opts.arch);
-  const tribe = arch.id === "tribal" ? opts.tribe.trim() : undefined;
+  const arch = combineArchetypes(opts.archs);
+  const tribe = opts.archs.includes("tribal") ? opts.tribe.trim() : undefined;
   onStep("Leggo i mazzi del meta…");
   const meta = await getMetaDetails(opts.format).catch(() => null);
   let tribeColors: Color[] | undefined;
@@ -84,7 +85,7 @@ async function loadConData(
   const colors = chooseColors({ arch, chosen: opts.colors, include: opts.include.map((x) => x.card), meta, tribe, tribeColors });
 
   const pool: CardInfo[] = [];
-  const names = metaNamesFor(meta, colors.colors);
+  const names = meta ? [...new Set([...metaNamesFor(meta, colors.colors), ...topMainNames(meta)])] : [];
   if (names.length) {
     onStep(`Scarico le ${names.length} carte dei mazzi del meta…`);
     try {
@@ -126,7 +127,7 @@ async function loadConData(
 export function ConstructedGenerator({ onClose, onSaved }: { onClose: () => void; onSaved: (id: string) => void }) {
   const decks = useDecks();
   const [format, setFormat] = useState<ConFormat>("modern");
-  const [archId, setArchId] = useState<ArchId>("aggro");
+  const [archIds, setArchIds] = useState<ArchId[]>(["aggro"]);
   const [tribe, setTribe] = useState("");
   const [colors, setColors] = useState<Color[]>([]);
   const [include, setInclude] = useState<IncludeCard[]>([]);
@@ -141,7 +142,11 @@ export function ConstructedGenerator({ onClose, onSaved }: { onClose: () => void
   const [variety, setVariety] = useState(0);
   const [name, setName] = useState("");
   const reqId = useRef(0);
-  const arch = archetype(archId);
+  const arch = combineArchetypes(archIds);
+  const tribal = archIds.includes("tribal");
+  // Tocco su un archetipo: lo aggiunge (fino a 3) o lo toglie (ne resta almeno uno).
+  const toggleArch = (id: ArchId) =>
+    setArchIds((xs) => (xs.includes(id) ? (xs.length > 1 ? xs.filter((x) => x !== id) : xs) : xs.length >= 3 ? [...xs.slice(0, 2), id] : [...xs, id]));
 
   // Ricerca delle carte da includere (legali nel formato).
   useEffect(() => {
@@ -165,10 +170,10 @@ export function ConstructedGenerator({ onClose, onSaved }: { onClose: () => void
     return () => clearTimeout(t);
   }, [q, format]);
 
-  const sig = JSON.stringify([format, archId, archId === "tribal" ? tribe.trim().toLowerCase() : "", colors, include.map((x) => x.card.name)]);
+  const sig = JSON.stringify([format, archIds, tribal ? tribe.trim().toLowerCase() : "", colors, include.map((x) => x.card.name)]);
 
   async function generate(v = variety) {
-    if (archId === "tribal" && !tribe.trim()) {
+    if (tribal && !tribe.trim()) {
       setError("Scrivi il tipo di creatura (in inglese, es. Elf, Goblin, Merfolk).");
       return;
     }
@@ -177,7 +182,7 @@ export function ConstructedGenerator({ onClose, onSaved }: { onClose: () => void
     try {
       let d = data?.sig === sig ? data.d : null;
       if (!d) {
-        d = await loadConData({ format, arch: archId, tribe, colors, include }, setStep);
+        d = await loadConData({ format, archs: archIds, tribe, colors, include }, setStep);
         setData({ sig, d });
       }
       setStep("Compongo il mazzo…");
@@ -185,7 +190,7 @@ export function ConstructedGenerator({ onClose, onSaved }: { onClose: () => void
       const r = generateConstructed({
         format,
         arch,
-        tribe: archId === "tribal" ? tribe.trim() : undefined,
+        tribe: tribal ? tribe.trim() : undefined,
         colors: d.colors.colors,
         include,
         meta: d.meta,
@@ -195,7 +200,7 @@ export function ConstructedGenerator({ onClose, onSaved }: { onClose: () => void
         variety: v,
       });
       setResult(r);
-      const label = archId === "tribal" ? `${tribe.trim()} tribale` : arch.label;
+      const label = arch.label.replace("Tribale", `${tribe.trim()} tribale`);
       setName(`${label} ${colorsName(r.colors)}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Dati non disponibili, riprova tra poco.");
@@ -277,15 +282,18 @@ export function ConstructedGenerator({ onClose, onSaved }: { onClose: () => void
           </div>
 
           <div className="panel">
-            <strong className="cg-h">2 · Archetipo</strong>
+            <strong className="cg-h">
+              2 · Archetipo <span className="muted small">(puoi combinarne fino a 3)</span>
+            </strong>
             <div className="kg-archs">
               {ARCHETYPES.map((a) => (
                 <button
                   key={a.id}
                   type="button"
-                  className={`kg-arch${a.id === archId ? " on" : ""}`}
+                  className={`kg-arch${archIds.includes(a.id) ? " on" : ""}`}
                   disabled={busy}
-                  onClick={() => setArchId(a.id)}
+                  aria-pressed={archIds.includes(a.id)}
+                  onClick={() => toggleArch(a.id)}
                 >
                   <span className="kg-arch-ico" aria-hidden>
                     {a.emoji}
@@ -295,7 +303,8 @@ export function ConstructedGenerator({ onClose, onSaved }: { onClose: () => void
                 </button>
               ))}
             </div>
-            {archId === "tribal" && (
+            {archIds.length > 1 && <p className="muted small cg-rule">Mazzo {arch.label}: le carte che vanno bene per entrambi gli stili valgono di più.</p>}
+            {tribal && (
               <input
                 className="deck-name-input cg-search kg-tribe"
                 placeholder="Tipo di creatura in inglese (Elf, Goblin, Merfolk, Zombie…)"
@@ -423,6 +432,16 @@ export function ConstructedGenerator({ onClose, onSaved }: { onClose: () => void
               <Stat label="Costo medio" n={avgCmc.toFixed(1).replace(".", ",")} />
             </div>
             <p className="muted small cg-note">Colori: {data.d.colors.why}.</p>
+            {result.sidePlans && result.sidePlans.length > 0 && (
+              <p className="muted small cg-note">
+                Sideboard contro il meta di oggi:{" "}
+                {result.sidePlans
+                  .slice(0, 4)
+                  .map((p) => `${PLAN_LABEL[p.plan]} ${Math.round(p.share * 100)}%`)
+                  .join(", ")}
+                .
+              </p>
+            )}
             {result.closest && (
               <p className="muted small cg-note">
                 Somiglia a {result.closest.name} ({(result.closest.share * 100).toFixed(1).replace(".", ",")}% del meta {FORMAT_LABEL[format]}): {Math.round(result.closest.overlap * 100)}% delle sue carte fisse.
