@@ -1,5 +1,6 @@
 // Sezione "Collezione": elenco carte possedute, valore e statistiche.
 
+import scanIco from "../assets/icone/scan.webp";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { CardDetail } from "../components/CardDetail";
@@ -137,7 +138,7 @@ export default function CollectionPage() {
         <div className="page-title-row">
         <h1 className="page-title">Collezione</h1>
         <Link to="/scansiona" className="scan-cta">
-          📷 Scansiona carte
+          <img className="ico-tile" src={scanIco} alt="" width={43} height={24} /> Scansiona carte
         </Link>
       </div>
         {shelfBar}
@@ -165,7 +166,7 @@ export default function CollectionPage() {
       <div className="page-title-row">
         <h1 className="page-title">Collezione</h1>
         <Link to="/scansiona" className="scan-cta">
-          📷 Scansiona
+          <img className="ico-tile" src={scanIco} alt="" width={43} height={24} /> Scansiona
         </Link>
       </div>
       {shelfBar}
