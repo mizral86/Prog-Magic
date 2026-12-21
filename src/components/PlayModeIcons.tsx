@@ -185,10 +185,9 @@ export function IconDraftFriends() {
 export function IconSearchCards() {
   return (
     <Svg>
-      <rect className="st-cover" x="4" y="3" width="11" height="16" rx="1.6" />
-      <path d="M7 7h5M7 10h3" />
-      <circle className="st-cover" cx="15.5" cy="15.5" r="3.6" />
-      <path d="M18.2 18.2L21 21" />
+      <rect className="st-fill" x="3.5" y="2.8" width="11.5" height="16.5" rx="1.8" transform="rotate(-8 9.2 11)" />
+      <circle className="st-cover" cx="15" cy="14.6" r="4.2" />
+      <path d="M18.1 17.7L21.2 20.8" strokeWidth="2.6" />
     </Svg>
   );
 }
@@ -197,8 +196,8 @@ export function IconSearchCards() {
 export function IconSearchSets() {
   return (
     <Svg>
-      <path d="M12 2.8l7.5 3v6c0 4.6-3.2 8-7.5 9.4C7.7 19.8 4.5 16.4 4.5 11.8v-6z" />
-      <path d="M12 7.5l3 4-3 4-3-4z" />
+      <path className="st-fill" d="M12 2.8l7.5 3v6c0 4.6-3.2 8-7.5 9.4C7.7 19.8 4.5 16.4 4.5 11.8v-6z" />
+      <path d="M12 6.8l3.2 4.6L12 16l-3.2-4.6z" fill="currentColor" fillOpacity="0.55" />
     </Svg>
   );
 }
