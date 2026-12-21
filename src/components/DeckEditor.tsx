@@ -2,7 +2,7 @@
 // (curva, costi e produzione di mana, tipi, pedine) e Info (valore, note,
 // legalità, prova del mazzo, import/export).
 
-import { ArtCredit, ArtTag } from "./ArtCredit";
+import { ArtCredit } from "./ArtCredit";
 import { tr } from "../i18n";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { RowArt } from "./RowArt";
@@ -24,7 +24,7 @@ import { formatMoney } from "../prices";
 import { ownedByName, useCollection } from "../collection";
 import { ManaCost, ManaSymbol } from "./ManaSymbol";
 import { DeckCardSheet } from "./DeckCardSheet";
-import { AddCardSearch, BOARD_TITLE, CoverPicker, isBasicLand, neededByName, OwnBadge } from "./DeckParts";
+import { AddCardSearch, BOARD_TITLE, CoverPicker, neededByName, OwnBadge } from "./DeckParts";
 import { DeckStatsTab } from "./DeckStatsTab";
 import { DeckInfoTab } from "./DeckInfoTab";
 import { DeckMatchesTab } from "./DeckMatchesTab";
@@ -240,7 +240,6 @@ export function DeckEditor({ deckId, onBack }: { deckId: string; onBack: () => v
           </div>
         </div>
         <span className="deck-head-price">{formatMoney(stats.totalPriceEur, "EUR")}</span>
-        <ArtTag src={cover} className="deck-head-art" />
       </header>
 
       <nav className="deck-tabs" role="tablist" style={{ gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }}>
@@ -264,7 +263,7 @@ export function DeckEditor({ deckId, onBack }: { deckId: string; onBack: () => v
       {shownTab === "cards" && <CardsTab deck={deck} sort={sort} setSort={setSort} onOpen={(c) => setSheet({ id: c.id, board: c.board })} />}
       {shownTab === "cards" && deck.cards.length > 0 && (
         <ArtCredit
-          sources={deck.cards.map((c) => c.artCropUrl ?? c.id)}
+          sources={[cover, ...deck.cards.map((c) => c.artCropUrl ?? c.id)]}
           hint={tr("Tocca una carta per vedere chi l'ha disegnata.", "Tap a card to see who drew it.")}
         />
       )}
@@ -323,9 +322,6 @@ function isCommanderDeck(deck: SavedDeck): boolean {
 
 type SortBy = "type" | "cmc" | "name";
 const SORT_KEY = "pm.deckSort";
-/** Righe da una riga ("compact", predefinita) o con immagine e pulsanti ("full"). */
-type RowView = "compact" | "full";
-const VIEW_KEY = "pm.deckView";
 
 function CardsTab({
   deck,
@@ -339,21 +335,6 @@ function CardsTab({
   onOpen: (c: DeckCard) => void;
 }) {
   const [searchOpen, setSearchOpen] = useState(deck.cards.length === 0);
-  const [view, setViewState] = useState<RowView>(() => {
-    try {
-      return localStorage.getItem(VIEW_KEY) === "full" ? "full" : "compact";
-    } catch {
-      return "compact";
-    }
-  });
-  const setView = (v: RowView) => {
-    setViewState(v);
-    try {
-      localStorage.setItem(VIEW_KEY, v);
-    } catch {
-      /* ignora */
-    }
-  };
   const collection = useCollection();
   const owned = useMemo(() => ownedByName(collection.entries), [collection.entries]);
   const need = useMemo(() => neededByName(deck), [deck]);
@@ -366,17 +347,16 @@ function CardsTab({
           className={`primary deck-search-btn${searchOpen ? " active" : ""}`}
           onClick={() => setSearchOpen((v) => !v)}
         >
-          🔍 Aggiungi
+          🔍 Aggiungi carta
         </button>
-        <select className="deck-sort-sel" value={sort} onChange={(e) => setSort(e.target.value as SortBy)} aria-label="Ordina">
-          <option value="type">Ordina: tipo</option>
-          <option value="cmc">Ordina: costo</option>
-          <option value="name">Ordina: nome</option>
-        </select>
-        <select className="deck-sort-sel" value={view} onChange={(e) => setView(e.target.value as RowView)} aria-label="Vista">
-          <option value="compact">Vista: lista</option>
-          <option value="full">Vista: immagini</option>
-        </select>
+        <label className="deck-sort">
+          <span className="muted small">Ordina</span>
+          <select value={sort} onChange={(e) => setSort(e.target.value as SortBy)}>
+            <option value="type">per tipo</option>
+            <option value="cmc">per costo</option>
+            <option value="name">per nome</option>
+          </select>
+        </label>
       </div>
       {searchOpen && (
         <div className="panel" style={{ marginTop: 10 }}>
@@ -389,7 +369,7 @@ function CardsTab({
       {BOARDS.map((b) => (
         <Fragment key={b}>
           {b === "side" && <MetaSideboard deck={deck} />}
-          <BoardList deck={deck} board={b} sort={sort} owned={owned} need={need} onOpen={onOpen} view={view} />
+          <BoardList deck={deck} board={b} sort={sort} owned={owned} need={need} onOpen={onOpen} />
         </Fragment>
       ))}
     </>
@@ -449,7 +429,6 @@ function BoardList({
   owned,
   need,
   onOpen,
-  view = "compact",
 }: {
   deck: SavedDeck;
   board: Board;
@@ -457,7 +436,6 @@ function BoardList({
   owned: Map<string, number>;
   need: Map<string, number>;
   onOpen: (c: DeckCard) => void;
-  view?: RowView;
 }) {
   const decks = useDecks();
   // Il comandante sta nel suo spazio in cima, non nella lista del main.
@@ -468,24 +446,12 @@ function BoardList({
   const [open, setOpen] = useState(true);
   const groups = groupCards(cards, sort);
   const cover = deck.coverImageUrl;
-  // Copie da comprare in questa sezione (terre base escluse).
-  const lacking =
-    board === "maybe"
-      ? 0
-      : cards.reduce((s, c) => {
-          if (isBasicLand(c)) return s;
-          const k = c.name.toLowerCase();
-          return s + Math.min(c.qty, Math.max(0, (need.get(k) ?? 0) - (owned.get(k) ?? 0)));
-        }, 0);
 
   return (
     <section className={`deck-board deck-board--${board}`}>
       <button type="button" className="deck-board-head" onClick={() => setOpen((v) => !v)}>
         <span>{BOARD_TITLE[board]}</span>
-        <span className="deck-board-count">
-          {count}
-          {view === "compact" && lacking > 0 && <span className="dk-lack"> · {lacking} da comprare</span>}
-        </span>
+        <span className="deck-board-count">{count}</span>
         <span className="deck-board-chev" aria-hidden="true">
           {open ? "▾" : "▸"}
         </span>
@@ -495,7 +461,7 @@ function BoardList({
           {board === "main"
             ? "Vuoto: tocca “Aggiungi carta”."
             : board === "side"
-              ? "Vuoto. Tocca una carta del main e usa “Sposta in Side”, oppure “Sideboard dal meta”."
+              ? "Vuoto. Usa “→ Side” su una carta del main per spostarla qui."
               : "Vuota. Metti qui le carte che stai valutando: non contano nel mazzo."}
         </div>
       )}
@@ -507,33 +473,7 @@ function BoardList({
                 {g.title} <span className="muted">{g.cards.reduce((s, c) => s + c.qty, 0)}</span>
               </div>
             )}
-            {view === "compact" &&
-              g.cards.map((c) => {
-                const k = c.name.toLowerCase();
-                const basic = isBasicLand(c);
-                const ok = (owned.get(k) ?? 0) >= (need.get(k) ?? 0);
-                const eur = c.prices?.eur;
-                const isCover = !!cover && [c.artCropUrl, c.imageUrl, c.imageSmallUrl].includes(cover);
-                return (
-                  <button type="button" className="dk-line" key={c.id} onClick={() => onOpen(c)}>
-                    <span className="dk-line-q">{c.qty}</span>
-                    <span className="dk-line-name">
-                      {c.printedName ?? c.name}
-                      {isCover && <span className="dk-line-star"> ★</span>}
-                    </span>
-                    <span className="dk-line-cost">{c.manaCost ? <ManaCost cost={c.manaCost.split(" // ")[0]} size={14} /> : null}</span>
-                    {board !== "maybe" && (
-                      <span
-                        className={`dk-dot${basic ? " none" : ok ? " ok" : ""}`}
-                        title={basic ? "" : ok ? "Ce l'hai in collezione" : `Ne hai ${owned.get(k) ?? 0} su ${need.get(k) ?? 0}`}
-                        aria-label={basic ? undefined : ok ? "in collezione" : "da comprare"}
-                      />
-                    )}
-                    <span className="dk-line-eur">{eur != null ? formatMoney(eur * c.qty, "EUR") : ""}</span>
-                  </button>
-                );
-              })}
-            {view === "full" && g.cards.map((c) => {
+            {g.cards.map((c) => {
               const isCover = !!cover && [c.artCropUrl, c.imageUrl, c.imageSmallUrl].includes(cover);
               const eur = c.prices?.eur;
               return (

@@ -10,8 +10,6 @@ import { deckStats } from "../deckStats";
 import { formatMoney } from "../prices";
 import { DeckEditor } from "../components/DeckEditor";
 import { MetaPanel } from "../components/MetaPanel";
-import { ColorPips, pctLabel, TierBadge } from "../components/MetaBits";
-import { consensusList, listText, tierOf, useMetaDetails } from "../metagame";
 import { useCreateDeckFromList } from "../metaDeck";
 import { useSessionState } from "../sessionState";
 import { CommanderGenerator } from "../components/CommanderGenerator";
@@ -133,7 +131,6 @@ export default function DecksPage() {
           setFormat={setNewFormat}
           onEmpty={() => setSelected(decks.create(tr("Nuovo mazzo", "New deck"), newFormat))}
           onGen={setGenOpen}
-          onMeta={() => setTab("meta")}
         />
       )}
       {tab === "meta" && <MetaPanel embedded />}
@@ -252,21 +249,16 @@ function CreateDeck({
   setFormat,
   onEmpty,
   onGen,
-  onMeta,
 }: {
   format: Format;
   setFormat: (f: Format) => void;
   onEmpty: () => void;
   onGen: (which: "cmd" | "con") => void;
-  onMeta: () => void;
 }) {
   const [mode, setMode] = useSessionState<"none" | "empty" | "paste">("mm.decksCreate", "none");
   const [text, setText] = useState("");
   const [name, setName] = useState("");
   const createFromList = useCreateDeckFromList();
-  const metaFormat: Format = format === "limited" || format === "commander" ? "modern" : format;
-  const details = useMetaDetails(metaFormat);
-  const top = details.status === "ok" ? [...details.data.archetypes].sort((a, b) => b.share - a.share).slice(0, 4) : [];
 
   const formatSelect = (
     <select className="deck-name-input mz-fmt-sel" value={format} onChange={(e) => setFormat(e.target.value as Format)} aria-label="Formato">
@@ -340,30 +332,6 @@ function CreateDeck({
         </div>
       )}
 
-      <div className="mz-lbl">
-        <span>Parti da un mazzo del meta · {FORMAT_LABEL[metaFormat]}</span>
-        <button type="button" className="link-btn" onClick={onMeta}>
-          Tutto il meta ›
-        </button>
-      </div>
-      {details.status === "loading" && <p className="muted small">Carico il meta…</p>}
-      {details.status === "error" && <p className="muted small">Meta non disponibile (sei offline?).</p>}
-      <div className="mz-meta-list">
-        {top.map((a) => (
-          <div key={a.name} className="mz-meta-row">
-            <TierBadge tier={tierOf(a)} />
-            <span className="mz-meta-main">
-              <b>{a.name}</b>
-              <small className="muted">
-                <ColorPips colors={a.colors} /> {pctLabel(a.share)} del meta
-              </small>
-            </span>
-            <button type="button" className="ghost" onClick={() => createFromList(a.name, metaFormat, listText(consensusList(a)))}>
-              + Crea
-            </button>
-          </div>
-        ))}
-      </div>
     </>
   );
 }
