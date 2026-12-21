@@ -19,6 +19,8 @@ import { makeDeckCard } from "./decks";
 import type { DeckCard, Format } from "./decks";
 import { key } from "./edh";
 import type { MetaArchetypeStats, MetaDetails } from "./metagame";
+import { metaSideboard, sideQueries } from "./metaSideboard";
+import type { MetaSideResult } from "./metaSideboard";
 import { COLORS } from "./types";
 import type { CardInfo, Color } from "./types";
 
@@ -157,6 +159,8 @@ interface Slot {
 
 export interface Archetype {
   id: ArchId;
+  /** Archetipi combinati (uno solo se non è una combinazione). */
+  ids?: ArchId[];
   label: string;
   emoji: string;
   desc: string;
@@ -544,8 +548,17 @@ const TRIBE_COLORS: Record<string, Color[]> = {
 
 // --------------------------------------------------------------- mazzi del meta
 
-/** Quanto un mazzo del meta somiglia all'archetipo scelto (0-1). */
+/** L'archetipo (o uno di quelli combinati) è `id`. */
+export function isA(arch: Archetype, id: ArchId): boolean {
+  return (arch.ids ?? [arch.id]).includes(id);
+}
+
+/** Quanto un mazzo del meta somiglia all'archetipo scelto (0-1); con più archetipi conta il più vicino. */
 export function styleSim(a: Pick<MetaArchetypeStats, "name">, arch: Archetype, tribe?: string): number {
+  return Math.max(...(arch.ids ?? [arch.id]).map((id) => styleSimOne(a, archetype(id), tribe)));
+}
+
+function styleSimOne(a: Pick<MetaArchetypeStats, "name">, arch: Archetype, tribe?: string): number {
   if (arch.id === "tribal") {
     if (!tribe) return 0.3;
     const w = tribe.toLowerCase();
@@ -567,6 +580,39 @@ export function styleSim(a: Pick<MetaArchetypeStats, "name">, arch: Archetype, t
   };
   for (const n of near[arch.id] ?? []) if (archetype(n).metaWords.test(a.name)) return 0.6;
   return 0.3;
+}
+
+/**
+ * Più archetipi insieme (es. Aggro + Pedine, Sacrificio + Cimitero): i posti
+ * per ruolo si dividono, il punteggio di una carta è la media con un premio
+ * per quelle ottime per uno dei due, terre e curva stanno in mezzo.
+ */
+export function combineArchetypes(ids: ArchId[]): Archetype {
+  const list = [...new Set(ids)].map(archetype);
+  if (list.length <= 1) return list[0] ?? ARCHETYPES[0];
+  const k = list.length;
+  const slots = new Map<Tag, number>();
+  for (const a of list) for (const s of a.slots) slots.set(s.tag, Math.max(slots.get(s.tag) ?? 0, Math.round((s.n * 1.4) / k)));
+  const avg = (f: (a: Archetype) => number) => Math.round(list.reduce((s, a) => s + f(a), 0) / k);
+  return {
+    id: list[0].id,
+    ids: list.map((a) => a.id),
+    label: list.map((a) => a.label).join(" + "),
+    emoji: list.map((a) => a.emoji).join(""),
+    desc: list.map((a) => a.desc).join(" · "),
+    defaultColors: [...new Set(list.flatMap((a) => a.defaultColors))].slice(0, 2),
+    metaWords: new RegExp(list.map((a) => a.metaWords.source).join("|"), "i"),
+    lands: [avg((a) => a.lands[0]), avg((a) => a.lands[1])],
+    maxCmc: Math.max(...list.map((a) => a.maxCmc)),
+    creatures: [Math.min(...list.map((a) => a.creatures[0])), Math.max(...list.map((a) => a.creatures[1]))],
+    slots: [...slots].map(([tag, n]) => ({ tag, n })),
+    queries: (tribe) => [...new Set(list.flatMap((a) => a.queries(tribe)))],
+    fit: (c, t) => {
+      const fs = list.map((a) => a.fit(c, t));
+      return 0.6 * (fs.reduce((s, x) => s + x, 0) / k) + 0.4 * Math.max(...fs);
+    },
+    fast: list.every((a) => a.fast),
+  };
 }
 
 function colorsOf(s: string): Color[] {
@@ -618,7 +664,7 @@ export function chooseColors(opts: {
     return { colors: COLORS.filter((c) => inc.has(c)), why: "dalle carte che hai scelto" };
   }
   if (styled[0]) return { colors: colorsOf(styled[0].colors), why: `come ${styled[0].name}, il mazzo ${arch.label} più giocato` };
-  if (arch.id === "tribal" && tribe) {
+  if (isA(arch, "tribal") && tribe) {
     const t = TRIBE_COLORS[tribe.toLowerCase()] ?? opts.tribeColors;
     if (t?.length) return { colors: t, why: `colori tipici dei ${tribe}` };
   }
@@ -665,6 +711,8 @@ export interface ConResult {
   colors: Color[];
   /** Mazzo del meta con più carte in comune (se ce n'è uno). */
   closest?: { name: string; share: number; overlap: number };
+  /** Piani del meta a cui risponde la sideboard. */
+  sidePlans?: MetaSideResult["plans"];
   notes: string[];
 }
 
@@ -720,7 +768,7 @@ function groupOf(c: CardInfo, t: Set<Tag>): string {
 
 function roleWhy(c: CardInfo, t: Set<Tag>, arch: Archetype): string {
   if (t.has("creature")) {
-    const extra = t.has("typed") && arch.id === "tribal" ? "del tipo scelto" : t.has("lifePayoff") && arch.id === "lifegain" ? "premia il guadagno di vita" : t.has("prowess") && arch.id === "spells" ? "cresce con le magie" : t.has("artifactPayoff") && arch.id === "artifacts" ? "sfrutta gli artefatti" : t.has("sacOutlet") && arch.id === "sacrifice" ? "sacrifica" : t.has("ramp") ? "accelera il mana" : "";
+    const extra = t.has("typed") && isA(arch, "tribal") ? "del tipo scelto" : t.has("lifePayoff") && isA(arch, "lifegain") ? "premia il guadagno di vita" : t.has("prowess") && isA(arch, "spells") ? "cresce con le magie" : t.has("artifactPayoff") && isA(arch, "artifacts") ? "sfrutta gli artefatti" : t.has("sacOutlet") && isA(arch, "sacrifice") ? "sacrifica" : t.has("ramp") ? "accelera il mana" : "";
     return `creatura a ${c.cmc} mana${extra ? ` · ${extra}` : ""}`;
   }
   if (t.has("planeswalker")) return "planeswalker";
@@ -868,8 +916,8 @@ export function generateConstructed(inp: ConInput): ConResult {
     let n = 4;
     if (m && m.cw > 0.15) n = Math.round(m.copies / m.cw);
     else if (isLegendary(c)) n = t.has("planeswalker") ? 2 : 2;
-    else if (t.has("wipe")) n = arch.id === "control" ? 3 : 2;
-    else if (c.cmc >= 5 && arch.id !== "ramp") n = 2;
+    else if (t.has("wipe")) n = isA(arch, "control") ? 3 : 2;
+    else if (c.cmc >= 5 && !isA(arch, "ramp")) n = 2;
     else if (c.cmc >= 6) n = 3;
     else if (sc(c) < 0.8) n = 3;
     return Math.max(1, Math.min(4, n, room));
@@ -973,7 +1021,7 @@ export function generateConstructed(inp: ConInput): ConResult {
     if (c.edhrecRank) s += 0.15 * Math.max(0, 1 - c.edhrecRank / 5000);
     // Terre che danno anche colori fuori dal mazzo (City of Brass…): meglio una doppia vera.
     if (c.producedMana.some((x) => !deck.has(x))) s -= 0.25;
-    if (arch.id === "tribal" && /choose a creature type/.test(text(c))) s += 1;
+    if (isA(arch, "tribal") && /choose a creature type/.test(text(c))) s += 1;
     return s + (rand() - 0.5) * 0.15 * (1 + inp.variety);
   };
   const goodLands = landCands
@@ -982,7 +1030,7 @@ export function generateConstructed(inp: ConInput): ConResult {
       const off = c.producedMana.filter((x) => !deck.has(x));
       const m = metaOf(c);
       // Tribale: terre che scelgono un tipo di creatura (Cavern of Souls, Unclaimed Territory…).
-      if (arch.id === "tribal" && /choose a creature type/.test(text(c))) return true;
+      if (isA(arch, "tribal") && /choose a creature type/.test(text(c))) return true;
       if (deck.size <= 1) {
         // Monocolore: solo terre speciali molto giocate nel meta (non servono doppie).
         return (m?.w ?? 0) >= 0.5 && (cols.length > 0 || c.producesColorless || c.producedMana.length === 0) && off.length === 0;
@@ -1088,9 +1136,18 @@ export function generateConstructed(inp: ConInput): ConResult {
     const mp = m ? Math.round(Math.min(1, m.w) * 100) : 0;
     side.push({ card: c, qty: q, why: SIDE_WHY[kind] ?? (mp ? "giocata in sideboard nel meta" : "sideboard"), group: "side" });
   };
-  // Prima un po' di varietà (al massimo 4 copie per tipo di risposta), poi il resto.
-  for (const c of sortedSide) addSide(c, 4);
-  for (const c of sortedSide) addSide(c, 15);
+  let sidePlans: MetaSideResult["plans"] | undefined;
+  if (meta) {
+    // Con i mazzi del meta: risposte ai piani più giocati in questo momento.
+    const infos = new Map(inp.pool.map((c) => [key(c.name), c]));
+    const r = metaSideboard({ format, colors: inp.colors, meta, pool: inp.pool, infos, mainKeys, variety: inp.variety });
+    for (const p of r.picks) side.push({ ...p, group: "side" });
+    sidePlans = r.plans;
+  } else {
+    // Prima un po' di varietà (al massimo 4 copie per tipo di risposta), poi il resto.
+    for (const c of sortedSide) addSide(c, 4);
+    for (const c of sortedSide) addSide(c, 15);
+  }
   if (sideCount() < 15) notes.push(`Sideboard di ${sideCount()} carte: completala tu.`);
 
   // ---- mazzo del meta più simile
@@ -1118,6 +1175,7 @@ export function generateConstructed(inp: ConInput): ConResult {
     lands: count((p) => p.card.isLand),
     colors: COLORS.filter((c) => deck.has(c)),
     closest,
+    sidePlans,
     notes,
   };
 }
@@ -1131,8 +1189,7 @@ export function conQueries(format: ConFormat, colors: Color[], arch: Archetype, 
     `${base} t:land -t:basic`,
     ...arch.queries(tribe).map((q) => `${base} -t:land ${q}`),
     ...themes.map((q) => `${base} -t:land ${q}`),
-    `${base} -t:land (o:"exile target card from a graveyard" or o:"exile all cards from" or o:"exile each opponent's graveyard" or o:"graveyard" o:"exile") cmc<=3`,
-    `${base} -t:land (o:"destroy target artifact" or o:"destroy target enchantment" or o:"artifact or enchantment") cmc<=3`,
+    ...sideQueries(format, colors),
   ];
 }
 
