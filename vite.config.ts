@@ -41,7 +41,8 @@ export default defineConfig({
         globPatterns: ["**/*.{js,css,html,png,webp,svg,woff2}"],
         // I file dello scanner (circa 11 MB) non si scaricano all'installazione:
         // si salvano la prima volta che si usa lo scanner (vedi sotto).
-        globIgnores: ["ocr/**"],
+        // Illustrazioni dei temi di gilda: solo admin, non nel precache di tutti.
+        globIgnores: ["ocr/**", "assets/{azorius,dimir,rakdos,gruul,selesnya,orzhov,izzet,golgari,boros,simic}-*.webp"],
         runtimeCaching: [
           {
             urlPattern: ({ url }) => url.pathname.includes("/ocr/"),

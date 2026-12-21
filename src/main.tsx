@@ -8,7 +8,8 @@ import { WishlistProvider } from "./wishlist";
 import { AuthProvider } from "./auth";
 import { FriendsProvider } from "./friendsContext";
 import "./styles.css";
-import { applyTheme, getTheme } from "./theme";
+import "./guildThemes.css";
+import { applyGuild, applyTheme, getGuild, getTheme } from "./theme";
 import { checkMetaUpdate } from "./metagame";
 import { installStorageGuard } from "./storageGuard";
 import { installTranslator } from "./i18n";
@@ -18,6 +19,7 @@ installStorageGuard();
 // Tiene gli ultimi errori per "Segnala un problema".
 installErrorLog();
 applyTheme(getTheme());
+applyGuild(getGuild());
 
 // In inglese traduce i testi della pagina man mano che compaiono (prima
 // scarica il dizionario, così non si vede l'italiano per un attimo).
