@@ -43,8 +43,10 @@ function initialFormat(): Format {
   return "modern";
 }
 
-export function MetaPanel() {
-  const [open, setOpen] = useSessionState(OPEN_KEY, false);
+/** `embedded`: nella scheda Meta della pagina Mazzi, sempre aperto e senza titolo da toccare. */
+export function MetaPanel({ embedded = false }: { embedded?: boolean }) {
+  const [openState, setOpen] = useSessionState(OPEN_KEY, false);
+  const open = embedded || openState;
   const [format, setFormatState] = useState<Format>(initialFormat);
   const setFormat = (f: Format) => {
     setFormatState(f);
@@ -76,16 +78,18 @@ export function MetaPanel() {
   }
 
   return (
-    <div className="panel meta-panel" style={{ marginTop: 16 }}>
-      <button
-        type="button"
-        className="link-btn"
-        onClick={() => setOpen(!open)}
-        aria-expanded={open}
-      >
-        {open ? "▾ " : "▸ "}
-        <span>Meta: mazzi più giocati per formato</span>
-      </button>
+    <div className={`panel meta-panel${embedded ? " meta-panel--embedded" : ""}`} style={{ marginTop: embedded ? 0 : 16 }}>
+      {!embedded && (
+        <button
+          type="button"
+          className="link-btn"
+          onClick={() => setOpen(!open)}
+          aria-expanded={open}
+        >
+          {open ? "▾ " : "▸ "}
+          <span>Meta: mazzi più giocati per formato</span>
+        </button>
+      )}
 
       {open && (
         <>
