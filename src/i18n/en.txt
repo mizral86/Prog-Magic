@@ -1814,6 +1814,27 @@ Applica ⇒ Apply
 Mostra tutte ({0}) ⇒ Show all ({0})
 Mostra meno ⇒ Show less
 
+// ── Pagina Mazzi a schede ──
+Mazzo vuoto ⇒ Empty deck
+Scegli il formato e aggiungi le carte ⇒ Pick the format and add the cards
+Incolla una lista ⇒ Paste a list
+Da Arena, MTGO, Moxfield… ⇒ From Arena, MTGO, Moxfield…
+Genera costruito ⇒ Generate constructed
+Formato, archetipi, colori e carte: 60 + side ⇒ Format, archetypes, colours and cards: 60 + side
+Genera Commander ⇒ Generate Commander
+Comandante e Bracket: 100 carte ⇒ Commander and Bracket: 100 cards
+Tutto il meta › ⇒ Whole meta ›
+Nessun mazzo trovato. ⇒ No deck found.
+Recenti ⇒ Recent
+Ordina: tipo ⇒ Sort: type
+Ordina: costo ⇒ Sort: cost
+Ordina: nome ⇒ Sort: name
+Vista: lista ⇒ View: list
+Vista: immagini ⇒ View: images
+🔍 Aggiungi ⇒ 🔍 Add
+Importa ⇒ Import
+Nome del mazzo ⇒ Deck name
+
 // ── Genera mazzo costruito ──
 Genera mazzo costruito ⇒ Generate constructed deck
 Scegli formato e archetipo (e se vuoi colori e carte): creo 60 carte + sideboard ⇒ Pick a format and an archetype (and colours and cards if you like): I'll build 60 cards + sideboard

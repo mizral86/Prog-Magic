@@ -83,21 +83,19 @@ export function MetaSideboard({ deck }: { deck: SavedDeck }) {
 
   if (!open)
     return (
-      <button
-        type="button"
-        className="cg-open ms-open"
-        onClick={() => {
-          setOpen(true);
-          if (!result) void run(variety);
-        }}
-      >
-        <span className="cg-open-ico">🛡️</span>
-        <span>
-          <b>Sideboard dal meta</b>
-          <small className="muted">15 carte nei colori del mazzo contro i mazzi più giocati oggi</small>
-        </span>
-        <span className="cg-open-arrow">›</span>
-      </button>
+      <div className="ms-bar">
+        <button
+          type="button"
+          className="ms-pill"
+          onClick={() => {
+            setOpen(true);
+            if (!result) void run(variety);
+          }}
+          title="15 carte nei colori del mazzo contro i mazzi più giocati oggi"
+        >
+          🛡️ Sideboard dal meta
+        </button>
+      </div>
     );
 
   return (
