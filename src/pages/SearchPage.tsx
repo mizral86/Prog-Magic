@@ -1,6 +1,8 @@
 // Sezione "Cerca": ricerca carte su Scryfall con prezzi, filtri avanzati e dettaglio.
 
 import FanNotice from "../components/FanNotice";
+import storiaIco from "../assets/icone/storia.webp";
+import capitoloIco from "../assets/icone/capitolo.webp";
 import { FormEvent, lazy, Suspense, useMemo, useState } from "react";
 const SetsBrowser = lazy(() => import("../components/SetsBrowser").then((m) => ({ default: m.SetsBrowser })));
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -21,20 +23,22 @@ function LoreTeaser() {
   return (
     <div className="lore-teaser">
       <button type="button" className="card-lore-link wide" onClick={() => open("home")}>
-        <span className="card-lore-ico">🌌</span>
+        <img className="lore-tile" src={storiaIco} alt="" width={48} height={48} />
         <span>
           <b>{tr("La storia del Multiverso", "The story of the Multiverse")}</b>
           <span className="muted small">
             {tr("Piani, planeswalker e saghe dietro le tue carte", "Planes, planeswalkers and sagas behind your cards")}
           </span>
         </span>
+        <i className="lore-chev" aria-hidden="true">›</i>
       </button>
       <button type="button" className="card-lore-link wide" onClick={() => open("saga:frattura")}>
-        <span className="card-lore-ico">✦</span>
+        <img className="lore-tile" src={capitoloIco} alt="" width={48} height={48} />
         <span>
           <b>{tr("Ultimo capitolo: La frattura della realtà", "Latest chapter: Reality Fracture")}</b>
           <span className="muted small">{tr("Il piano segreto di Jace (2026)", "Jace's secret plan (2026)")}</span>
         </span>
+        <i className="lore-chev" aria-hidden="true">›</i>
       </button>
     </div>
   );
