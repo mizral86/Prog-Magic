@@ -2,12 +2,12 @@
 
 import { useAuth } from "../auth";
 import { useFriends } from "../friendsContext";
-import { useOpenReports } from "../moderation";
+import { isAdmin, useOpenReports } from "../moderation";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigationType } from "react-router-dom";
 import ErrorBoundary, { clearChunkReloadFlag } from "./ErrorBoundary";
 import StorageWarning from "./StorageWarning";
-import { applyTheme, getTheme, isDark, ThemeChoice } from "../theme";
+import { applyGuild, applyTheme, getGuild, getTheme, GUILDS, GuildId, isDark, ThemeChoice } from "../theme";
 import { ChallengeBanner } from "./ChallengeBanner";
 import UserAvatar from "./UserAvatar";
 import { useBugMode } from "../feedback";
@@ -146,13 +146,6 @@ export function Layout() {
   useEffect(() => startUsageTracking(), []);
   useEffect(() => trackSection(location.pathname), [location.pathname]);
   useRestoreScroll(location.pathname);
-  const dark = isDark(theme);
-  function toggleTheme() {
-    const next: ThemeChoice = dark ? "light" : "dark";
-    applyTheme(next);
-    setTheme(next);
-  }
-
   return (
     <div className="shell">
       <header className="topbar">
@@ -163,15 +156,7 @@ export function Layout() {
           <Link to="/scansiona" className="icon-btn" aria-label="Scansiona carte" title="Scansiona carte">
             <IconCamera />
           </Link>
-          <button
-            type="button"
-            className="icon-btn"
-            onClick={toggleTheme}
-            aria-label={dark ? "Passa al tema chiaro" : "Passa al tema scuro"}
-            title={dark ? "Tema chiaro" : "Tema scuro"}
-          >
-            {dark ? "☀" : "☾"}
-          </button>
+          <ThemeButton theme={theme} setTheme={setTheme} />
           <ShareButton />
           <FriendsButton />
           <AccountButton />
@@ -356,6 +341,113 @@ function IconFriends() {
       <path d="M16 4.6a3.5 3.5 0 0 1 0 6.8" />
       <path d="M18 14.8c2.2.6 3.5 2.3 3.5 5.2" />
     </svg>
+  );
+}
+
+/** Tema: per tutti alterna chiaro/scuro; per gli admin apre anche i temi di gilda. */
+function ThemeButton({ theme, setTheme }: { theme: ThemeChoice; setTheme: (t: ThemeChoice) => void }) {
+  const auth = useAuth();
+  const uid = auth.status === "in" ? auth.user?.id ?? null : null;
+  const [admin, setAdmin] = useState(false);
+  const [guild, setGuild] = useState<GuildId | null>(getGuild);
+  const [open, setOpen] = useState(false);
+  const boxRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (auth.status === "loading") return;
+    if (!uid) {
+      setAdmin(false);
+      if (getGuild()) {
+        applyGuild(null);
+        setGuild(null);
+      }
+      return;
+    }
+    let alive = true;
+    void isAdmin(uid).then((ok) => {
+      if (!alive) return;
+      setAdmin(ok);
+      if (!ok && getGuild()) {
+        applyGuild(null);
+        setGuild(null);
+      }
+    });
+    return () => {
+      alive = false;
+    };
+  }, [uid, auth.status]);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (boxRef.current && !boxRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", onDown);
+    return () => document.removeEventListener("pointerdown", onDown);
+  }, [open]);
+  const dark = isDark(theme);
+  const pickMode = (next: ThemeChoice) => {
+    applyGuild(null);
+    setGuild(null);
+    applyTheme(next);
+    setTheme(next);
+    setOpen(false);
+  };
+  const pickGuild = (id: GuildId) => {
+    applyGuild(id);
+    setGuild(id);
+    setOpen(false);
+  };
+  if (!admin)
+    return (
+      <button
+        type="button"
+        className="icon-btn"
+        onClick={() => pickMode(dark ? "light" : "dark")}
+        aria-label={dark ? "Passa al tema chiaro" : "Passa al tema scuro"}
+        title={dark ? "Tema chiaro" : "Tema scuro"}
+      >
+        {dark ? "☀" : "☾"}
+      </button>
+    );
+  const current = GUILDS.find((g) => g.id === guild);
+  return (
+    <div className="theme-pick" ref={boxRef}>
+      <button
+        type="button"
+        className="icon-btn"
+        onClick={() => setOpen((v) => !v)}
+        aria-label={tr("Scegli il tema", "Choose theme")}
+        aria-expanded={open}
+        title={current ? current.name : tr("Tema", "Theme")}
+      >
+        {current ? (
+          <span className="theme-dot" style={{ background: `linear-gradient(135deg, ${current.colors[0]} 50%, ${current.colors[1]} 50%)` }} />
+        ) : dark ? (
+          "☀"
+        ) : (
+          "☾"
+        )}
+      </button>
+      {open && (
+        <div className="theme-menu" role="menu">
+          <button type="button" role="menuitem" className={!guild && !dark ? "on" : ""} onClick={() => pickMode("light")}>
+            <span className="theme-dot theme-dot--light" /> {tr("Menga chiaro", "Menga light")}
+          </button>
+          <button type="button" role="menuitem" className={!guild && dark ? "on" : ""} onClick={() => pickMode("dark")}>
+            <span className="theme-dot theme-dot--dark" /> {tr("Menga scuro", "Menga dark")}
+          </button>
+          <div className="theme-menu-lbl">{tr("Gilde · solo admin", "Guilds · admins only")}</div>
+          {GUILDS.map((g) => (
+            <button key={g.id} type="button" role="menuitem" className={guild === g.id ? "on" : ""} onClick={() => pickGuild(g.id)}>
+              <span className="theme-dot" style={{ background: `linear-gradient(135deg, ${g.colors[0]} 50%, ${g.colors[1]} 50%)` }} />
+              <span className="theme-menu-txt">
+                <b>{g.name}</b>
+                <small>{g.subtitle}</small>
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 
