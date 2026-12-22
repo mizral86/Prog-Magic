@@ -10,7 +10,6 @@ const SetsBrowser = lazy(() => import("../components/SetsBrowser").then((m) => (
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { tr } from "../i18n";
 import { ManaCost } from "../components/ManaSymbol";
-import { IconSearchCards, IconSearchSets } from "../components/PlayModeIcons";
 import { searchCards, SortOrder } from "../scryfall";
 import { CardInfo } from "../types";
 import { formatPrice } from "../prices";
@@ -53,10 +52,10 @@ function SearchTabs({ tab, onTab }: { tab: "cards" | "sets"; onTab: (t: "cards" 
   return (
     <div className="search-tabs" role="tablist">
       <button type="button" role="tab" aria-selected={tab === "cards"} className={tab === "cards" ? "on" : ""} onClick={() => onTab("cards")}>
-        <IconSearchCards /> {tr("Carte", "Cards")}
+        <span className="st-mask st-mask--carte" aria-hidden="true" /> {tr("Carte", "Cards")}
       </button>
       <button type="button" role="tab" aria-selected={tab === "sets"} className={tab === "sets" ? "on" : ""} onClick={() => onTab("sets")}>
-        <IconSearchSets /> Set
+        <span className="st-mask st-mask--set" aria-hidden="true" /> Set
       </button>
     </div>
   );

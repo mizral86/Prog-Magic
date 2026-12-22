@@ -10790,3 +10790,9 @@ button.primary.sim-go:disabled {
 .ico-tile { display: inline-block; vertical-align: middle; flex: none; border-radius: 8px; }
 .scan-cta { display: inline-flex; align-items: center; gap: 8px; }
 :root[data-mode="light"] .search-tabs button:not(.on) .pm-icon { color: var(--accent); }
+/* Cerca: icone Carte/Set dall'immagine di Luciano, usate come maschera così prendono il colore del testo */
+.st-mask { display: inline-block; width: 30px; height: 30px; flex: none; background-color: currentColor; -webkit-mask-position: center; mask-position: center; -webkit-mask-size: contain; mask-size: contain; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+.st-mask--carte { -webkit-mask-image: url("./assets/icone/carte-mask.png"); mask-image: url("./assets/icone/carte-mask.png"); }
+.st-mask--set { -webkit-mask-image: url("./assets/icone/set-mask.png"); mask-image: url("./assets/icone/set-mask.png"); }
+.search-tabs button:not(.on) .st-mask { color: var(--gold); }
+:root[data-mode="light"] .search-tabs button:not(.on) .st-mask { color: var(--accent); }
