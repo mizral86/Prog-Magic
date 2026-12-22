@@ -15,12 +15,12 @@
   --glass: rgba(251, 245, 233, 0.8);
   --glass-2: rgba(251, 245, 233, 0.9);
   /* Accenti: viola e blu delle pennellate, oro del simbolo */
-  --accent: #6d3fb0;
-  --accent-2: #2a72c4;
-  --accent-soft: rgba(109, 63, 176, 0.12);
+  --accent: #1f2f52;
+  --accent-2: #2c4a7c;
+  --accent-soft: rgba(31, 47, 82, 0.12);
   --gold: #b8862a;
   --gold-soft: rgba(200, 150, 46, 0.18);
-  --grad: linear-gradient(120deg, #2f9152 0%, #2a74c9 48%, #7444c4 100%);
+  --grad: linear-gradient(135deg, #2c4374 0%, #1f2f52 55%, #18233f 100%);
   --good: #2f8a4c;
   --warn: #b86d12;
   --bad: #c2391f;
@@ -2739,7 +2739,7 @@ button.ghost.active {
 }
 :root[data-mode="light"] .navitem.nav-scan {
   border-color: var(--bg);
-  box-shadow: 0 8px 20px rgba(116, 68, 196, 0.35), 0 0 0 2px var(--gold-soft);
+  box-shadow: 0 8px 20px rgba(31, 47, 82, 0.35), 0 0 0 2px var(--gold-soft);
 }
 
 /* Pannelli e card come carta spessa con bordo dorato appena accennato */
@@ -2753,12 +2753,13 @@ button.ghost.active {
   font-family: "Cinzel", Georgia, serif;
 }
 
-/* Pulsante principale: pennellata verde → blu → viola */
+/* Pulsante principale: blu notte con scritta dorata */
 :root[data-mode="light"] button.primary {
-  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.08), 0 4px 14px rgba(42, 116, 201, 0.25);
+  color: #f1d58a;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.08), 0 4px 14px rgba(31, 47, 82, 0.28);
 }
 :root[data-mode="light"] button.primary:hover:not(:disabled) {
-  box-shadow: 0 6px 18px rgba(116, 68, 196, 0.32);
+  box-shadow: 0 6px 18px rgba(31, 47, 82, 0.34);
 }
 
 /* Link e selezione */
@@ -10771,7 +10772,7 @@ button.primary.sim-go:disabled {
 /* Scelta tema per gli admin (Layout ThemeButton) */
 .theme-pick { position: relative; display: inline-flex; }
 .theme-dot { display: inline-block; width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.5); flex: none; }
-.theme-dot--light { background: linear-gradient(135deg, #f4ecdc 50%, #6d3fb0 50%); }
+.theme-dot--light { background: linear-gradient(135deg, #f4ecdc 50%, #1f2f52 50%); }
 .theme-dot--dark { background: linear-gradient(135deg, #090e1c 50%, #e8b64e 50%); }
 .theme-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 60; width: 230px; max-height: 70vh; overflow-y: auto; padding: 6px; border-radius: 14px; border: 1px solid var(--border-strong); background: var(--panel); box-shadow: var(--sh-3); display: grid; gap: 2px; }
 .theme-menu button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 9px; border: 0; border-radius: 10px; background: none; color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
@@ -10796,3 +10797,8 @@ button.primary.sim-go:disabled {
 .st-mask--set { -webkit-mask-image: url("./assets/icone/set-mask.png"); mask-image: url("./assets/icone/set-mask.png"); }
 .search-tabs button:not(.on) .st-mask { color: var(--gold); }
 :root[data-mode="light"] .search-tabs button:not(.on) .st-mask { color: var(--accent); }
+
+/* Tema chiaro blu notte e oro: dettagli dorati sul blu */
+:root[data-mode="light"] .scan-cta { color: #f1d58a; }
+:root[data-mode="light"] .search-tabs button.on .st-mask { color: #e8c46a; }
+:root[data-mode="light"] .mz-tab.on { background: var(--accent); color: #f1d58a; }
