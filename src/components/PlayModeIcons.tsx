@@ -185,19 +185,21 @@ export function IconDraftFriends() {
 export function IconSearchCards() {
   return (
     <Svg>
-      <rect className="st-fill" x="3.5" y="2.8" width="11.5" height="16.5" rx="1.8" transform="rotate(-8 9.2 11)" />
-      <circle className="st-cover" cx="15" cy="14.6" r="4.2" />
-      <path d="M18.1 17.7L21.2 20.8" strokeWidth="2.6" />
+      <rect className="st-cover" x="2.6" y="6.4" width="8.2" height="12" rx="1.4" transform="rotate(-16 6.7 12.4)" />
+      <rect className="st-cover" x="7.9" y="5" width="8.2" height="12" rx="1.4" transform="rotate(-4 12 11)" />
+      <rect className="st-cover" x="13" y="5.6" width="8.2" height="12" rx="1.4" transform="rotate(10 17.1 11.6)" />
     </Svg>
   );
 }
 
-/** Cerca › Set: stemma a scudo con gemma, come un simbolo d'espansione. */
+/** Cerca › Set: libro aperto con il segnalibro. */
 export function IconSearchSets() {
   return (
     <Svg>
-      <path className="st-fill" d="M12 2.8l7.5 3v6c0 4.6-3.2 8-7.5 9.4C7.7 19.8 4.5 16.4 4.5 11.8v-6z" />
-      <path d="M12 6.8l3.2 4.6L12 16l-3.2-4.6z" fill="currentColor" fillOpacity="0.55" />
+      <path className="st-fill" d="M12 6.6C9.8 5.2 6.6 4.8 3 5.4v12.4c3.6-.6 6.8-.2 9 1.2" />
+      <path className="st-fill" d="M12 6.6c2.2-1.4 5.4-1.8 9-1.2v12.4c-3.6-.6-6.8-.2-9 1.2z" />
+      <path d="M2 19.2c3.8-.6 7.4-.1 10 1.3 2.6-1.4 6.2-1.9 10-1.3" />
+      <path d="M15.2 5.4v5.4l1.4-1.1 1.4 1.1V5" />
     </Svg>
   );
 }
