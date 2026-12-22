@@ -10789,3 +10789,4 @@ button.primary.sim-go:disabled {
 /* Icone a tessera dorata (Collezione: Scansiona, Spike) */
 .ico-tile { display: inline-block; vertical-align: middle; flex: none; border-radius: 8px; }
 .scan-cta { display: inline-flex; align-items: center; gap: 8px; }
+:root[data-mode="light"] .search-tabs button:not(.on) .pm-icon { color: var(--accent); }

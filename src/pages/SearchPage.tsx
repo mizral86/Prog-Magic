@@ -3,6 +3,8 @@
 import FanNotice from "../components/FanNotice";
 import storiaIco from "../assets/icone/storia.webp";
 import capitoloIco from "../assets/icone/capitolo.webp";
+import storiaIcoLight from "../assets/icone/storia-light.webp";
+import capitoloIcoLight from "../assets/icone/capitolo-light.webp";
 import { FormEvent, lazy, Suspense, useMemo, useState } from "react";
 const SetsBrowser = lazy(() => import("../components/SetsBrowser").then((m) => ({ default: m.SetsBrowser })));
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -23,7 +25,8 @@ function LoreTeaser() {
   return (
     <div className="lore-teaser">
       <button type="button" className="card-lore-link wide" onClick={() => open("home")}>
-        <img className="lore-tile" src={storiaIco} alt="" width={48} height={48} />
+        <img className="lore-tile only-dark" src={storiaIco} alt="" width={48} height={48} />
+        <img className="lore-tile only-light" src={storiaIcoLight} alt="" width={48} height={48} />
         <span>
           <b>{tr("La storia del Multiverso", "The story of the Multiverse")}</b>
           <span className="muted small">
@@ -33,7 +36,8 @@ function LoreTeaser() {
         <i className="lore-chev" aria-hidden="true">›</i>
       </button>
       <button type="button" className="card-lore-link wide" onClick={() => open("saga:frattura")}>
-        <img className="lore-tile" src={capitoloIco} alt="" width={48} height={48} />
+        <img className="lore-tile only-dark" src={capitoloIco} alt="" width={48} height={48} />
+        <img className="lore-tile only-light" src={capitoloIcoLight} alt="" width={48} height={48} />
         <span>
           <b>{tr("Ultimo capitolo: La frattura della realtà", "Latest chapter: Reality Fracture")}</b>
           <span className="muted small">{tr("Il piano segreto di Jace (2026)", "Jace's secret plan (2026)")}</span>
