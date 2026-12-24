@@ -567,9 +567,19 @@ function CardDetailView({
 }
 
 /** Solo la carta a tutto schermo (con retro), per gli elenchi che non aprono la scheda. */
-export function CardZoomFor({ card, onClose }: { card: CardInfo; onClose: () => void }) {
+export function CardZoomFor({
+  card,
+  onClose,
+  nav,
+}: {
+  card: CardInfo;
+  onClose: () => void;
+  /** Scorrimento tra le carte dell'elenco: dito, pulsanti ‹ › e frecce. */
+  nav?: CardNav;
+}) {
   const faces = useCardFaces(card);
   const [flipped, setFlipped] = useState(false);
+  useEffect(() => setFlipped(false), [card]);
   const src = faceSrc(card, faces, flipped, true) ?? card.imageUrl;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -585,6 +595,8 @@ export function CardZoomFor({ card, onClose }: { card: CardInfo; onClose: () => 
       flipped={flipped}
       onFlip={() => setFlipped((f) => !f)}
       onClose={onClose}
+      nav={nav}
+      navKey={card.scryfallId ?? card.name}
     />
   );
 }
@@ -611,6 +623,8 @@ function CardZoom({
   flipped,
   onFlip,
   onClose,
+  nav,
+  navKey = "",
 }: {
   src: string;
   alt: string;
@@ -618,9 +632,46 @@ function CardZoom({
   flipped: boolean;
   onFlip: () => void;
   onClose: () => void;
+  nav?: CardNav;
+  /** Cambia con la carta mostrata: fa ripartire l'animazione. */
+  navKey?: string;
 }) {
   useBackClose(true, onClose);
   const [zoomed, setZoomed] = useState(false);
+  const [slide, setSlide] = useState<"prev" | "next" | undefined>();
+  const go = (dir: "prev" | "next") => {
+    const fn = dir === "prev" ? nav?.onPrev : nav?.onNext;
+    if (!fn) return;
+    setZoomed(false);
+    setSlide(dir);
+    fn();
+  };
+  useEffect(() => {
+    if (!nav) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "ArrowLeft") go("prev");
+      if (e.key === "ArrowRight") go("next");
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+  // Dito di lato: carta precedente/successiva. Da ingrandita il dito sposta la carta.
+  const touch = useRef<{ x: number; y: number; t: number } | null>(null);
+  const onTouchStart = (e: React.TouchEvent) => {
+    const p = e.touches[0];
+    touch.current = e.touches.length === 1 ? { x: p.clientX, y: p.clientY, t: Date.now() } : null;
+  };
+  const onTouchEnd = (e: React.TouchEvent) => {
+    const start = touch.current;
+    touch.current = null;
+    if (!start || zoomed) return;
+    const p = e.changedTouches[0];
+    const dx = p.clientX - start.x;
+    const dy = p.clientY - start.y;
+    if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5 || Date.now() - start.t > 800) return;
+    go(dx < 0 ? "next" : "prev");
+  };
+  const many = !!nav && nav.total > 1;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -657,8 +708,14 @@ function CardZoom({
       }}
       role="dialog"
       aria-label={`${alt} ingrandita`}
+      onTouchStart={many ? onTouchStart : undefined}
+      onTouchEnd={many ? onTouchEnd : undefined}
+      onTouchCancel={() => (touch.current = null)}
     >
-      <div className={`card-zoom-box${zoomed ? " zoomed" : ""}`}>
+      <div
+        key={navKey}
+        className={`card-zoom-box${zoomed ? " zoomed" : ""}${many ? " with-nav" : ""}${slide ? ` sheet-slide-${slide}` : ""}`}
+      >
         <img
           key={flipped ? "back" : "front"}
           className={`card-face-img ${flipClass(faces, flipped)}`}
@@ -680,8 +737,43 @@ function CardZoom({
       >
         ✕
       </button>
+      {many && !zoomed && (
+        <>
+          <button
+            type="button"
+            className="card-zoom-nav prev"
+            onClick={(e) => {
+              e.stopPropagation();
+              go("prev");
+            }}
+            disabled={!nav.onPrev}
+            aria-label="Carta precedente"
+          >
+            ‹
+          </button>
+          <span className="card-zoom-pos">
+            {nav.index + 1} / {nav.total}
+          </span>
+          <button
+            type="button"
+            className="card-zoom-nav next"
+            onClick={(e) => {
+              e.stopPropagation();
+              go("next");
+            }}
+            disabled={!nav.onNext}
+            aria-label="Carta successiva"
+          >
+            ›
+          </button>
+        </>
+      )}
       <div className="card-zoom-hint">
-        {zoomed ? "Scorri per muoverti · tocca per rimpicciolire" : "Tocca la carta per ingrandire"}
+        {zoomed
+          ? "Scorri per muoverti · tocca per rimpicciolire"
+          : many
+            ? "Scorri di lato per cambiare carta · tocca per ingrandire"
+            : "Tocca la carta per ingrandire"}
       </div>
     </div>
   );
