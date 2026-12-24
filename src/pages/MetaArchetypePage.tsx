@@ -27,7 +27,7 @@ import { resolveCards } from "../scryfall";
 import { useSessionState } from "../sessionState";
 import { CardCategory, CardInfo } from "../types";
 import { useWishlist } from "../wishlist";
-import { CardDetail } from "../components/CardDetail";
+import { CardDetail, CardZoomFor } from "../components/CardDetail";
 import { ManaCost } from "../components/ManaSymbol";
 import {
   ColorPips,
@@ -124,6 +124,7 @@ function ArchetypeView({ format, a, data }: { format: Format; a: MetaArchetypeSt
   const cards = useCards(names);
   const card = (n: string) => cards.get(n.toLowerCase());
   const [open, setOpen] = useState<CardInfo | null>(null);
+  const [zoom, setZoom] = useState<CardInfo | null>(null);
   // Scelte della pagina (Main/Side, filtri, elenchi aperti): restano tornando indietro.
   const skey = `mm.arch.${format}.${a.name}.`;
   const sig = useMemo(() => signatureCard(a, data.archetypes), [a, data]);
@@ -167,12 +168,13 @@ function ArchetypeView({ format, a, data }: { format: Format; a: MetaArchetypeSt
 
       <CardsSection skey={skey} list={list} card={card} onOpen={setOpen} />
       <CurveSection a={a} card={card} />
-      <StatsSection skey={skey + "main"} title="Quanto si gioca ogni carta" cards={a.main.filter((c) => !c.l && !card(c.n)?.isLand)} card={card} />
-      {a.side.length > 0 && <StatsSection skey={skey + "side"} title="Sideboard" cards={a.side} card={card} />}
+      <StatsSection skey={skey + "main"} title="Quanto si gioca ogni carta" cards={a.main.filter((c) => !c.l && !card(c.n)?.isLand)} card={card} onZoom={setZoom} />
+      {a.side.length > 0 && <StatsSection skey={skey + "side"} title="Sideboard" cards={a.side} card={card} onZoom={setZoom} />}
       <MatchupsSection skey={skey} format={format} a={a} data={data} />
       <RecentSection format={format} a={a} />
 
       {open && <CardDetail card={open} onClose={() => setOpen(null)} />}
+      {zoom && <CardZoomFor card={zoom} onClose={() => setZoom(null)} />}
     </>
   );
 }
@@ -398,34 +400,46 @@ function StatsSection({
   title,
   cards,
   card,
+  onZoom,
 }: {
   skey: string;
   title: string;
   cards: MetaCardStat[];
   card: (n: string) => CardInfo | undefined;
+  onZoom: (c: CardInfo) => void;
 }) {
   const [all, setAll] = useSessionState(skey + "All", false);
   const shown = all ? cards : cards.slice(0, 12);
   return (
     <div className="panel meta-section">
       <h2>{title}</h2>
-      {shown.map((c) => (
-        <div key={c.n} className="meta-stat-row">
-          <span className="msr-name">{c.n.split(" // ")[0]}</span>
-          {card(c.n)?.manaCost ? <ManaCost cost={card(c.n)!.manaCost.split(" // ")[0]} size={13} /> : null}
-          <span className="msr-bar">
-            <span style={{ width: `${c.p * 100}%` }} />
-          </span>
-          <b className="msr-pct">{Math.round(c.p * 100)}%</b>
-          <span className="muted msr-avg">×{c.a.toFixed(1).replace(".", ",")}</span>
-        </div>
-      ))}
+      {shown.map((c) => {
+        const info = card(c.n);
+        return (
+          <button
+            key={c.n}
+            type="button"
+            className="meta-stat-row"
+            disabled={!info?.imageUrl}
+            onClick={() => info && onZoom(info)}
+          >
+            <span className="msr-name">{c.n.split(" // ")[0]}</span>
+            {info?.manaCost ? <ManaCost cost={info.manaCost.split(" // ")[0]} size={13} /> : null}
+            <span className="msr-bar">
+              <span style={{ width: `${c.p * 100}%` }} />
+            </span>
+            <b className="msr-pct">{Math.round(c.p * 100)}%</b>
+            <span className="muted msr-avg">×{c.a.toFixed(1).replace(".", ",")}</span>
+          </button>
+        );
+      })}
       {cards.length > 12 && (
         <button type="button" className="link-btn" style={{ marginTop: 6 }} onClick={() => setAll(!all)}>
           {all ? "Mostra meno" : `Mostra tutte (${cards.length})`}
         </button>
       )}
       <div className="muted meta-foot">% = liste che la giocano · ×N = copie medie quando c'è</div>
+      <div className="muted meta-foot">Tocca una carta per vederla ingrandita.</div>
     </div>
   );
 }

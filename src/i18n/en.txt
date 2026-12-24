@@ -662,6 +662,7 @@ Curva di mana media ⇒ Average mana curve
 Carte non terra per costo, nella lista media del mazzo. ⇒ Nonland cards by cost, in the deck's average list.
 Quanto si gioca ogni carta ⇒ How often each card is played
 % = liste che la giocano · ×N = copie medie quando c'è ⇒ % = lists that play it · ×N = average copies when present
+Tocca una carta per vederla ingrandita. ⇒ Tap a card to see it enlarged.
 Scontri ⇒ Matchups
 Migliori ⇒ Best
 Peggiori ⇒ Worst
