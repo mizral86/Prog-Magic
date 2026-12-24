@@ -10690,7 +10690,6 @@ button.primary.sim-go:disabled {
 .shd-prices > div { display: flex; flex-direction: column; padding: 7px 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.1); }
 .shd-prices small { font-size: 11px; color: rgba(255, 255, 255, 0.7); }
 .shd-prices b { font-size: 15px; }
-.shd-toast { margin: 0 0 10px; padding: 9px 12px; border-radius: 10px; background: var(--accent-soft); border: 1px solid var(--accent); font-size: 13px; }
 .shd-ctl { display: flex; gap: 8px; margin-bottom: 12px; }
 .shd-sec { margin-bottom: 12px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--panel); overflow: hidden; }
 .shd-grp { display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 12px; background: var(--panel-2); border-bottom: 1px solid var(--border); font-size: 14px; font-weight: 700; }
@@ -10700,8 +10699,6 @@ button.primary.sim-go:disabled {
 .shd-ln:last-child { border-bottom: 0; }
 .shd-q { width: 18px; flex: none; color: var(--muted); font-weight: 700; text-align: right; }
 .shd-n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.shd-own { color: var(--good); font-weight: 700; }
-.shd-miss { color: var(--bad); font-size: 12px; font-weight: 700; }
 .shd-ln .mana-cost, .shd-ln > span:last-child:not(.shd-n) { flex: none; }
 .shd-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 8px; }
 .shd-cell { position: relative; padding: 0; border: 0; background: none; aspect-ratio: 488 / 680; border-radius: 6px; overflow: hidden; }
@@ -10815,3 +10812,11 @@ button.primary.sim-go:disabled {
 :root[data-mode="light"] .scan-cta { color: #f1d58a; }
 :root[data-mode="light"] .search-tabs button.on .st-mask { color: #e8c46a; }
 :root[data-mode="light"] .mz-tab.on { background: var(--accent); color: #f1d58a; }
+
+/* Compra il mazzo condiviso */
+.buy-note { margin: 8px 0 4px; font-size: 12.5px; color: var(--muted); }
+.buy-count { display: flex; align-items: center; justify-content: space-between; margin: 10px 0 6px; font-size: 12.5px; color: var(--muted); }
+.buy-copy { background: none; border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-size: 12px; padding: 3px 10px; cursor: pointer; }
+.buy-steps { margin: 10px 0 0; padding-left: 20px; font-size: 13px; line-height: 1.45; }
+.buy-steps li + li { margin-top: 3px; }
+.buy-go { width: 100%; margin-top: 12px; }

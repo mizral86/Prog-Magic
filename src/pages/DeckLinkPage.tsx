@@ -1,16 +1,15 @@
 // Pagina di un mazzo condiviso con un link (/mazzo#d=…, vedi src/deckLink.ts),
 // ispirata alla vista dei mazzi di ManaBox: copertina, colori, formato, prezzi,
 // Salva / Scarica / Compra, lista per tipo o costo (o a immagini) con i costi
-// di mana e, se chi apre ha una collezione, le carte che gli mancano.
+// di mana. Niente dati della collezione di chi apre: è la vista del mazzo.
 // Si apre anche senza account.
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ArtTag } from "../components/ArtCredit";
 import { CardZoomFor } from "../components/CardDetail";
-import { missingCards, neededByName } from "../components/DeckParts";
+import { DeckBuySheet } from "../components/DeckBuySheet";
 import { ManaCost, ManaSymbol } from "../components/ManaSymbol";
-import { ownedByName, useCollection } from "../collection";
 import { costGroup, costRank, DEFAULT_EXPORT, exportDeck, exportFileName, primaryType, TYPE_ORDER, typeLabel } from "../deckExport";
 import { decodeDeckLink, LinkDeck } from "../deckLink";
 import { Board, DeckCard, deckCoverUrl, FORMATS, Format, makeDeckCard, SavedDeck, useDecks } from "../decks";
@@ -20,7 +19,6 @@ import { CardIdentifier, resolveIdentifiers } from "../scryfall";
 import { CardCategory, CardInfo } from "../types";
 
 const COLORS = ["W", "U", "B", "R", "G"] as const;
-const CARDMARKET_WANTS = "https://www.cardmarket.com/it/Magic/Wants";
 
 type Group = "type" | "cost" | "none";
 type Sort = "name" | "cost" | "qty";
@@ -85,12 +83,11 @@ export default function DeckLinkPage() {
   const loc = useLocation();
   const nav = useNavigate();
   const decks = useDecks();
-  const collection = useCollection();
   const [link, setLink] = useState<LinkDeck | null | undefined>(undefined);
   const [data, setData] = useState<Resolved | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<string | null>(null);
+  const [buying, setBuying] = useState(false);
   const [group, setGroup] = useState<Group>("type");
   const [sort, setSort] = useState<Sort>("name");
   const [view, setView] = useState<View>("list");
@@ -116,14 +113,6 @@ export default function DeckLinkPage() {
       alive = false;
     };
   }, [link]);
-
-  const owned = useMemo(() => ownedByName(collection.entries), [collection.entries]);
-  const hasCollection = collection.entries.length > 0;
-
-  const flash = (m: string) => {
-    setMsg(m);
-    window.setTimeout(() => setMsg((x) => (x === m ? null : x)), 4000);
-  };
 
   if (link === null)
     return (
@@ -157,8 +146,6 @@ export default function DeckLinkPage() {
   const eur = sum((c) => c.prices?.eur ?? c.prices?.usd);
   const usd = sum((c) => c.prices?.usd);
   const tix = sum((c) => c.prices?.tix);
-  const lack = hasCollection ? missingCards(deck, owned) : null;
-  const need = neededByName(deck);
 
   function save() {
     setBusy(true);
@@ -180,24 +167,6 @@ export default function DeckLinkPage() {
     a.download = file.name;
     a.click();
     window.setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  }
-
-  async function buy() {
-    // Cardmarket non accetta un carrello da fuori: copiamo la lista (solo le
-    // carte che mancano, se c'è una collezione) e apriamo la pagina dei Wants.
-    const text = exportDeck(deck, { ...DEFAULT_EXPORT, format: "mtgo", boards: ["main", "side"], onlyMissing: hasCollection, owned });
-    try {
-      await navigator.clipboard.writeText(text);
-      flash(
-        tr(
-          'Lista copiata: su Cardmarket crea una Wants list, scegli "Aggiungi da lista" e incolla.',
-          'List copied: on Cardmarket create a Wants list, choose "Add from list" and paste.',
-        ),
-      );
-    } catch {
-      /* copia non riuscita: si apre comunque Cardmarket */
-    }
-    window.open(CARDMARKET_WANTS, "_blank", "noopener");
   }
 
   // Sezioni: comandante, poi main raggruppato, sideboard e maybeboard.
@@ -237,11 +206,6 @@ export default function DeckLinkPage() {
           : a.name.localeCompare(b.name),
     );
 
-  const lackOf = (c: DeckCard) => {
-    if (!hasCollection || c.board === "maybe" || /\bBasic\b/.test(c.typeLine)) return null;
-    const k = c.name.toLowerCase();
-    return Math.max(0, (need.get(k) ?? 0) - (owned.get(k) ?? 0));
-  };
   const open = (c: DeckCard) => setZoom(infos.get(c.id) ?? null);
 
   return (
@@ -271,7 +235,7 @@ export default function DeckLinkPage() {
           <button type="button" className="shd-btn" onClick={download}>
             ⬇ {tr("Scarica", "Download")}
           </button>
-          <button type="button" className="shd-btn" onClick={buy}>
+          <button type="button" className="shd-btn" onClick={() => setBuying(true)}>
             🛒 {tr("Compra", "Buy")}
           </button>
         </div>
@@ -288,20 +252,9 @@ export default function DeckLinkPage() {
             <small>MTGO</small>
             <b>{tix > 0 ? `${tix.toLocaleString(undefined, { maximumFractionDigits: tix < 10 ? 2 : 0 })} tix` : "—"}</b>
           </div>
-          {lack && (
-            <div>
-              <small>{tr("Ti mancano", "You're missing")}</small>
-              <b>{lack.copies > 0 ? formatMoney(lack.valueEur, "EUR") : tr("niente ✓", "nothing ✓")}</b>
-            </div>
-          )}
         </div>
       </header>
 
-      {msg && (
-        <div className="shd-toast" role="status">
-          {msg}
-        </div>
-      )}
       {notFound > 0 && (
         <div className="muted small">{tr(`${notFound} carte del link non trovate.`, `${notFound} cards from the link not found.`)}</div>
       )}
@@ -341,23 +294,12 @@ export default function DeckLinkPage() {
           </h2>
           {view === "list" ? (
             sorted(s.cards).map((c) => {
-              const l = lackOf(c);
               return (
                 <button key={`${c.board}-${c.id}`} type="button" className="shd-ln" onClick={() => open(c)}>
                   <span className="shd-q">{c.qty}</span>
                   <span className="shd-n" translate="no">
                     {c.name}
                   </span>
-                  {l !== null &&
-                    (l === 0 ? (
-                      <span className="shd-own" title={tr("Ce l'hai", "You own it")}>
-                        ✓
-                      </span>
-                    ) : (
-                      <span className="shd-miss" title={tr("Ti mancano", "You're missing")}>
-                        −{l}
-                      </span>
-                    ))}
                   {c.manaCost && <ManaCost cost={c.manaCost} size={16} />}
                 </button>
               );
@@ -375,6 +317,7 @@ export default function DeckLinkPage() {
         </section>
       ))}
 
+      {buying && <DeckBuySheet deck={deck} onClose={() => setBuying(false)} />}
       {zoom && <CardZoomFor card={zoom} onClose={() => setZoom(null)} />}
     </div>
   );
