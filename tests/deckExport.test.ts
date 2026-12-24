@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_EXPORT, exportDeck } from "../src/deckExport";
+import { buyLines, buyUrl, DEFAULT_EXPORT, exportDeck } from "../src/deckExport";
 import { decodeDeckLink, deckToLinkData, encodeDeckLink } from "../src/deckLink";
 import { card, deck, deckCard } from "./helpers";
 
@@ -61,4 +61,20 @@ test("link: porta il giorno dell'ultima modifica", async () => {
   const day = Date.UTC(2026, 11, 20);
   const back = await decodeDeckLink(await encodeDeckLink({ ...deckToLinkData(d), updatedAt: day + 3600000 }));
   assert.equal(back?.updatedAt, day);
+});
+
+test("compra: righe sommate, senza maybe e terre base, nomi MTGO per Cardhoarder", () => {
+  const d2 = deck(
+    [
+      deckCard(card("Fire // Ice", {}), 2),
+      { ...deckCard(card("Fire // Ice", {}), 1), board: "side" as const },
+      { ...deckCard(card("Mountain", { typeLine: "Basic Land — Mountain" }), 10) },
+      { ...deckCard(card("Opt", {}), 4), board: "maybe" as const },
+    ],
+    "modern",
+  );
+  assert.deepEqual(buyLines(d2, "cardmarket", { skipBasics: true }), ["3 Fire // Ice"]);
+  assert.deepEqual(buyLines(d2, "cardhoarder"), ["3 Fire/Ice", "10 Mountain"]);
+  assert.equal(buyUrl("cardhoarder", ["3 Fire/Ice", "10 Mountain"]), "https://www.cardhoarder.com/decks/upload?deck=3%20Fire%2FIce%7C%7C10%20Mountain");
+  assert.equal(buyUrl("cardmarket", [], "en"), "https://www.cardmarket.com/en/Magic/Wants");
 });

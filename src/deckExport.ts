@@ -248,3 +248,30 @@ export function exportFileName(deck: SavedDeck, format: ExportFormat): string {
   const base = deck.name.replace(/[\\/:*?"<>|]+/g, " ").trim() || "mazzo";
   return `${base}.${format === "csv" ? "csv" : format === "mtgo" ? "txt" : "txt"}`;
 }
+
+// ---------- Compra: lista per i negozi ----------
+
+export type BuyStore = "cardmarket" | "cardtrader" | "cardhoarder";
+
+/**
+ * Lista "4 Nome" per un negozio: main (con comandante) + sideboard, copie della
+ * stessa carta sommate, senza maybeboard. Cardhoarder (Magic Online) vuole i
+ * nomi MTGO: "Fire // Ice" diventa "Fire/Ice".
+ */
+export function buyLines(deck: Pick<SavedDeck, "cards">, store: BuyStore, opts: { skipBasics?: boolean } = {}): string[] {
+  const m = new Map<string, number>();
+  for (const c of deck.cards) {
+    if (c.board === "maybe") continue;
+    if (opts.skipBasics && /\bBasic\b/.test(c.typeLine) && /\bLand\b/.test(c.typeLine)) continue;
+    const name = store === "cardhoarder" ? c.name.replace(/ \/\/ /g, "/") : c.name;
+    m.set(name, (m.get(name) ?? 0) + c.qty);
+  }
+  return [...m].map(([n, q]) => `${q} ${n}`);
+}
+
+/** Pagina del negozio. Solo Cardhoarder accetta la lista nel link; gli altri vanno incollati. */
+export function buyUrl(store: BuyStore, lines: string[], lang: "it" | "en" = "it"): string {
+  if (store === "cardhoarder") return `https://www.cardhoarder.com/decks/upload?deck=${encodeURIComponent(lines.join("||"))}`;
+  if (store === "cardtrader") return "https://www.cardtrader.com/wishlists/new";
+  return `https://www.cardmarket.com/${lang}/Magic/Wants`;
+}
