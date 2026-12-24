@@ -27,7 +27,7 @@ import { resolveCards } from "../scryfall";
 import { useSessionState } from "../sessionState";
 import { CardCategory, CardInfo } from "../types";
 import { useWishlist } from "../wishlist";
-import { CardDetail, CardZoomFor } from "../components/CardDetail";
+import { CardDetail, CardNav, CardZoomFor } from "../components/CardDetail";
 import { ManaCost } from "../components/ManaSymbol";
 import {
   ColorPips,
@@ -123,8 +123,8 @@ function ArchetypeView({ format, a, data }: { format: Format; a: MetaArchetypeSt
   );
   const cards = useCards(names);
   const card = (n: string) => cards.get(n.toLowerCase());
-  const [open, setOpen] = useState<CardInfo | null>(null);
-  const [zoom, setZoom] = useState<CardInfo | null>(null);
+  const [open, setOpen] = useState<OpenCard | null>(null);
+  const [zoom, setZoom] = useState<OpenCard | null>(null);
   // Scelte della pagina (Main/Side, filtri, elenchi aperti): restano tornando indietro.
   const skey = `mm.arch.${format}.${a.name}.`;
   const sig = useMemo(() => signatureCard(a, data.archetypes), [a, data]);
@@ -173,10 +173,32 @@ function ArchetypeView({ format, a, data }: { format: Format; a: MetaArchetypeSt
       <MatchupsSection skey={skey} format={format} a={a} data={data} />
       <RecentSection format={format} a={a} />
 
-      {open && <CardDetail card={open} onClose={() => setOpen(null)} />}
-      {zoom && <CardZoomFor card={zoom} onClose={() => setZoom(null)} />}
+      {open && <CardDetail card={open.list[open.i]} onClose={() => setOpen(null)} nav={navOf(open, setOpen)} />}
+      {zoom && <CardZoomFor card={zoom.list[zoom.i]} onClose={() => setZoom(null)} nav={navOf(zoom, setZoom)} />}
     </>
   );
+}
+
+/** Carta aperta e l'elenco da cui viene, per passare alla precedente/successiva. */
+interface OpenCard {
+  list: CardInfo[];
+  i: number;
+}
+
+function openFrom(cards: (CardInfo | undefined)[], c: CardInfo): OpenCard {
+  const list = cards.filter((x): x is CardInfo => !!x?.imageUrl);
+  const i = list.indexOf(c);
+  return i < 0 ? { list: [c], i: 0 } : { list, i };
+}
+
+function navOf(o: OpenCard, set: (o: OpenCard) => void): CardNav {
+  const { list, i } = o;
+  return {
+    index: i,
+    total: list.length,
+    onPrev: i > 0 ? () => set({ list, i: i - 1 }) : undefined,
+    onNext: i < list.length - 1 ? () => set({ list, i: i + 1 }) : undefined,
+  };
 }
 
 type List = ReturnType<typeof consensusList>;
@@ -306,7 +328,7 @@ function CardsSection({
   skey: string;
   list: List;
   card: (n: string) => CardInfo | undefined;
-  onOpen: (c: CardInfo) => void;
+  onOpen: (o: OpenCard) => void;
 }) {
   const [board, setBoard] = useSessionState<"main" | "side">(skey + "board", "main");
   const [filter, setFilter] = useSessionState(skey + "filter", "all");
@@ -351,7 +373,7 @@ function CardsSection({
           const c = card(n);
           const url = c?.imageUrl ?? c?.imageSmallUrl;
           return (
-            <button key={n} type="button" className="meta-card" onClick={() => c && onOpen(c)} title={n}>
+            <button key={n} type="button" className="meta-card" onClick={() => c && onOpen(openFrom(shown.map(([x]) => card(x)), c))} title={n}>
               {url ? (
                 <img src={url} alt={n} loading="lazy" />
               ) : (
@@ -406,7 +428,7 @@ function StatsSection({
   title: string;
   cards: MetaCardStat[];
   card: (n: string) => CardInfo | undefined;
-  onZoom: (c: CardInfo) => void;
+  onZoom: (o: OpenCard) => void;
 }) {
   const [all, setAll] = useSessionState(skey + "All", false);
   const shown = all ? cards : cards.slice(0, 12);
@@ -421,7 +443,7 @@ function StatsSection({
             type="button"
             className="meta-stat-row"
             disabled={!info?.imageUrl}
-            onClick={() => info && onZoom(info)}
+            onClick={() => info && onZoom(openFrom(cards.map((x) => card(x.n)), info))}
           >
             <span className="msr-name">{c.n.split(" // ")[0]}</span>
             {info?.manaCost ? <ManaCost cost={info.manaCost.split(" // ")[0]} size={13} /> : null}

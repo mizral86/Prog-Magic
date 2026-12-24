@@ -210,6 +210,7 @@ Carico le stampe… ⇒ Loading printings…
 Nessuna stampa trovata. ⇒ No printings found.
 Scorri per muoverti · tocca per rimpicciolire ⇒ Scroll to move · tap to shrink
 Tocca la carta per ingrandire ⇒ Tap the card to enlarge
+Scorri di lato per cambiare carta · tocca per ingrandire ⇒ Swipe to change card · tap to enlarge
 {0} ingrandita ⇒ {0} enlarged
 Raccoglitore ⇒ Binder
 Condizione ⇒ Condition
