@@ -1,63 +1,63 @@
 {
- "updated": "2026-12-23T11:45",
- "updatedLabel": "23 dicembre 2026",
+ "updated": "2026-12-24T11:52",
+ "updatedLabel": "24 dicembre 2026",
  "formats": {
   "standard": {
-   "source": "MTGO e tornei cartacei (melee.gg), ultimi 14 giorni · 650 liste",
+   "source": "MTGO e tornei cartacei (melee.gg), ultimi 14 giorni · 612 liste",
    "archetypes": [
     {
      "name": "Jund Sacrifice",
-     "share": "12,6%",
+     "share": "12,1%",
      "source": "GoldenHorncall, Standard Challenge 16, 20 dic 2026, 1° (8-1)",
      "deck": "4 Biotech Specialist\n1 Bitter Triumph\n2 Blazemire Verge\n4 Blood Crypt\n4 Blooming Marsh\n1 Forest\n4 Gene Pollinator\n4 Greedy Freebooter\n4 Lively Dirge\n2 Magda, the Hoardmaster\n1 Mountain\n4 Obsessive Pursuit\n1 Smaug the Magnificent\n4 Starting Town\n4 Stomping Ground\n1 Swamp\n2 The Misty Mountains Cold\n4 The Sackville-Bagginses\n1 Thornspire Verge\n4 Torch the Tower\n3 Umbral Collar Zealot\n1 Witherbloom Charm\nSideboard\n1 Bitter Triumph\n4 Duress\n1 Fire Magic\n1 Guerrilla Gorilla\n1 Hostile Investigator\n1 Shoot the Sheriff\n1 Storm, Windrider\n1 Strategic Betrayal\n1 Terminal Criticism\n1 Test of Courage\n2 The Ooze"
     },
     {
      "name": "4c Control",
-     "share": "9,4%",
+     "share": "9,3%",
      "source": "peter780108, Standard Challenge 32, 18 dic 2026, 5° (5-2)",
      "deck": "2 Consult the Star Charts\n1 Cori Mountain Monastery\n2 Day of Judgment\n2 Fire Magic\n2 Flashback\n2 Gloomlake Verge\n1 Godless Shrine\n4 Great Hall of the Biblioplex\n2 Hallowed Fountain\n4 Inevitable Defeat\n1 Island\n4 Jeskai Revelation\n1 Mistrise Village\n1 Multiversal Passage\n3 No More Lies\n1 Plains\n2 Sacred Foundry\n2 Sear\n2 Shattered Sanctum\n3 Spell Snare\n4 Steam Vents\n4 Stock Up\n1 Stormcarved Coast\n1 Sunbillow Verge\n2 Sundown Pass\n4 Tablet of Discovery\n2 Together as One\nSideboard\n2 Day of Judgment\n2 Emeritus of Ideation\n1 Fire Magic\n2 Flashfreeze\n2 Negate\n1 Outrageous Robbery\n2 Strategic Betrayal\n1 Thor, God of Thunder\n2 Torpor Orb"
     },
     {
      "name": "Mono Green Landfall",
-     "share": "8,6%",
+     "share": "8,2%",
      "source": "Davidowiz, Standard Challenge 16, 17 dic 2026, 3° (6-2)",
      "deck": "3 Ba Sing Se\n4 Carnivorous Cultivator\n2 Defend the Rider\n1 Demolition Field\n4 Earthbender Ascension\n4 Elven Passage\n1 Escape Tunnel\n4 Fabled Passage\n13 Forest\n4 Icetill Explorer\n1 Keen-Eyed Curator\n4 Llanowar Elves\n1 Lumbering Worldwagon\n4 Mightform Harmonizer\n3 Mossborn Hydra\n2 Sapling Nursery\n4 Sazh's Chocobo\n1 Surrak, Elusive Hunter\nSideboard\n4 Meltstrider's Resolve\n1 Mossborn Hydra\n1 Pawpatch Formation\n1 Pick Your Poison\n1 Sandman, Shifting Scoundrel\n2 Sapling Nursery\n1 Soul-Guide Lantern\n1 Surrak, Elusive Hunter\n2 Torpor Orb\n1 Warg Tactics"
     },
     {
      "name": "Mono Red Aggro",
      "share": "6,2%",
-     "source": "N1ghtCrow, Standard Challenge 16, 16 dic 2026, 4° (5-2)",
-     "deck": "3 Burst Lightning\n4 Captain James T. Kirk\n3 Emberheart Challenger\n4 Hired Claw\n4 Master of Barbs\n14 Mountain\n3 Nova Hellkite\n4 Quark's Bar\n3 Rockface Village\n2 Samut, Hazoret's Champion\n2 Soulstone Sanctuary\n4 Stadium Headliner\n4 Sunspine Lynx\n4 The Naked Time\n2 Torch the Tower\nSideboard\n2 Ghost Vacuum\n2 Giant Cindermaw\n3 Hexing Squelcher\n2 Sear\n2 The Legend of Roku\n2 Torch the Tower\n2 Vengeful Tracker"
+     "source": "Bawer, Standard Challenge 32, 18 dic 2026, 5° (5-2)",
+     "deck": "4 Burst Lightning\n4 Emberheart Challenger\n3 Gastal Thrillroller\n4 Hired Claw\n2 Impractical Joke\n2 Lightning Strike\n17 Mountain\n4 Nova Hellkite\n2 Quark's Bar\n2 Rockface Village\n2 Shock\n3 Soulstone Sanctuary\n4 Sunspine Lynx\n3 Tasha Yar, Out of Time\n2 Tersa Lightshatter\n2 The Wrath of Khan\nSideboard\n3 Avengers Disassembled\n3 Cut Propulsion\n1 Ghost Vacuum\n4 Hexing Squelcher\n1 Soul-Guide Lantern\n2 The Legend of Roku\n1 The Ooze"
     },
     {
      "name": "Izzet Spellementals",
-     "share": "5,1%",
+     "share": "4,9%",
      "source": "Artem Arepin, MTG: LAVKA NEW YEAR STANDARD, 20 dic 2026, 1° (6-2)",
      "deck": "4 Hearth Elemental\n4 Eddymurk Crab\n4 Sunderflock\n4 Opt\n4 Sleight of Hand\n4 Prismari Charm\n3 Burst Lightning\n3 Flow State\n2 Spell Snare\n2 Traumatic Critique\n1 Spell Pierce\n1 Spider-Sense\n1 Abrade\n1 Impractical Joke\n1 Stock Up\n1 Winternight Stories\n4 Steam Vents\n4 Spirebluff Canal\n4 Riverpyre Verge\n6 Island\n1 Stormcarved Coast\n1 Cavern of Souls\nSideboard\n3 Colorstorm Stallion\n2 Sunspine Lynx\n2 Hydro-Man, Fluid Felon\n2 Ghost Vacuum\n2 Disdainful Stroke\n1 Flashfreeze\n1 Abrade\n1 Ill-Timed Explosion\n1 Cavern of Souls"
     },
     {
      "name": "Reanimator",
-     "share": "4,8%",
+     "share": "4,9%",
      "source": "AntoxaFK, MTG: LAVKA NEW YEAR STANDARD, 20 dic 2026, 4° (4-2-1)",
      "deck": "3 Bitter Triumph\n2 Cavern of Souls\n1 Deadly Cover-Up\n4 Deceit\n3 Duress\n1 Emeritus of Ideation // Ancestral Recall\n4 Gloomlake Verge\n1 Harvester of Misery\n1 Island\n2 Overlord of the Balemurk\n3 Requiting Hex\n4 Restless Reef\n3 Seasoned Cryomancer\n4 Shipwreck Marsh\n1 Strategic Betrayal\n4 Superior Spider-Man\n4 Swamp\n3 The Theorist, Jace Beleren\n2 Theorix Charm\n2 Uldaros Theorix\n1 Undercity Sewers\n4 Watery Grave\n1 Temple of Deceit\n2 Three Steps Ahead\nSideboard\n2 Day of Black Sun\n1 Deadly Cover-Up\n1 Disdainful Stroke\n2 Doomsday Excruciator\n1 Duress\n1 Emeritus of Ideation // Ancestral Recall\n2 Flashfreeze\n1 Ghost Vacuum\n1 M.O.D.O.K.\n1 Strategic Betrayal\n1 Wan Shi Tong, Librarian\n1 Spell Snare"
     },
     {
      "name": "Lifegain",
-     "share": "4,6%",
+     "share": "4,7%",
      "source": "bubblywubblytubbler, Standard Challenge 16, 17 dic 2026, 5° (5-2)",
      "deck": "4 Amalia Benavides Aguirre\n1 Aunt May\n4 Case of the Uneaten Feast\n3 Concealed Courtyard\n4 Enlightened Confidant\n2 Erode\n4 Federation Outpost\n1 Fountainport\n4 Godless Shrine\n1 Great Arashin City\n4 Haliya, Guided by Light\n4 Hinterland Sanctifier\n1 Liliana the Faultless\n3 Lunar Convocation\n3 Moseo, Vein's New Dean\n4 Multiversal Passage\n3 Plains\n2 Salt Vampire\n2 Seam Rip\n2 Starscape Cleric\n4 Starting Town\nSideboard\n1 Crystal Barricade\n1 Day of Judgment\n3 Duress\n1 Essence Channeler\n1 Ghost Vacuum\n1 Lunar Convocation\n1 Professor Dellian Fel\n2 Pyrrhic Strike\n2 Salt Vampire\n2 Shattered Acolyte"
     },
     {
      "name": "Dimir Control",
-     "share": "4,2%",
+     "share": "4,4%",
      "source": "Arianne, Standard Challenge 16, 20 dic 2026, 7° (5-2)",
      "deck": "2 Bitter Triumph\n1 Cavern of Souls\n2 Deadly Cover-Up\n4 Deceit\n2 Emeritus of Ideation\n4 Gloomlake Verge\n4 Kavaero, Mind-Bitten\n3 Multiversal Passage\n4 Requiting Hex\n3 Restless Reef\n2 Salt Vampire\n3 Seasoned Cryomancer\n3 Shipwreck Marsh\n1 Sphinx of False Conclusions\n4 Swamp\n1 The Soul Stone\n2 The Theorist, Jace Beleren\n1 The Unicomplex\n2 Theorix Charm\n2 Three Steps Ahead\n2 Uldaros Theorix\n2 Undercity Sewers\n2 Vraska's Final Mercy\n4 Watery Grave\nSideboard\n1 Day of Black Sun\n1 Disdainful Stroke\n3 Duress\n1 Engineered Explosives\n2 Flashfreeze\n2 M.O.D.O.K.\n1 Negate\n2 Oildeep Gearhulk\n2 Spell Snare"
     }
    ],
-   "details": "d538f58275"
+   "details": "c127b60e8e"
   },
   "pioneer": {
-   "source": "MTGO e tornei cartacei (melee.gg), ultimi 30 giorni · 827 liste",
+   "source": "MTGO e tornei cartacei (melee.gg), ultimi 30 giorni · 825 liste",
    "archetypes": [
     {
      "name": "Temur Lessons",
@@ -72,16 +72,16 @@
      "deck": "4 Abrupt Decay\n2 Bitter Triumph\n4 Blooming Marsh\n1 Boseiju, Who Endures\n1 Castle Locthwain\n1 Culling Ritual\n2 Duress\n4 Fatal Push\n1 Forest\n4 Graveyard Trespasser\n4 Llanowar Wastes\n4 Mutavault\n4 Overgrown Tomb\n3 Professor Dellian Fel\n2 Restless Cottage\n4 Salt Vampire\n3 Sheoldred, the Apocalypse\n2 Swamp\n1 Takenuma, Abandoned Mire\n4 Thoughtseize\n4 Unholy Annex // Ritual Chamber\n1 Urborg, Tomb of Yawgmoth\nSideboard\n2 Culling Ritual\n2 Duress\n3 Go Blank\n2 Invoke Despair\n1 Professor Dellian Fel\n1 Ray of Enfeeblement\n4 Strategic Betrayal"
     },
     {
-     "name": "Simic Scapeshift",
-     "share": "6,9%",
-     "source": "lethargicarcher, Pioneer Challenge 16, 20 dic 2026, 7° (4-3)",
-     "deck": "1 Aftermath Analyst\n4 Arboreal Grazer\n1 Arid Archway\n2 Boseiju, Who Endures\n4 Crumbling Vestige\n1 Cryptic Caves\n1 Echoing Deeps\n4 Extrapolate the Impossible\n1 Ferenginar\n2 Forest\n3 Genesis Device\n1 Ipnu Rivulet\n4 Lotus Field\n4 Lumra, Bellow of the Woods\n1 Lush Portico\n1 Memorial to Folly\n1 Mystic Sanctuary\n3 Port of Karfell\n3 Scapeshift\n1 Snow-Covered Forest\n4 Spelunking\n4 Starting Town\n2 The Wandering Minstrel\n3 Underground Mortuary\n4 Warp Speed\nSideboard\n1 Abrupt Decay\n1 Aftermath Analyst\n1 Assassin's Trophy\n1 Duress\n1 Finale of Devastation\n1 Genesis Device\n2 Jennifer Walters\n1 Kenrith, the Returned King\n1 Scapeshift\n1 Splendid Reclamation\n2 Thoughtseize\n2 Voice of Victory"
-    },
-    {
      "name": "Jund Sacrifice",
      "share": "6,8%",
      "source": "Capitano_CL, Pioneer Challenge 32, 17 dic 2026, 1° (9-0)",
      "deck": "4 Biotech Specialist\n4 Blackcleave Cliffs\n2 Blood Crypt\n4 Blooming Marsh\n4 Deadly Dispute\n2 Fatal Push\n4 Greedy Freebooter\n4 Lively Dirge\n2 Mayhem Devil\n1 Mountain\n4 Overgrown Tomb\n4 Shambling Ghast\n4 Shrapnel Blast\n2 Springleaf Drum\n4 Starting Town\n2 Stomping Ground\n1 Swamp\n4 The Sackville-Bagginses\n4 Voldaren Epicure\nSideboard\n2 Fatal Push\n2 Go for the Throat\n1 Mayhem Devil\n3 Ob Nixilis, the Adversary\n4 Thoughtseize\n3 Tormod's Crypt"
+    },
+    {
+     "name": "Simic Scapeshift",
+     "share": "6,8%",
+     "source": "lethargicarcher, Pioneer Challenge 16, 20 dic 2026, 7° (4-3)",
+     "deck": "1 Aftermath Analyst\n4 Arboreal Grazer\n1 Arid Archway\n2 Boseiju, Who Endures\n4 Crumbling Vestige\n1 Cryptic Caves\n1 Echoing Deeps\n4 Extrapolate the Impossible\n1 Ferenginar\n2 Forest\n3 Genesis Device\n1 Ipnu Rivulet\n4 Lotus Field\n4 Lumra, Bellow of the Woods\n1 Lush Portico\n1 Memorial to Folly\n1 Mystic Sanctuary\n3 Port of Karfell\n3 Scapeshift\n1 Snow-Covered Forest\n4 Spelunking\n4 Starting Town\n2 The Wandering Minstrel\n3 Underground Mortuary\n4 Warp Speed\nSideboard\n1 Abrupt Decay\n1 Aftermath Analyst\n1 Assassin's Trophy\n1 Duress\n1 Finale of Devastation\n1 Genesis Device\n2 Jennifer Walters\n1 Kenrith, the Returned King\n1 Scapeshift\n1 Splendid Reclamation\n2 Thoughtseize\n2 Voice of Victory"
     },
     {
      "name": "Abzan Greasefang",
@@ -108,52 +108,52 @@
      "deck": "4 Adeline, Resplendent Cathar\n2 Arachne, Psionic Weaver\n2 Basri, Tomorrow's Champion\n2 Brave the Elements\n2 Brutal Cathar\n3 Cavern of Souls\n4 Coppercoat Vanguard\n3 Dauntless Bodyguard\n2 Eiganjo, Seat of the Empire\n2 Erode\n3 Kytheon, Hero of Akros\n4 Mox Amber\n4 Mutavault\n9 Plains\n1 Recruitment Officer\n1 Shefet Dunes\n4 Thalia's Lieutenant\n4 Thalia, Guardian of Thraben\n1 The Queen of Dale\n3 Zack Fair\nSideboard\n2 Aven Interrupter\n1 Brave the Elements\n2 Clarion Conqueror\n1 Get Lost\n3 Rest in Peace\n3 Seam Rip\n3 Wedding Announcement"
     }
    ],
-   "details": "01561a7a73"
+   "details": "126288d29d"
   },
   "modern": {
-   "source": "MTGO e tornei cartacei (melee.gg), ultimi 30 giorni · 2544 liste",
+   "source": "MTGO e tornei cartacei (melee.gg), ultimi 30 giorni · 2470 liste",
    "archetypes": [
     {
      "name": "Boros Energy",
-     "share": "11,7%",
-     "source": "Gavin5499, Modern Challenge 32, 16 dic 2026, 1° (7-2)",
-     "deck": "4 Ajani, Nacatl Pariah\n3 Arena of Glory\n4 Arid Mesa\n1 Blood Moon\n3 Captain James T. Kirk\n2 Elegant Parlor\n3 Flooded Strand\n4 Galvanic Discharge\n3 Goblin Bombardment\n4 Guide of Souls\n2 Lightning Bolt\n4 Marsh Flats\n1 Mountain\n4 Ocelot Pride\n3 Plains\n4 Ragavan, Nimble Pilferer\n3 Sacred Foundry\n3 Seasoned Pyromancer\n1 Thraben Charm\n4 Voice of Victory\nSideboard\n2 Blood Moon\n1 Celestial Purge\n2 High Noon\n2 Obsidian Charmaw\n1 Prismatic Ending\n1 Rest in Peace\n2 Sanctifier en-Vec\n1 The Legend of Roku\n1 Wear // Tear\n2 Wrath of the Skies"
+     "share": "11,8%",
+     "source": "rastaf, Modern Challenge 32, 17 dic 2026, 3° (6-2)",
+     "deck": "4 Ajani, Nacatl Pariah\n3 Arena of Glory\n4 Arid Mesa\n1 Blood Moon\n3 Captain James T. Kirk\n1 Dalkovan Encampment\n2 Elegant Parlor\n3 Flooded Strand\n4 Galvanic Discharge\n3 Goblin Bombardment\n4 Guide of Souls\n2 Lightning Bolt\n4 Marsh Flats\n1 Mountain\n4 Ocelot Pride\n2 Plains\n4 Ragavan, Nimble Pilferer\n1 Ranger-Captain of Eos\n3 Sacred Foundry\n2 Seasoned Pyromancer\n1 Thraben Charm\n4 Voice of Victory\nSideboard\n1 Blood Moon\n1 Celestial Purge\n2 High Noon\n1 Meltdown\n1 Obsidian Charmaw\n2 Orim's Chant\n2 Rest in Peace\n1 Surgical Extraction\n2 Wear // Tear\n2 Wrath of the Skies"
     },
     {
      "name": "Tron",
-     "share": "7,2%",
+     "share": "7,3%",
      "source": "Odin2015, Modern Challenge 32, 17 dic 2026, 5° (5-2)",
      "deck": "1 Abstergo Entertainment\n1 Breaker of Creation\n3 Chalice of the Void\n3 Devourer of Destiny\n2 Dismember\n4 Eldrazi Temple\n1 Emrakul, the Promised End\n4 Expedition Map\n3 Glaring Fleshraker\n4 Karn, the Great Creator\n4 Kozilek's Command\n4 Mind Stone\n1 Swamp\n2 Thought-Knot Seer\n4 Ugin's Labyrinth\n4 Ugin, Eye of the Storms\n1 Ulamog, the Ceaseless Hunger\n4 Urza's Mine\n4 Urza's Power Plant\n4 Urza's Tower\n2 Warping Wail\nSideboard\n1 Cityscape Leveler\n1 Disruptor Flute\n1 Ensnaring Bridge\n1 Extinguisher Battleship\n1 Grafdigger's Cage\n2 Karn, Argent Defender\n1 Liquimetal Coating\n1 The Filigree Sylex\n1 The Stone Brain\n1 Tormod's Crypt\n2 Torpor Orb\n1 Trinisphere\n1 Walking Ballista"
     },
     {
      "name": "Affinity",
-     "share": "6,5%",
+     "share": "6,6%",
      "source": "jessy_samek, Modern Challenge 16, 19 dic 2026, 1° (6-2)",
      "deck": "2 Arcbound Ravager\n3 Claws of Gix\n3 Emry, Lurker of the Loch\n4 Engineered Explosives\n3 Fiery Islet\n2 Island\n4 Kappa Cannoneer\n3 Metallic Rebuke\n4 Mishra's Bauble\n4 Mox Opal\n4 Pinnacle Emissary\n1 Pithing Needle\n1 Shadowspear\n2 Shivan Reef\n2 Sink into Stupor\n1 Skateboard\n3 Spirebluff Canal\n2 Steam Vents\n4 Tormod's Crypt\n4 Urza's Saga\n4 Weapons Manufacturing\nSideboard\n2 Blood Moon\n3 Consign to Memory\n2 Damping Sphere\n2 Force of Negation\n3 Galvanic Blast\n1 Harbinger of the Seas\n1 Vexing Bauble\n1 Whipflare"
     },
     {
      "name": "Rakdos Midrange",
-     "share": "5,6%",
+     "share": "5,5%",
      "source": "therock988, Modern Challenge 32, 20 dic 2026, 1°",
      "deck": "1 Arid Mesa\n1 Blackcleave Cliffs\n3 Blood Crypt\n1 Blood Moon\n4 Bloodstained Mire\n4 Dark Matter Manipulator\n4 Detective's Phoenix\n1 Fatal Push\n4 Fear of Missing Out\n4 Lightning Bolt\n4 Mishra's Bauble\n4 Moonshadow\n1 Mountain\n4 Nethergoyf\n1 Nihil Spellbomb\n4 Polluted Delta\n1 Raucous Theater\n4 Street Wraith\n2 Swamp\n4 Thoughtseize\n2 Troll of Khazad-dûm\n2 Unholy Heat\nSideboard\n1 Blood Moon\n2 Fatal Push\n2 Glistening Deluge\n1 Ingot Chewer\n1 Inquisition of Kozilek\n2 Meltdown\n1 Nihil Spellbomb\n2 Ob Nixilis, the Adversary\n3 Obsidian Charmaw"
     },
     {
+     "name": "Dimir Frog",
+     "share": "5,0%",
+     "source": "jtl005, Modern Challenge 32, 17 dic 2026, 1° (8-1)",
+     "deck": "2 Bloodstained Mire\n4 Counterspell\n4 Fatal Push\n1 Flooded Strand\n4 Force of Negation\n1 Harbinger of the Seas\n2 Island\n2 Marsh Flats\n2 Orcish Bowmasters\n1 Otawara, Soaring City\n4 Polluted Delta\n4 Psychic Frog\n4 Quantum Riddler\n1 Scalding Tarn\n2 Sheoldred's Edict\n2 Sink into Stupor\n2 Spell Snare\n4 Subtlety\n1 Swamp\n3 Tamiyo, Inquisitive Student\n4 Thoughtseize\n2 Undercity Sewers\n4 Watery Grave\nSideboard\n1 Bloodchief's Thirst\n4 Consign to Memory\n2 Engineered Explosives\n1 Harbinger of the Seas\n3 Leyline of the Void\n1 Mystical Dispute\n2 Orcish Bowmasters\n1 Spell Pierce"
+    },
+    {
      "name": "Prowess",
-     "share": "5,3%",
+     "share": "4,9%",
      "source": "qbturtle15, Modern Challenge 32, 20 dic 2026, 5° (5-2)",
      "deck": "1 Arid Mesa\n4 Bloodstained Mire\n4 Cori-Steel Cutter\n4 Dragon's Rage Channeler\n1 Elegant Parlor\n4 Fire-Brained Scheme\n4 Lava Dart\n4 Lightning Bolt\n4 Mishra's Bauble\n4 Monastery Swiftspear\n3 Mountain\n4 Mutagenic Growth\n3 Pompous Battlemage\n3 Practiced Offense\n3 Sacred Foundry\n3 Slickshot Show-Off\n3 Sunbaked Canyon\n4 Wooded Foothills\nSideboard\n3 Molten Rain\n3 Orim's Chant\n2 Path to Exile\n3 Tormod's Crypt\n4 Wear // Tear"
     },
     {
      "name": "Azorius Control",
-     "share": "5,0%",
+     "share": "4,8%",
      "source": "BlankCard, Neutral Ground Hosts MTG: Modern CASH Tournament, 20 dic 2026, 2° (2-1)",
      "deck": "1 Scalding Tarn\n1 Isochron Scepter\n3 Plains\n1 Otawara, Soaring City\n3 Meticulous Archive\n1 Monumental Henge\n4 Orim's Chant\n2 Island\n3 Hallowed Fountain\n4 Flooded Strand\n4 Teferi, Time Raveler\n4 Solitude\n3 Supreme Verdict\n2 Consult the Star Charts\n3 Erode\n2 Mystic Gate\n4 Narset, Parter of Veils\n3 Day's Undoing\n1 Geier Reach Sanitarium\n4 Silence\n1 Ashiok, Dream Render\n1 The Theorist, Jace Beleren\n1 Force of Negation\n2 Sink into Stupor\n1 Theorist's Sanctum\n1 Arid Mesa\nSideboard\n1 Kaheera, the Orphanguard\n3 Wrath of the Skies\n3 High Noon\n4 Consign to Memory\n1 Isochron Scepter\n1 Rest in Peace\n1 Ashiok, Dream Render\n1 Force of Negation"
-    },
-    {
-     "name": "Dimir Frog",
-     "share": "4,9%",
-     "source": "jtl005, Modern Challenge 32, 17 dic 2026, 1° (8-1)",
-     "deck": "2 Bloodstained Mire\n4 Counterspell\n4 Fatal Push\n1 Flooded Strand\n4 Force of Negation\n1 Harbinger of the Seas\n2 Island\n2 Marsh Flats\n2 Orcish Bowmasters\n1 Otawara, Soaring City\n4 Polluted Delta\n4 Psychic Frog\n4 Quantum Riddler\n1 Scalding Tarn\n2 Sheoldred's Edict\n2 Sink into Stupor\n2 Spell Snare\n4 Subtlety\n1 Swamp\n3 Tamiyo, Inquisitive Student\n4 Thoughtseize\n2 Undercity Sewers\n4 Watery Grave\nSideboard\n1 Bloodchief's Thirst\n4 Consign to Memory\n2 Engineered Explosives\n1 Harbinger of the Seas\n3 Leyline of the Void\n1 Mystical Dispute\n2 Orcish Bowmasters\n1 Spell Pierce"
     },
     {
      "name": "Ruby Storm",
@@ -162,10 +162,10 @@
      "deck": "2 Arid Mesa\n2 Artist's Talent\n2 Bloodstained Mire\n2 Boseiju, Who Endures\n2 Commercial District\n4 Desperate Ritual\n1 Gemstone Caverns\n4 Hex Magic\n4 Manamorphose\n4 Mountain\n3 Past in Flames\n4 Pyretic Ritual\n4 Ral, Monsoon Mage\n3 Reckless Impulse\n4 Ruby Medallion\n2 Scalding Tarn\n1 Stomping Ground\n2 Twinned Vision\n2 Valakut Awakening\n2 Wish\n3 Wooded Foothills\n3 Wrenn's Resolve\nSideboard\n1 Brotherhood's End\n2 Defense Grid\n1 Galvanic Relay\n1 Grapeshot\n1 Meltdown\n3 Nature's Claim\n1 Past in Flames\n1 Stormscale Scion\n1 Untimely Malfunction\n3 Veil of Summer"
     }
    ],
-   "details": "8561722d24"
+   "details": "4d162ce72d"
   },
   "pauper": {
-   "source": "MTGO e tornei cartacei (melee.gg), ultimi 30 giorni · 3940 liste",
+   "source": "MTGO e tornei cartacei (melee.gg), ultimi 30 giorni · 3850 liste",
    "archetypes": [
     {
      "name": "Red Madness",
@@ -181,7 +181,7 @@
     },
     {
      "name": "Mono Blue Terror",
-     "share": "6,5%",
+     "share": "6,4%",
      "source": "mike87, 4^ TAPPA LEGA PAUPER TREVISO, 20 dic 2026, 1° (4-0)",
      "deck": "15 Snow-Covered Island\n1 Artful Dodge\n4 Brainstorm\n1 Dispel\n2 Force Spike\n4 Mental Note\n3 Piracy Charm\n2 Ponder\n1 Sleep of the Dead\n2 Spell Pierce\n4 Thought Scour\n4 Counterspell\n2 Plunder the Trollshaws\n1 Deem Inferior\n1 Deep Analysis\n1 Murmuring Mystic\n4 Lórien Revealed\n4 Cryptic Serpent\n4 Tolarian Terror\nSideboard\n4 Annul\n3 Blue Elemental Blast\n1 Campfire\n1 Dispel\n3 Hydroblast\n2 Spreading Seas\n1 Deem Inferior"
     },
@@ -193,15 +193,15 @@
     },
     {
      "name": "Grixis Affinity",
-     "share": "5,0%",
+     "share": "5,1%",
      "source": "Lorenzo Bachiorri, IPT - The Pauper Before Christmas, 20 dic 2026, 1° (7-1-1)",
      "deck": "3 Krark-Clan Shaman\n4 Refurbished Familiar\n4 Utrom Monitor\n4 Myr Enforcer\n2 Blood Fountain\n3 Nihil Spellbomb\n4 Ichor Wellspring\n4 Galvanic Blast\n2 Toxin Analysis\n2 Cast Down\n4 Reckoner's Bargain\n4 Thoughtcast\n1 Makeshift Munitions\n4 Drossforge Bridge\n2 Great Furnace\n4 Mistvault Bridge\n2 Seat of the Synod\n3 Silverbluff Bridge\n4 Vault of Whispers\nSideboard\n4 Blue Elemental Blast\n1 Hydroblast\n1 Krark-Clan Shaman\n4 Red Elemental Blast\n3 Vandalblast\n2 Negate"
     },
     {
      "name": "Red Rally",
      "share": "4,3%",
-     "source": "eugeniu, Season 2 - Stage 2 (ADM), 16 dic 2026, 3° (3-1)",
-     "deck": "4 Burning-Tree Emissary\n2 Chain Lightning\n4 Clockwork Percussionist\n1 Fireblast\n4 Galvanic Blast\n4 Goblin Bushwhacker\n4 Goblin Tomb Raider\n4 Great Furnace\n3 Inventor's Axe\n4 Lightning Bolt\n14 Mountain\n4 Rally at the Hornburg\n2 Reckless Impulse\n4 Voldaren Epicure\n2 Wrenn's Resolve\nSideboard\n3 Cast into the Fire\n4 Red Elemental Blast\n3 Smash to Smithereens\n3 Tectonic Hazard\n2 Tormod's Crypt"
+     "source": "Mark DeMonbreun, Season 1 Invitational, 19 dic 2026, 5° (3-2)",
+     "deck": "4 Clockwork Percussionist\n4 Goblin Tomb Raider\n4 Goblin Bushwhacker\n4 Burning-Tree Emissary\n4 Rally at the Hornburg\n3 Gingerbrute\n4 Lightning Bolt\n4 Galvanic Blast\n3 Inventor's Axe\n2 Fireblast\n2 Wrenn's Resolve\n1 End the Festivities\n2 Chain Lightning\n4 Great Furnace\n15 Mountain\nSideboard\n4 Smash to Smithereens\n3 End the Festivities\n4 Relic of Progenitus\n1 Soul-Guide Lantern\n2 Flaring Pain\n1 Tectonic Hazard"
     },
     {
      "name": "Elves",
@@ -216,16 +216,16 @@
      "deck": "3 Ancient Den\n1 Bojuka Bog\n1 Boros Garrison\n4 Dispatch\n4 Galvanic Blast\n4 Glint Hawk\n3 Great Furnace\n1 Journey to Nowhere\n3 Kabira Crossroads\n4 Kor Skyfisher\n4 Lembas\n4 Lightning Bolt\n1 Makeshift Munitions\n4 Melded Moxite\n2 Mountain\n2 Plains\n4 Pursue the Past\n1 Radiant Fountain\n4 Sneaky Snacker\n2 Soul-Guide Lantern\n4 Wind-Scarred Crag\nSideboard\n1 Destroy Evil\n1 Dust to Dust\n2 Kor Sanctifiers\n2 Martyr of Ashes\n3 Red Elemental Blast\n1 Relic of Progenitus\n3 Return to Dust\n2 Vulshok Sorcerer"
     }
    ],
-   "details": "1421e5b394"
+   "details": "01a3a43c34"
   },
   "legacy": {
-   "source": "MTGO e tornei cartacei (melee.gg), ultimi 30 giorni · 3765 liste",
+   "source": "MTGO e tornei cartacei (melee.gg), ultimi 30 giorni · 3736 liste",
    "archetypes": [
     {
      "name": "Dimir Hogaak",
      "share": "10,8%",
-     "source": "kasa, Legacy Challenge 16, 16 dic 2026, 1° (7-1)",
-     "deck": "4 Brainstorm\n1 Brazen Borrower\n4 Dark Matter Manipulator\n4 Daze\n1 Dryad Arbor\n4 Force of Will\n4 Hogaak, Arisen Necropolis\n2 Kaito, Bane of Nightmares\n4 Misty Rainforest\n3 Mockingbird\n4 Moonshadow\n3 Orcish Bowmasters\n2 Ponder\n4 Stitcher's Supplier\n1 Swamp\n2 Thoughtseize\n1 Undercity Sewers\n4 Underground Sea\n4 Verdant Catacombs\n4 Wasteland\nSideboard\n1 Brazen Borrower\n1 Consign to Memory\n3 Dauthi Voidwalker\n4 Fatal Push\n1 Force of Negation\n1 Kaito, Bane of Nightmares\n1 Karakas\n1 Orcish Bowmasters\n1 Snuff Out\n1 Thoughtseize"
+     "source": "Sentriplets, Кубок TOPdeck.Ru по Legacy - 2026, 19 dic 2026, 1° (8-1-1)",
+     "deck": "4 Stitcher's Supplier\n1 Swamp\n2 Thoughtseize\n2 Kaito, Bane of Nightmares\n4 Force of Will\n4 Underground Sea\n3 Mockingbird\n1 Dryad Arbor\n4 Misty Rainforest\n3 Ponder\n4 Wasteland\n3 Orcish Bowmasters\n4 Dark Matter Manipulator\n1 Undercity Sewers\n4 Moonshadow\n4 Verdant Catacombs\n1 Brazen Borrower\n4 Brainstorm\n4 Hogaak, Arisen Necropolis\n3 Daze\nSideboard\n2 Dauthi Voidwalker\n4 Fatal Push\n1 Karakas\n2 Force of Negation\n2 Consign to Memory\n2 Massacre\n2 Brazen Borrower"
     },
     {
      "name": "Lands",
@@ -235,9 +235,9 @@
     },
     {
      "name": "Azorius Midrange",
-     "share": "4,5%",
-     "source": "Capitano_CL, Legacy Challenge 16, 16 dic 2026, 2° (7-1)",
-     "deck": "4 Brainstorm\n1 Consign to Memory\n3 Daze\n4 Flooded Strand\n4 Force of Will\n3 Island\n1 Karakas\n1 Meticulous Archive\n2 Murktide Regent\n1 Mystic Sanctuary\n4 Phelia, Exuberant Shepherd\n1 Plains\n2 Polluted Delta\n4 Ponder\n1 Prismatic Ending\n4 Quantum Riddler\n1 Scalding Tarn\n1 Snapcaster Mage\n4 Stifle\n4 Swords to Plowshares\n4 Tamiyo, Inquisitive Student\n2 Tundra\n4 Wasteland\nSideboard\n1 Celestial Purge\n1 Consign to Memory\n2 Containment Priest\n2 Force of Negation\n2 Harbinger of the Seas\n1 Karakas\n2 Lavinia, Azorius Renegade\n1 Surgical Extraction\n3 Wrath of the Skies"
+     "share": "4,4%",
+     "source": "kentaro_hokori, Legacy Challenge 32, 19 dic 2026, 5° (5-1)",
+     "deck": "1 Arid Mesa\n4 Brainstorm\n1 Consign to Memory\n4 Daze\n4 Flooded Strand\n4 Force of Will\n2 Island\n1 Karakas\n1 Meticulous Archive\n1 Misty Rainforest\n2 Murktide Regent\n4 Phelia, Exuberant Shepherd\n1 Plains\n1 Polluted Delta\n4 Ponder\n1 Prismatic Ending\n4 Quantum Riddler\n1 Scalding Tarn\n4 Stifle\n4 Swords to Plowshares\n4 Tamiyo, Inquisitive Student\n3 Tundra\n4 Wasteland\nSideboard\n1 Celestial Purge\n1 Consign to Memory\n2 Containment Priest\n1 Erode\n3 Force of Negation\n2 Lavinia, Azorius Renegade\n1 Prismatic Ending\n2 Surgical Extraction\n2 Wrath of the Skies"
     },
     {
      "name": "Aluren",
@@ -259,21 +259,21 @@
     },
     {
      "name": "Sneak and Show",
-     "share": "3,9%",
+     "share": "3,8%",
      "source": "Ark4n, Legacy Challenge 32, 19 dic 2026, 1° (8-1)",
      "deck": "4 Ancient Tomb\n2 Archon of Cruelty\n4 Atraxa, Grand Unifier\n4 Brainstorm\n1 Chrome Mox\n1 City of Traitors\n2 Daze\n2 Emrakul, the Aeons Torn\n1 Flooded Strand\n4 Force of Will\n2 Island\n4 Lotus Petal\n1 Misty Rainforest\n1 Mountain\n1 Omniscience\n1 Polluted Delta\n4 Ponder\n1 Prismari Charm\n4 Scalding Tarn\n4 Show and Tell\n4 Sneak Attack\n4 Stock Up\n1 Thundering Falls\n3 Volcanic Island\nSideboard\n1 Abrade\n2 Brotherhood's End\n1 Consign to Memory\n2 Flusterstorm\n1 Fury\n1 Ghost Vacuum\n3 Grafdigger's Cage\n1 Hexing Squelcher\n1 Hydroblast\n1 Magus of the Moon\n1 Pyroblast"
     },
     {
      "name": "Sewer - Cam Combo",
-     "share": "3,7%",
+     "share": "3,8%",
      "source": "Thiago Meneghin, Mont Weekly Legacy, 17 dic 2026, 2° (3-0-1)",
      "deck": "1 Agatha's Soul Cauldron\n3 Arena of Glory\n1 Bloodstained Mire\n1 Chromatic Star\n4 Emry, Lurker of the Loch\n4 Goblin Engineer\n4 Goblin Welder\n1 Haywire Mite\n1 Kappa Cannoneer\n1 Legion Extruder\n1 Lion's Eye Diamond\n4 Lotus Petal\n3 Melded Moxite\n4 Mishra's Bauble\n1 Mountain\n4 Mox Opal\n1 Phyrexian Dragon Engine\n1 Pithing Needle\n1 Pyrite Spellbomb\n3 Scalding Tarn\n2 Seat of the Synod\n4 Sewer-veillance Cam\n1 Skateboard\n1 Thundering Falls\n4 Urza's Saga\n4 Volcanic Island\nSideboard\n1 Abrade\n3 Boomerang Basics\n1 Damping Sphere\n2 Disruptor Flute\n3 Flusterstorm\n1 Kappa Cannoneer\n1 Lightning Bolt\n1 Spell Pierce\n1 Tormod's Crypt\n1 Torpor Orb"
     }
    ],
-   "details": "2ba33b0fae"
+   "details": "f9caff20a6"
   },
   "vintage": {
-   "source": "MTGO e tornei cartacei (melee.gg), ultimi 30 giorni · 1109 liste",
+   "source": "MTGO e tornei cartacei (melee.gg), ultimi 30 giorni · 1105 liste",
    "archetypes": [
     {
      "name": "Esper Lurrus Control",
@@ -283,13 +283,13 @@
     },
     {
      "name": "Raker Shops",
-     "share": "11,7%",
+     "share": "11,8%",
      "source": "Peppembr, Vintage Challenge 32, 19 dic 2026, 1° (8-1)",
      "deck": "4 Ancient Tomb\n1 Black Lotus\n1 Chalice of the Void\n1 City of Traitors\n4 Glaring Fleshraker\n4 Grim Monolith\n1 Inventors' Fair\n1 Karn, the Great Creator\n1 Mana Crypt\n1 Mana Vault\n2 Manifold Key\n1 Memory Jar\n4 Mishra's Workshop\n1 Mox Emerald\n1 Mox Jet\n1 Mox Opal\n1 Mox Pearl\n1 Mox Ruby\n1 Mox Sapphire\n1 Mystic Forge\n1 Pithing Needle\n4 Scrawling Crawler\n4 Sensei's Divining Top\n1 Sol Ring\n3 Talon Gates of Madara\n4 Tezzeret, Cruel Captain\n1 The Fantasticar\n4 The One Ring\n1 Time Vault\n1 Tolarian Academy\n1 Urza's Saga\n1 Vexing Bauble\n1 Voltaic Key\nSideboard\n2 Argentum Masticore\n3 Defense Grid\n2 Dismember\n2 Grafdigger's Cage\n3 Mindbreak Trap\n1 Mycosynth Lattice\n2 Portable Hole"
     },
     {
      "name": "Initiative",
-     "share": "7,9%",
+     "share": "8,0%",
      "source": "Munchlax446, Vintage Challenge 32, 20 dic 2026, 1° (8-1)",
      "deck": "4 Ancient Tomb\n4 Anointed Peacekeeper\n4 Archon of Emeria\n1 Black Lotus\n4 Cavern of Souls\n4 Chancellor of the Annex\n4 Chrome Mox\n4 Clarion Conqueror\n1 Mana Crypt\n1 Mental Misstep\n1 Mox Emerald\n1 Mox Jet\n1 Mox Pearl\n1 Mox Ruby\n1 Mox Sapphire\n2 Plains\n4 Seasoned Dungeoneer\n1 Sol Ring\n1 Strip Mine\n1 Vexing Bauble\n3 Void Mirror\n4 Wasteland\n4 White Plume Adventurer\n4 Witch Enchanter\nSideboard\n4 Containment Priest\n4 Leyline of the Void\n4 Mindbreak Trap\n3 Swords to Plowshares"
     },
@@ -324,49 +324,49 @@
      "deck": "1 Ancestral Recall\n1 Black Lotus\n2 Flame of Anor\n1 Flooded Strand\n1 Flusterstorm\n2 Force of Negation\n4 Force of Will\n1 Forth Eorlingas!\n1 Gitaxian Probe\n1 Hexing Squelcher\n1 Island\n1 Lórien Revealed\n1 Mana Crypt\n1 Mana Vault\n1 Mental Misstep\n2 Misty Rainforest\n1 Mox Emerald\n1 Mox Jet\n1 Mox Opal\n1 Mox Pearl\n1 Mox Ruby\n1 Mox Sapphire\n4 Paradoxical Outcome\n1 Pithing Needle\n1 Polluted Delta\n1 Portable Hole\n2 Scalding Tarn\n1 Snapcaster Mage\n1 Sol Ring\n1 Soul-Guide Lantern\n4 Stock Up\n2 Swords to Plowshares\n4 Thundertrap Trainer\n1 Time Walk\n1 Tolarian Academy\n3 Tundra\n1 Urza's Saga\n1 Vexing Bauble\n3 Volcanic Island\nSideboard\n3 Consign to Memory\n2 Containment Priest\n1 Lurrus of the Dream-Den\n2 Overencumbered\n2 Red Elemental Blast\n1 Seal of Cleansing\n1 Soul-Guide Lantern\n2 Swords to Plowshares\n1 The Tabernacle at Pendrell Vale"
     }
    ],
-   "details": "45a37dff28"
+   "details": "e59fede20a"
   },
   "commander": {
    "source": "EDHREC, comandanti più usati nell'ultimo mese",
    "archetypes": [
     {
      "name": "Y'shtola, Night's Blessed",
-     "note": "comandante · 7241 mazzi su EDHREC",
+     "note": "comandante · 7329 mazzi su EDHREC",
      "deck": "Commander\n1 Y'shtola, Night's Blessed"
     },
     {
      "name": "Jace, Multiverse Architect",
-     "note": "comandante · 6601 mazzi su EDHREC",
+     "note": "comandante · 6684 mazzi su EDHREC",
      "deck": "Commander\n1 Jace, Multiverse Architect"
     },
     {
-     "name": "Hearthhull, the Worldseed",
-     "note": "comandante · 5018 mazzi su EDHREC",
-     "deck": "Commander\n1 Hearthhull, the Worldseed"
-    },
-    {
-     "name": "Giada, Font of Hope",
-     "note": "comandante · 4953 mazzi su EDHREC",
-     "deck": "Commander\n1 Giada, Font of Hope"
-    },
-    {
      "name": "Muad'Dib, Prophet Foretold",
-     "note": "comandante · 4902 mazzi su EDHREC",
+     "note": "comandante · 5084 mazzi su EDHREC",
      "deck": "Commander\n1 Muad'Dib, Prophet Foretold"
     },
     {
-     "name": "Kaalia of the Vast",
-     "note": "comandante · 4867 mazzi su EDHREC",
-     "deck": "Commander\n1 Kaalia of the Vast"
+     "name": "Hearthhull, the Worldseed",
+     "note": "comandante · 5062 mazzi su EDHREC",
+     "deck": "Commander\n1 Hearthhull, the Worldseed"
     },
     {
      "name": "Princess Irulan Corrino",
-     "note": "comandante · 4842 mazzi su EDHREC",
+     "note": "comandante · 5023 mazzi su EDHREC",
      "deck": "Commander\n1 Princess Irulan Corrino"
     },
     {
+     "name": "Giada, Font of Hope",
+     "note": "comandante · 4980 mazzi su EDHREC",
+     "deck": "Commander\n1 Giada, Font of Hope"
+    },
+    {
+     "name": "Kaalia of the Vast",
+     "note": "comandante · 4936 mazzi su EDHREC",
+     "deck": "Commander\n1 Kaalia of the Vast"
+    },
+    {
      "name": "Sauron, the Dark Lord",
-     "note": "comandante · 4841 mazzi su EDHREC",
+     "note": "comandante · 4913 mazzi su EDHREC",
      "deck": "Commander\n1 Sauron, the Dark Lord"
     }
    ]
