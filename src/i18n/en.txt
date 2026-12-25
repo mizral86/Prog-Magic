@@ -517,6 +517,7 @@ Da procurare ⇒ To get
 carte senza prezzo. ⇒ cards without price.
 Ti mancano ⇒ You're missing
 ♡ Metti le mancanti in wishlist ⇒ ♡ Put missing cards in wishlist
+🛒 Compra le mancanti ⇒ 🛒 Buy missing cards
 Nome del mazzo ⇒ Deck name
 Scegli copertina… ⇒ Choose cover…
 Legalità · ⇒ Legality ·

@@ -258,15 +258,26 @@ export type BuyStore = "cardmarket" | "cardtrader" | "cardhoarder";
  * stessa carta sommate, senza maybeboard. Cardhoarder (Magic Online) vuole i
  * nomi MTGO: "Fire // Ice" diventa "Fire/Ice".
  */
-export function buyLines(deck: Pick<SavedDeck, "cards">, store: BuyStore, opts: { skipBasics?: boolean } = {}): string[] {
-  const m = new Map<string, number>();
+export function buyLines(
+  deck: Pick<SavedDeck, "cards">,
+  store: BuyStore,
+  opts: { skipBasics?: boolean; owned?: Map<string, number> } = {},
+): string[] {
+  const m = new Map<string, { name: string; qty: number }>();
   for (const c of deck.cards) {
     if (c.board === "maybe") continue;
     if (opts.skipBasics && /\bBasic\b/.test(c.typeLine) && /\bLand\b/.test(c.typeLine)) continue;
+    const k = c.name.toLowerCase();
     const name = store === "cardhoarder" ? c.name.replace(/ \/\/ /g, "/") : c.name;
-    m.set(name, (m.get(name) ?? 0) + c.qty);
+    m.set(k, { name, qty: (m.get(k)?.qty ?? 0) + c.qty });
   }
-  return [...m].map(([n, q]) => `${q} ${n}`);
+  // Con la collezione: solo le copie che mancano (posseduta = per nome, come in Info).
+  const out: string[] = [];
+  for (const [k, { name, qty }] of m) {
+    const q = opts.owned ? qty - (opts.owned.get(k) ?? 0) : qty;
+    if (q > 0) out.push(`${q} ${name}`);
+  }
+  return out;
 }
 
 /** Pagina del negozio. Solo Cardhoarder accetta la lista nel link; gli altri vanno incollati. */
