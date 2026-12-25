@@ -78,3 +78,9 @@ test("compra: righe sommate, senza maybe e terre base, nomi MTGO per Cardhoarder
   assert.equal(buyUrl("cardhoarder", ["3 Fire/Ice", "10 Mountain"]), "https://www.cardhoarder.com/decks/upload?deck=3%20Fire%2FIce%7C%7C10%20Mountain");
   assert.equal(buyUrl("cardmarket", [], "en"), "https://www.cardmarket.com/en/Magic/Wants");
 });
+
+test("compra: con la collezione solo le copie che mancano", () => {
+  const d3 = deck([deckCard(card("Lightning Bolt", {}), 4), deckCard(card("Opt", {}), 2)], "modern");
+  const owned = new Map([["lightning bolt", 3], ["opt", 5]]);
+  assert.deepEqual(buyLines(d3, "cardmarket", { owned }), ["1 Lightning Bolt"]);
+});

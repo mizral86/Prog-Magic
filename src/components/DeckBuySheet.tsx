@@ -53,7 +53,11 @@ function steps(store: BuyStore): string[] {
   ];
 }
 
-export function DeckBuySheet({ deck, onClose }: { deck: SavedDeck; onClose: () => void }) {
+/**
+ * `owned` (copie possedute per nome, minuscolo): se c'è, la lista ha solo le
+ * copie che mancano in collezione (mazzi propri, scheda Info).
+ */
+export function DeckBuySheet({ deck, owned, onClose }: { deck: SavedDeck; owned?: Map<string, number>; onClose: () => void }) {
   useBackClose(true, onClose);
   const [p, setP] = useState<Prefs>(loadPrefs);
   const [msg, setMsg] = useState<string | null>(null);
@@ -64,7 +68,7 @@ export function DeckBuySheet({ deck, onClose }: { deck: SavedDeck; onClose: () =
       return n;
     });
 
-  const lines = useMemo(() => buyLines(deck, p.store, { skipBasics: p.skipBasics }), [deck, p.store, p.skipBasics]);
+  const lines = useMemo(() => buyLines(deck, p.store, { skipBasics: p.skipBasics, owned }), [deck, p.store, p.skipBasics, owned]);
   const copies = lines.reduce((s, l) => s + Number(l.split(" ")[0]), 0);
   const name = STORES.find((s) => s.id === p.store)!.label;
   const paste = p.store !== "cardhoarder";
@@ -99,7 +103,7 @@ export function DeckBuySheet({ deck, onClose }: { deck: SavedDeck; onClose: () =
       <div className="xs-sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={tr("Compra il mazzo", "Buy the deck")}>
         <div className="xs-grab" aria-hidden="true" />
         <div className="xs-head">
-          <h2>{tr("Compra il mazzo", "Buy the deck")}</h2>
+          <h2>{owned ? tr("Compra le carte che mancano", "Buy the missing cards") : tr("Compra il mazzo", "Buy the deck")}</h2>
           <button type="button" className="modal-close xs-close" onClick={onClose} aria-label={tr("Chiudi", "Close")}>
             ✕
           </button>
@@ -132,8 +136,15 @@ export function DeckBuySheet({ deck, onClose }: { deck: SavedDeck; onClose: () =
           <input type="checkbox" className="xs-switch" checked={p.skipBasics} onChange={(e) => set({ skipBasics: e.target.checked })} />
         </label>
 
+        {owned && (
+          <p className="buy-note">
+            {tr("Solo le copie che non hai in Collezione.", "Only the copies you don't have in your Collection.")}
+          </p>
+        )}
         <div className="buy-count">
-          {tr(`${lines.length} righe · ${copies} carte`, `${lines.length} lines · ${copies} cards`)}
+          {lines.length === 0
+            ? tr("Hai già tutte le carte ✓", "You already have every card ✓")
+            : tr(`${lines.length} righe · ${copies} carte`, `${lines.length} lines · ${copies} cards`)}
           <button type="button" className="buy-copy" onClick={copyOnly}>
             {tr("Copia", "Copy")}
           </button>

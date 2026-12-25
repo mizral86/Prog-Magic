@@ -1,7 +1,7 @@
 // Scheda "Info" del mazzo: valore, nome e formato, note, prova del mazzo
 // (mano iniziale), legalità, confronto nel simulatore, import/export, date.
 
-import { locale } from "../i18n";
+import { locale, tr } from "../i18n";
 import { ReactNode, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { deckCommanders, FORMATS, Format, isScryfallId, useDecks } from "../decks";
@@ -12,6 +12,7 @@ import { ownedByName, useCollection } from "../collection";
 import { useWishlist } from "../wishlist";
 import { setCompareSlot } from "../compareTray";
 import { deckToText, parseAndResolve } from "../deckIO";
+import { DeckBuySheet } from "./DeckBuySheet";
 import { DeckExportSheet } from "./DeckExportSheet";
 import { missingCards } from "./DeckParts";
 import { IconCover } from "./PlayModeIcons";
@@ -52,6 +53,7 @@ export function DeckInfoTab({
   const [importMsg, setImportMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [buyOpen, setBuyOpen] = useState(false);
   const mainEmpty = stats.mainCount === 0;
 
   function missingToWishlist() {
@@ -127,13 +129,17 @@ export function DeckInfoTab({
         )}
         {missing.copies > 0 && (
           <div className="row" style={{ marginTop: 8, gap: 8 }}>
-            <span className="muted small">Ti mancano {missing.copies} copie.</span>
+            <span className="muted small">{tr(`Ti mancano ${missing.copies} copie.`, `You are missing ${missing.copies} copies.`)}</span>
+            <button type="button" className="ghost" onClick={() => setBuyOpen(true)}>
+              🛒 Compra le mancanti
+            </button>
             <button type="button" className="ghost" onClick={missingToWishlist}>
               ♡ Metti le mancanti in wishlist
             </button>
             {wishMsg && <span className="muted small">{wishMsg}</span>}
           </div>
         )}
+        {buyOpen && <DeckBuySheet deck={deck} owned={owned} onClose={() => setBuyOpen(false)} />}
       </div>
 
       {/* Nome, formato, immagine */}
