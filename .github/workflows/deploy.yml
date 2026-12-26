@@ -33,12 +33,16 @@ jobs:
           node-version: 20
       - name: Scarica liste dei tornei e regole degli archetipi
         run: |
-          # Solo gli ultimi due mesi di tornei (sparse checkout, pochi secondi).
+          # Solo gli ultimi quattro mesi di tornei: coprono sempre i 90 giorni
+          # usati al massimo per gli scontri (sparse checkout, pochi secondi).
           git clone -q --depth 1 --filter=blob:none --sparse https://github.com/Jiliac/MTGODecklistCache /tmp/decks
           cd /tmp/decks
+          mese=$(date -u +%Y-%m-01)
           git sparse-checkout set --no-cone \
-            "/Tournaments/*/$(date -u +%Y/%m)/" \
-            "/Tournaments/*/$(date -u -d "$(date -u +%Y-%m-01) -1 month" +%Y/%m)/"
+            "/Tournaments/*/$(date -u -d "$mese" +%Y/%m)/" \
+            "/Tournaments/*/$(date -u -d "$mese -1 month" +%Y/%m)/" \
+            "/Tournaments/*/$(date -u -d "$mese -2 months" +%Y/%m)/" \
+            "/Tournaments/*/$(date -u -d "$mese -3 months" +%Y/%m)/"
           git clone -q --depth 1 https://github.com/Badaro/MTGOFormatData /tmp/formats
       - name: Ricalcola i mazzi del meta
         run: node scripts/update-meta.mjs /tmp/decks /tmp/formats

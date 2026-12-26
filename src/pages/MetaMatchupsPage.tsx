@@ -13,6 +13,11 @@ const isFormat = (f: string | undefined): f is Format =>
 
 const SIZES = [8, 12];
 
+/** Sotto questo numero di partite la casella è sbiadita. */
+const FEW = 10;
+/** Da qui in su il colore è pieno: con meno partite è più tenue. */
+const SOLID = 20;
+
 const MONO: Record<string, string> = { White: "W", Blue: "U", Black: "B", Red: "R", Green: "G" };
 
 const short = (n: string) =>
@@ -90,7 +95,7 @@ export default function MetaMatchupsPage() {
                           const v = a.matchups[opp];
                           if (!v) return <td key={opp} className="mm-none">–</td>;
                           const r = v[0] / v[1];
-                          const strength = Math.min(1, Math.abs(r - 0.5) * 2.4);
+                          const strength = Math.min(1, Math.abs(r - 0.5) * 2.4) * Math.min(1, v[1] / SOLID);
                           const bg =
                             r >= 0.5
                               ? `rgba(47, 170, 90, ${0.12 + strength * 0.6})`
@@ -98,7 +103,7 @@ export default function MetaMatchupsPage() {
                           return (
                             <td
                               key={opp}
-                              className={v[1] < 5 ? "mm-few" : ""}
+                              className={v[1] < FEW ? "mm-few" : ""}
                               style={{ background: bg }}
                               title={`${a.name} contro ${opp}: ${v[0]} vinte su ${v[1]}`}
                             >
@@ -113,7 +118,7 @@ export default function MetaMatchupsPage() {
                 </table>
               </div>
               <p className="muted small">
-                Il numero piccolo è quante partite. Caselle sbiadite = meno di 5 partite, "–" =
+                Il numero piccolo è quante partite. Caselle sbiadite = meno di 10 partite, "–" =
                 nessuna partita. Dati dai tornei cartacei su melee.gg e dalla top 8 dei Challenge
                 MTGO, specchi esclusi. Tocca un mazzo per la sua pagina.
               </p>

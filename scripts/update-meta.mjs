@@ -44,7 +44,14 @@ const OUT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../pu
 // un file per formato, scaricato dall'app solo quando serve.
 const DETAILS_DIR = path.resolve(path.dirname(OUT), "meta");
 const DETAILS_TOP = 20; // archetipi con pagina dettagliata
-const MU_DAYS = 30; // finestra per vittorie e scontri (servono più partite)
+// Finestra per vittorie e scontri: si parte da 30 giorni e si allarga solo se
+// le partite sono poche (Standard, Modern e Pioneer hanno pochi tornei con
+// tutti i turni), finché quasi tutte le coppie degli 8 mazzi più giocati hanno
+// abbastanza partite. Il massimo deve stare nei mesi scaricati da deploy.yml.
+const MU_WINDOWS = [30, 45, 60, 75, 90];
+const MU_TOP = 8;
+const MU_MIN_GAMES = 10;
+const MU_COVERAGE = 0.85;
 const TOP = 8; // archetipi mostrati per formato
 const MIN_DECKS = 30; // sotto questa soglia il formato non viene toccato
 
@@ -124,7 +131,7 @@ function loadFormat(dir) {
       if (a.CommonCards?.length) generic.push(a);
     }
   }
-  return { lands, nonLands, specific, generic };
+  return { lands, nonLands, specific, generic, extra: EXTRA_ARCHETYPES[dir] ?? [] };
 }
 
 function deckColor(main, side, fmt) {
@@ -175,8 +182,27 @@ function archName(arch, color) {
   return name;
 }
 
+/**
+ * Mazzi molto giocati che le regole di MTGOFormatData non conoscono ancora:
+ * senza queste righe sparirebbero dal meta e dagli scontri. Valgono solo per le
+ * liste che le regole non riconoscono, quindi se le aggiungono vincono le loro.
+ */
+const EXTRA_ARCHETYPES = {
+  Standard: [{ name: "Azorius Momo", cards: ["Momo, Friendly Flier", "Daydream", "Quantum Riddler"] }],
+  Pioneer: [{ name: "Izzet Mission", cards: ["Anthropological Mission", "Boomerang Basics", "Vivi Ornitier"] }],
+};
+
 /** Nome dell'archetipo, o null se non riconosciuto o ambiguo. */
 function detect(main, side, fmt) {
+  return detectByRules(main, side, fmt) ?? detectExtra(main, fmt);
+}
+
+function detectExtra(main, fmt) {
+  const names = new Set(main.map((c) => c.CardName));
+  return fmt.extra.find((a) => a.cards.every((c) => names.has(c)))?.name ?? null;
+}
+
+function detectByRules(main, side, fmt) {
   const color = deckColor(main, side, fmt);
   const matches = [];
   for (const arch of fmt.specific) {
@@ -317,6 +343,47 @@ async function fetchBanned(key) {
   }
 }
 
+/**
+ * Carte uscite da Standard con una rotazione, tra quelle delle liste lette: la
+ * finestra degli scontri è lunga e dopo la rotazione conterrebbe ancora mazzi
+ * non più giocabili. Le carte non ancora uscite (giocate in anteprima su MTGO)
+ * non contano. Se Scryfall non risponde non scarta niente.
+ */
+async function fetchRotated(tournaments, todayIso) {
+  const names = new Set();
+  for (const t of tournaments) {
+    if (formatOf(t) !== "standard") continue;
+    for (const d of t.decks) {
+      for (const c of [...(d.Mainboard ?? []), ...(d.Sideboard ?? [])]) names.add(c.CardName);
+    }
+  }
+  const ask = [...names];
+  const out = [];
+  try {
+    for (let i = 0; i < ask.length; i += 75) {
+      const group = ask.slice(i, i + 75).map((n) => ({ name: n.split(" // ")[0] }));
+      const res = await fetch("https://api.scryfall.com/cards/collection", {
+        method: "POST",
+        headers: {
+          "User-Agent": "menga-magic-meta-updater/1.0",
+          Accept: "application/json",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ identifiers: group }),
+      });
+      if (!res.ok) throw new Error(`Scryfall ${res.status}`);
+      for (const c of (await res.json()).data ?? []) {
+        if (c.legalities?.standard === "not_legal" && c.released_at <= todayIso) out.push(c.name);
+      }
+      await sleep(120);
+    }
+    return out.sort();
+  } catch (err) {
+    console.warn(`standard: rotazione non controllata (${err.message}).`);
+    return [];
+  }
+}
+
 /** Insieme dei nomi da cercare nelle liste: nome intero e, per le carte doppie, ogni faccia. */
 function bannedSet(names) {
   const set = new Set();
@@ -354,7 +421,7 @@ function buildFormat(key, tournaments, today, banned) {
       byArch.get(name).push({ deck, t });
     }
   }
-  if (illegal) console.log(`${key}: scartate ${illegal} liste con carte ora bandite.`);
+  if (illegal) console.log(`${key}: scartate ${illegal} liste con carte ora bandite o ruotate.`);
   if (total < MIN_DECKS) return null;
 
   const archetypes = [...byArch.entries()]
@@ -425,12 +492,31 @@ function cardStats(list, board, min, max, fmt) {
     .slice(0, max);
 }
 
+/** La finestra più corta con abbastanza partite tra gli archetipi più giocati. */
+function matchWindow(played, topNames, minDays, iso) {
+  const windows = MU_WINDOWS.filter((d) => d >= minDays);
+  const names = new Set(topNames);
+  const pairs = (names.size * (names.size - 1)) / 2;
+  for (const days of windows) {
+    const from = iso(days);
+    const count = new Map();
+    for (const m of played) {
+      if (m.t.date < from || !names.has(m.a) || !names.has(m.b)) continue;
+      const k = [m.a, m.b].sort().join("|");
+      count.set(k, (count.get(k) ?? 0) + 1);
+    }
+    const enough = [...count.values()].filter((n) => n >= MU_MIN_GAMES).length;
+    if (enough >= pairs * MU_COVERAGE) return days;
+  }
+  return windows.at(-1) ?? minDays;
+}
+
 function buildDetails(key, tournaments, today, banned) {
   const cfg = FORMATS[key];
   const fmt = loadFormat(cfg.dir);
   const iso = (days) => new Date(today.getTime() - days * 86400000).toISOString().slice(0, 10);
   const since = iso(cfg.days);
-  const muSince = iso(Math.max(cfg.days, MU_DAYS));
+  const maxSince = iso(Math.max(cfg.days, ...MU_WINDOWS));
   const week = iso(7);
   const twoWeeks = iso(14);
 
@@ -440,12 +526,10 @@ function buildDetails(key, tournaments, today, banned) {
   let prevWeek = 0;
   const lastBy = new Map();
   const prevBy = new Map();
-  const mu = new Map(); // archetipo → avversario → [vinte, giocate]
-  let matches = 0;
-  let events = 0;
+  const played = []; // partite tra archetipi diversi: { t, a, b, aWon }
 
   for (const t of tournaments) {
-    if (formatOf(t) !== key || t.date < muSince) continue;
+    if (formatOf(t) !== key || t.date < maxSince) continue;
     const players = new Map();
     for (const deck of t.decks) {
       const main = deck.Mainboard ?? [];
@@ -464,31 +548,34 @@ function buildDetails(key, tournaments, today, banned) {
       if (!byArch.has(name)) byArch.set(name, []);
       byArch.get(name).push({ deck, t });
     }
-    let counted = false;
     for (const r of t.rounds) {
       for (const m of r.Matches ?? []) {
         const a = players.get(m.Player1);
         const b = players.get(m.Player2);
         const g = gameScore(m.Result);
         if (!a || !b || a === b || !g || g[0] === g[1]) continue;
-        const aWon = g[0] > g[1];
-        for (const [x, y, w] of [[a, b, aWon], [b, a, !aWon]]) {
-          if (!mu.has(x)) mu.set(x, new Map());
-          const v = mu.get(x).get(y) ?? [0, 0];
-          v[0] += w ? 1 : 0;
-          v[1]++;
-          mu.get(x).set(y, v);
-        }
-        matches++;
-        counted = true;
+        played.push({ t, a, b, aWon: g[0] > g[1] });
       }
     }
-    if (counted) events++;
   }
   if (total < MIN_DECKS) return null;
 
   const top = [...byArch.entries()].sort((a, b) => b[1].length - a[1].length).slice(0, DETAILS_TOP);
   const topNames = new Set(top.map(([n]) => n));
+
+  const muDays = matchWindow(played, [...topNames].slice(0, MU_TOP), cfg.days, iso);
+  const counted = played.filter((m) => m.t.date >= iso(muDays));
+  const mu = new Map(); // archetipo → avversario → [vinte, giocate]
+  for (const { a, b, aWon } of counted) {
+    for (const [x, y, w] of [[a, b, aWon], [b, a, !aWon]]) {
+      if (!mu.has(x)) mu.set(x, new Map());
+      const v = mu.get(x).get(y) ?? [0, 0];
+      v[0] += w ? 1 : 0;
+      v[1]++;
+      mu.get(x).set(y, v);
+    }
+  }
+
   const archetypes = top.map(([name, list]) => {
     const vs = mu.get(name) ?? new Map();
     let wins = 0;
@@ -538,10 +625,10 @@ function buildDetails(key, tournaments, today, banned) {
 
   return {
     days: cfg.days,
-    muDays: Math.max(cfg.days, MU_DAYS),
+    muDays,
     lists: total,
-    matches,
-    events,
+    matches: counted.length,
+    events: new Set(counted.map((m) => m.t)).size,
     archetypes,
   };
 }
@@ -621,7 +708,7 @@ async function buildCommander() {
 const today = new Date();
 const todayIso = today.toISOString().slice(0, 10);
 const old = fs.existsSync(OUT) ? readJson(OUT) : { formats: {} };
-const maxDays = Math.max(...Object.values(FORMATS).map((f) => f.days));
+const maxDays = Math.max(...MU_WINDOWS, ...Object.values(FORMATS).map((f) => f.days));
 const since = new Date(today.getTime() - maxDays * 86400000).toISOString().slice(0, 10);
 const tournaments = loadTournaments(since);
 console.log(`Tornei letti dal ${since}: ${tournaments.length}`);
@@ -633,12 +720,18 @@ for (const key of Object.keys(FORMATS)) {
   else if (banned[key]) console.warn(`${key}: uso l'elenco ban precedente (${banned[key].length} carte).`);
 }
 
+// Carte che rendono una lista non più giocabile oggi: bandite o ruotate.
+const illegal = Object.fromEntries(Object.keys(FORMATS).map((k) => [k, bannedSet(banned[k])]));
+const rotated = await fetchRotated(tournaments, todayIso);
+if (rotated.length) console.log(`standard: ${rotated.length} carte non più legali: ${rotated.join(", ")}`);
+for (const n of bannedSet(rotated)) illegal.standard.add(n);
+
 const formats = { ...old.formats };
 const changed = [];
 for (const key of Object.keys(FORMATS)) {
   let f = null;
   try {
-    f = buildFormat(key, tournaments, today, bannedSet(banned[key]));
+    f = buildFormat(key, tournaments, today, illegal[key]);
   } catch (err) {
     console.warn(`${key}: errore (${err.message}), tengo i dati precedenti.`);
     continue;
@@ -650,14 +743,14 @@ for (const key of Object.keys(FORMATS)) {
   // Statistiche dettagliate: file a parte; nel meta.json resta solo
   // un'impronta, così l'app sa quando riscaricarlo.
   try {
-    const det = buildDetails(key, tournaments, today, bannedSet(banned[key]));
+    const det = buildDetails(key, tournaments, today, illegal[key]);
     if (det) {
       await markLands(det);
       const text = JSON.stringify(det) + "\n";
       fs.mkdirSync(DETAILS_DIR, { recursive: true });
       fs.writeFileSync(path.join(DETAILS_DIR, `${key}.json`), text);
       f.details = crypto.createHash("sha1").update(text).digest("hex").slice(0, 10);
-      console.log(`   dettagli: ${det.archetypes.length} archetipi, ${det.matches} scontri in ${det.events} tornei`);
+      console.log(`   dettagli: ${det.archetypes.length} archetipi, ${det.matches} scontri in ${det.events} tornei (${det.muDays} giorni)`);
     } else if (old.formats[key]?.details) {
       f.details = old.formats[key].details;
     }
