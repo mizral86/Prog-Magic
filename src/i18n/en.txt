@@ -678,7 +678,7 @@ Liste recenti ⇒ Recent lists
 Questo mazzo non è più tra i più giocati in {0}. ⇒ This deck is no longer among the most played in {0}.
 {0} · % vittorie del mazzo in riga contro quello in colonna · ultimi {1} giorni, {2} scontri ⇒ {0} · win % of the row deck against the column deck · last {1} days, {2} matches
 Primi {0} ⇒ Top {0}
-Il numero piccolo è quante partite. Caselle sbiadite = meno di 5 partite, "–" = nessuna partita. Dati dai tornei cartacei su melee.gg e dalla top 8 dei Challenge MTGO, specchi esclusi. Tocca un mazzo per la sua pagina. ⇒ The small number is how many matches. Faded cells = fewer than 5 matches, "–" = no matches. Data from paper tournaments on melee.gg and the top 8 of MTGO Challenges, mirrors excluded. Tap a deck for its page.
+Il numero piccolo è quante partite. Caselle sbiadite = meno di 10 partite, "–" = nessuna partita. Dati dai tornei cartacei su melee.gg e dalla top 8 dei Challenge MTGO, specchi esclusi. Tocca un mazzo per la sua pagina. ⇒ The small number is how many matches. Faded cells = fewer than 10 matches, "–" = no matches. Data from paper tournaments on melee.gg and the top 8 of MTGO Challenges, mirrors excluded. Tap a deck for its page.
 
 // ── Simulazione ──
 Risoluzione carte su Scryfall… ⇒ Resolving cards on Scryfall…
