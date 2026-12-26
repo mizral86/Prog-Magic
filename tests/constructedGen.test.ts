@@ -103,3 +103,53 @@ test("sideboard dal meta: piani dei mazzi e risposte", () => {
   const grapeshot = card("Grapeshot", { cmc: 2, typeLine: "Sorcery", categories: ["sorcery"], oracleText: "Grapeshot deals 1 damage to any target. Storm" });
   assert.ok(!answersOf(grapeshot).has("cheapRemoval"));
 });
+
+test("blink: chi fa rientrare le proprie carte, non le rimozioni temporanee", () => {
+  const spell = (name: string, oracleText: string) => tagsOf(card(name, { cmc: 1, typeLine: "Instant", categories: ["instant"], oracleText }));
+  const cre = (name: string, oracleText: string) => tagsOf(card(name, { cmc: 3, typeLine: "Creature", categories: ["creature"], oracleText }));
+  assert.ok(spell("Ephemerate", "Exile target creature you control, then return it to the battlefield under its owner's control.\nRebound").has("blink"));
+  assert.ok(spell("Ghostly Flicker", "Exile two target artifacts, creatures, and/or lands you control, then return those cards to the battlefield under your control.").has("blink"));
+  const wisp = cre("Flickerwisp", "Flying\nWhen this creature enters, exile another target permanent. Return that card to the battlefield under its owner's control at the beginning of the next end step.");
+  assert.ok(wisp.has("blink") && wisp.has("etb"));
+  assert.ok(cre("Phelia", "Flash\nWhenever Phelia attacks, exile up to one other target nonland permanent. At the beginning of the next end step, return that card to the battlefield under its owner's control.").has("blink"));
+  assert.ok(!spell("Journey to Nowhere", "When this enchantment enters, exile target creature.\nWhen this enchantment leaves the battlefield, return the exiled card to the battlefield under its owner's control.").has("blink"));
+  assert.ok(!cre("Banisher Priest", "When this creature enters, exile target creature an opponent controls until this creature leaves the battlefield.").has("blink"));
+  assert.ok(!cre("Soul Warden", "Whenever another creature enters, you gain 1 life.").has("etb"));
+});
+
+test("blink: colori dal mazzo Blink del meta, altrimenti bianco-blu", () => {
+  const arch = archetype("blink");
+  assert.equal(arch.id, "blink");
+  assert.deepEqual(chooseColors({ arch, chosen: [], include: [], meta: null }).colors, ["W", "U"]);
+  const base = { lists: 10, shareLast: null, sharePrev: null, wins: 0, games: 0, matchups: {}, main: [], side: [], recent: [] };
+  const meta = { days: 30, muDays: 30, lists: 1, matches: 0, events: 1, archetypes: [{ name: "Rakdos Midrange", colors: "BR", share: 0.2, ...base }, { name: "Esper Blink", colors: "WUB", share: 0.03, ...base }] };
+  assert.deepEqual(chooseColors({ arch, chosen: [], include: [], meta }).colors, ["W", "U", "B"]);
+});
+
+test("bounce: distingue chi riprende le proprie carte da chi rimbalza quelle avversarie", () => {
+  const tags = (oracleText: string) => tagsOf(card("X", { cmc: 2, typeLine: "Creature", categories: ["creature"], oracleText }));
+  const sky = tags("Flying\nWhen this creature enters, return a permanent you control to its owner's hand.");
+  assert.ok(sky.has("selfBounce") && !sky.has("bounce"));
+  const pixie = tags("Flying\nWhen this creature enters, return up to one target non-Faerie, nonland permanent you control to its owner's hand.");
+  assert.ok(pixie.has("selfBounce") && !pixie.has("bounce"));
+  assert.ok(tags("Return target creature to its owner's hand.").has("bounce"));
+  assert.ok(tags("When this creature enters, return up to one other target creature to its owner's hand.").has("bounce"));
+  assert.ok(tags("Return target spell or nonland permanent an opponent controls to its owner's hand.").has("bounce"));
+  assert.ok(!tags("Return target creature card from your graveyard to your hand.").has("bounce"));
+  assert.equal(archetype("bounce").id, "bounce");
+});
+
+test("blink: un tetto alle carte che fanno rientrare lascia posto alle creature con effetto quando entrano", () => {
+  const w = (name: string, oracleText: string, cre: boolean) =>
+    card(name, { cmc: 2, typeLine: cre ? "Creature" : "Instant", categories: [cre ? "creature" : "instant"], colors: ["W"], colorIdentity: ["W"], pips: { W: 1 }, power: 2, oracleText, legalities: legal() });
+  const p: CardInfo[] = [];
+  for (let i = 0; i < 12; i++) {
+    p.push(w(`Shimmer ${i}`, "Exile target creature you control, then return it to the battlefield under its owner's control.", false));
+    p.push(w(`Helper ${i}`, "When this creature enters, draw a card.", true));
+  }
+  const r = generateConstructed({ format: "modern", arch: archetype("blink"), colors: ["W"], include: [], meta: null, pool: p, queryRank: new Map(), basics, variety: 0 });
+  const n = (s: string) => r.main.filter((x) => x.card.name.startsWith(s)).reduce((t, x) => t + x.qty, 0);
+  assert.ok(n("Shimmer") >= 8 && n("Shimmer") <= 14, `blink ${n("Shimmer")}`);
+  assert.ok(n("Helper") >= 16, `etb ${n("Helper")}`);
+  assert.equal(r.main.reduce((t, x) => t + x.qty, 0), 60);
+});
