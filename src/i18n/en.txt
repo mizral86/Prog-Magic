@@ -1853,6 +1853,8 @@ Se non scegli, decido io dai colori delle carte che includi o dal mazzo del meta
 Le carte scelte entrano nel mazzo e il resto viene costruito attorno a loro (stesso tema, stessi colori). ⇒ The chosen cards go in the deck and the rest is built around them (same theme, same colours).
 
 (puoi combinarne fino a 3) ⇒ (you can combine up to 3)
+Esilia e fa rientrare le tue creature per riusare gli effetti quando entrano ⇒ Exile and return your creatures to reuse their enters effects
+Rimbalza in mano i permanenti: i tuoi per rigiocarli, i suoi per rallentarlo ⇒ Return permanents to hand: yours to replay them, theirs to slow them down
 Sideboard dal meta ⇒ Sideboard from the meta
 15 carte nei colori del mazzo contro i mazzi più giocati oggi ⇒ 15 cards in the deck's colours against today's most played decks
 Metti nel Maybe ⇒ Put in Maybe

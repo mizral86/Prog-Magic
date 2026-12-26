@@ -40,6 +40,8 @@ export type ArchId =
   | "artifacts"
   | "spells"
   | "graveyard"
+  | "blink"
+  | "bounce"
   | "tribal";
 
 // ------------------------------------------------------------ ruoli delle carte
@@ -76,6 +78,9 @@ export type Tag =
   | "bounce"
   | "graveHate"
   | "artifactHate"
+  | "blink"
+  | "etb"
+  | "selfBounce"
   | "typed";
 
 /** Testo della carta in minuscolo (per le bifronti solo il fronte). */
@@ -94,6 +99,27 @@ export function typePlural(t: string): string {
   if (w.endsWith("y") && !/[aeiou]y$/.test(w)) return w.slice(0, -1) + "ies";
   if (/(s|x|ch|sh)$/.test(w)) return w + "es";
   return w + "s";
+}
+
+/** Esilia un permanente e lo fa rientrare (Ephemerate, Flickerwisp, Soulherder…); non le rimozioni "finché non lascia il campo". */
+function isBlink(t: string): boolean {
+  return t.split("\n").some((p) => {
+    const m = p.match(/\bexiles? (?:up to |any number of |another |target |one |two |three |each |all |a |x )([^.]*?)(?:[.,]| and) ?(.*)/);
+    if (!m || /graveyard|\bcards?\b|leaves the battlefield/.test(m[1])) return false;
+    // "Esilia. Se…, rientra" (Parting Gust) è prima di tutto una rimozione.
+    if (/^if\b/.test(m[2])) return false;
+    return /\breturns? (it|them|that card|those cards|the exiled cards?|that permanent|those permanents) to the battlefield/.test(m[2]) && !/leaves the battlefield/.test(m[2]);
+  });
+}
+
+/** Effetto "quando entra" della carta stessa, che si ripete se rientra (non "se l'hai lanciata"). */
+function hasEtb(t: string): boolean {
+  for (const m of t.matchAll(/\bwhen(?:ever)? ([^.,\n]{1,60}?) enters(?: the battlefield)?(?: or [^.,\n]{1,40})?, ([^\n]*)/g)) {
+    if (/^(a|an|another|one or more|the|each|enchanted|equipped) |you control/.test(m[1])) continue;
+    if (/^(if (you cast it|it was (kicked|cast))|sacrifice|you lose|discard)/.test(m[2])) continue;
+    return true;
+  }
+  return false;
 }
 
 /** Ruoli che servono al generatore (oltre a quelli di cardRoles). */
@@ -134,12 +160,20 @@ export function tagsOf(c: CardInfo, tribe?: string): Set<Tag> {
   if (r.has("discard") || /reveals? (their|his or her) hand[^.]*\. [^.]*discards?|target (player|opponent) discards/.test(t)) out.add("discard");
   if ((cre && (c.cmc >= 5 || (c.power ?? 0) >= 5)) || (c.categories.includes("planeswalker") && c.cmc >= 4)) out.add("bigThreat");
   if (c.categories.includes("planeswalker")) out.add("planeswalker");
-  if (/return target (creature|nonland permanent|permanent)[^.]* to (its|their) owner's hand/.test(t)) out.add("bounce");
+  if (/returns? (?:up to \w+ (?:other )?|another |one or two |two |x )?target (?:[\w-]+ )?(?:creature|permanent|spell or|artifact|enchantment)[^.]* to (its|their) owners?'s? hands?/.test(t.replace(/target [^.]*? you control(?! or)/g, ""))) out.add("bounce");
+  // Riprende in mano un proprio permanente (Kor Skyfisher, Nurturing Pixie…).
+  if (/returns? [^.\n]*\b(you control|you own)\b[^.\n]* to (its|their) owner'?s?'? hands?/.test(t)) out.add("selfBounce");
   if (
     /exile (all |each |target |up to \w+ target )?(cards?|creature cards?) from (a|target player's|an opponent's|each opponent's|target opponent's|all|their)? ?graveyards?|exile (each opponent's|target player's|all|target opponent's) graveyards?|cards in graveyards can't|would be put into (a|an opponent's) graveyard[^.]*exile|exiles? (a|target) card from (a|their) graveyard/.test(t)
   )
     out.add("graveHate");
   if (r.has("artifact-enchant-hate")) out.add("artifactHate");
+  if (isBlink(t)) {
+    out.add("blink");
+    // L'esilio temporaneo non è una rimozione (a meno che la carta non ne abbia anche una vera).
+    if (!/destroy target|damage to (any|target)|gets -\d/.test(t)) out.delete("removal");
+  }
+  if (hasEtb(t)) out.add("etb");
   if (tribe) {
     const tl = c.typeLine.toLowerCase();
     const w = tribe.toLowerCase();
@@ -175,6 +209,8 @@ export interface Archetype {
   /** Creature minime e massime (copie). */
   creatures: [number, number];
   slots: Slot[];
+  /** Copie massime per ruolo (es. poche magie blink se mancano le creature da far rientrare). */
+  caps?: Partial<Record<Tag, number>>;
   /** Ricerche Scryfall in più (si aggiungono formato e colori). */
   queries: (tribe?: string) => string[];
   /** Quanto una carta si adatta (circa da -2 a +2). */
@@ -490,6 +526,68 @@ export const ARCHETYPES: Archetype[] = [
       (t.has("wipe") ? -0.5 : 0),
   },
   {
+    id: "blink",
+    label: "Blink",
+    emoji: "💫",
+    desc: "Esilia e fa rientrare le tue creature per riusare gli effetti quando entrano",
+    defaultColors: ["W", "U"],
+    // Non "ephemerate": in Pauper è un mazzo Tron, con tutt'altre carte.
+    metaWords: /blink|flicker|soulherder|yorion/i,
+    lands: [21, 25],
+    maxCmc: 5,
+    creatures: [16, 28],
+    slots: [
+      { tag: "blink", n: 8 },
+      { tag: "etb", n: 16 },
+      { tag: "removal", n: 6 },
+    ],
+    caps: { blink: 14 },
+    queries: () => [
+      'o:exile (o:"return it to the battlefield" or o:"return that card to the battlefield" or o:"return them to the battlefield" or o:"return those cards to the battlefield") -o:"leaves the battlefield"',
+      't:creature o:/when [^.]* enters/ (o:draw or o:exile or o:destroy or o:return or o:create or o:search) cmc<=5',
+    ],
+    fit: (c, t) =>
+      (t.has("blink") ? 1.1 : 0) +
+      (t.has("etb") && t.has("creature") ? 0.6 : 0) +
+      (t.has("etb") && has(t, "draw", "removal", "token", "bounce", "discard") ? 0.6 : 0) +
+      (t.has("removal") && c.cmc <= 2 ? 0.3 : 0) +
+      (t.has("creature") && !has(t, "etb", "blink") ? -0.5 : 0) +
+      (c.cmc >= 5 && !t.has("etb") ? -0.3 : 0) +
+      (t.has("wipe") ? -1 : 0),
+  },
+  {
+    id: "bounce",
+    label: "Bounce",
+    emoji: "🪃",
+    desc: "Rimbalza in mano i permanenti: i tuoi per rigiocarli, i suoi per rallentarlo",
+    defaultColors: ["W", "U"],
+    metaWords: /bounce|pixie|skyfisher/i,
+    lands: [20, 23],
+    maxCmc: 5,
+    creatures: [12, 26],
+    slots: [
+      { tag: "selfBounce", n: 8 },
+      { tag: "bounce", n: 8 },
+      { tag: "etb", n: 12 },
+      { tag: "removal", n: 4 },
+    ],
+    caps: { selfBounce: 12, bounce: 12 },
+    queries: () => [
+      'o:/return [^.]*you control[^.]* to (its|their) owner/ cmc<=4',
+      'o:/return [^.]*target [^.]* to (its|their) owner/ cmc<=4',
+      '(t:creature or t:enchantment or t:artifact) o:/when [^.]* enters/ (o:draw or o:exile or o:destroy or o:create) cmc<=3',
+    ],
+    fit: (c, t) =>
+      (t.has("selfBounce") ? 1.1 : 0) +
+      (t.has("bounce") ? 0.8 : 0) +
+      (t.has("etb") && c.cmc <= 3 ? 0.5 : 0) +
+      (t.has("etb") && has(t, "draw", "removal", "token", "discard") ? 0.3 : 0) +
+      (t.has("removal") && c.cmc <= 2 ? 0.2 : 0) +
+      (t.has("creature") && !has(t, "etb", "bounce", "selfBounce") ? -0.4 : 0) +
+      (c.cmc >= 4 ? -0.4 : 0) +
+      (t.has("wipe") ? -1 : 0),
+  },
+  {
     id: "tribal",
     label: "Tribale",
     emoji: "🧝",
@@ -577,6 +675,8 @@ function styleSimOne(a: Pick<MetaArchetypeStats, "name">, arch: Archetype, tribe
     sacrifice: ["tokens", "midrange"],
     lifegain: ["aggro", "tokens"],
     graveyard: ["sacrifice"],
+    blink: ["midrange", "bounce"],
+    bounce: ["blink", "tempo"],
   };
   for (const n of near[arch.id] ?? []) if (archetype(n).metaWords.test(a.name)) return 0.6;
   return 0.3;
@@ -606,6 +706,7 @@ export function combineArchetypes(ids: ArchId[]): Archetype {
     maxCmc: Math.max(...list.map((a) => a.maxCmc)),
     creatures: [Math.min(...list.map((a) => a.creatures[0])), Math.max(...list.map((a) => a.creatures[1]))],
     slots: [...slots].map(([tag, n]) => ({ tag, n })),
+    caps: Object.assign({}, ...list.map((a) => a.caps)),
     queries: (tribe) => [...new Set(list.flatMap((a) => a.queries(tribe)))],
     fit: (c, t) => {
       const fs = list.map((a) => a.fit(c, t));
@@ -768,12 +869,15 @@ function groupOf(c: CardInfo, t: Set<Tag>): string {
 
 function roleWhy(c: CardInfo, t: Set<Tag>, arch: Archetype): string {
   if (t.has("creature")) {
-    const extra = t.has("typed") && isA(arch, "tribal") ? "del tipo scelto" : t.has("lifePayoff") && isA(arch, "lifegain") ? "premia il guadagno di vita" : t.has("prowess") && isA(arch, "spells") ? "cresce con le magie" : t.has("artifactPayoff") && isA(arch, "artifacts") ? "sfrutta gli artefatti" : t.has("sacOutlet") && isA(arch, "sacrifice") ? "sacrifica" : t.has("ramp") ? "accelera il mana" : "";
+    const extra = t.has("typed") && isA(arch, "tribal") ? "del tipo scelto" : t.has("lifePayoff") && isA(arch, "lifegain") ? "premia il guadagno di vita" : t.has("prowess") && isA(arch, "spells") ? "cresce con le magie" : t.has("artifactPayoff") && isA(arch, "artifacts") ? "sfrutta gli artefatti" : t.has("sacOutlet") && isA(arch, "sacrifice") ? "sacrifica" : t.has("blink") && isA(arch, "blink") ? "fa rientrare le tue carte" : t.has("selfBounce") && isA(arch, "bounce") ? "riprende in mano una tua carta" : t.has("bounce") && isA(arch, "bounce") ? "rimbalza in mano" : t.has("etb") && (isA(arch, "blink") || isA(arch, "bounce")) ? "effetto quando entra" : t.has("ramp") ? "accelera il mana" : "";
     return `creatura a ${c.cmc} mana${extra ? ` · ${extra}` : ""}`;
   }
   if (t.has("planeswalker")) return "planeswalker";
   if (t.has("typed")) return "del tipo scelto";
   if (t.has("reanimate")) return "rianima";
+  if (t.has("blink") && isA(arch, "blink")) return "fa rientrare le tue carte";
+  if (t.has("selfBounce") && isA(arch, "bounce")) return "riprende in mano una tua carta";
+  if (t.has("bounce") && isA(arch, "bounce")) return "rimbalza in mano";
   if (t.has("wipe")) return "spazzavia";
   if (t.has("counter")) return "counter";
   if (t.has("burn")) return "danni diretti";
@@ -888,7 +992,7 @@ export function generateConstructed(inp: ConInput): ConResult {
   // ---- temi delle carte scelte: le candidate che condividono le parole chiave valgono di più
   const incTags = new Set<Tag>();
   for (const x of inp.include) for (const t of tagOf(x.card)) incTags.add(t);
-  const themeTags: Tag[] = ["token", "sacOutlet", "dies", "lifePayoff", "artifactPayoff", "prowess", "selfMill", "reanimate", "graveValue", "typed", "anthem"];
+  const themeTags: Tag[] = ["token", "sacOutlet", "dies", "lifePayoff", "artifactPayoff", "prowess", "selfMill", "reanimate", "graveValue", "typed", "anthem", "blink", "selfBounce"];
 
   const score = new Map<string, number>();
   for (const c of spells) {
@@ -951,7 +1055,11 @@ export function generateConstructed(inp: ConInput): ConResult {
     if (room <= 0) return false;
     const t = tagOf(c);
     if (t.has("creature") && creatureCount() >= arch.creatures[1]) return false;
-    const q = copiesOf(c, room);
+    let capRoom = room;
+    for (const [tag, max] of Object.entries(arch.caps ?? {}) as [Tag, number][])
+      if (t.has(tag)) capRoom = Math.min(capRoom, max - count((p) => tagOf(p.card).has(tag)));
+    if (capRoom <= 0) return false;
+    const q = copiesOf(c, capRoom);
     mainKeys.add(k);
     main.push({ card: c, qty: q, why: whyOf(c), group: groupOf(c, t) });
     return true;
