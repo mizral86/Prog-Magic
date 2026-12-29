@@ -334,6 +334,12 @@ export default function PlayPage() {
     setDeck(null);
   }
 
+  // Tavolo da solo: chiude la partita, non solo la finestra.
+  function closeTable() {
+    setTableOpen(false);
+    setDeck(null);
+  }
+
   function reshuffle() {
     if (!deck) return;
     if (mode === "auto") {
@@ -534,29 +540,20 @@ export default function PlayPage() {
       )}
 
       {deck && mode === "interactive" && online && fr.uid && (
-        <>
-          <div className="play-bar">
-            <span className="play-turn">
-              ⚔ {online.friendName} · {deckLabel}
-            </span>
-            <button className="primary" onClick={() => setTableOpen(true)}>
-              🃏 Apri il tavolo
-            </button>
-          </div>
-          <OnlineTable
-            key={`${online.gameId}-${intKey}`}
-            session={online}
-            uid={fr.uid}
-            myName={fr.me ? shownName(fr.me) : "Amico"}
-            devMode={fr.devMode}
-            names={deck.map((c) => c.name)}
-            lookup={lookup}
-            deckLabel={deckLabel}
-            open={tableOpen}
-            onClose={() => setTableOpen(false)}
-            onLeave={leaveOnline}
-          />
-        </>
+        <OnlineTable
+          key={`${online.gameId}-${intKey}`}
+          session={online}
+          uid={fr.uid}
+          myName={fr.me ? shownName(fr.me) : "Amico"}
+          devMode={fr.devMode}
+          names={deck.map((c) => c.name)}
+          lookup={lookup}
+          deckLabel={deckLabel}
+          open={tableOpen}
+          onOpen={() => setTableOpen(true)}
+          onClose={() => setTableOpen(false)}
+          onLeave={leaveOnline}
+        />
       )}
 
       {deck && mode === "interactive" && !online && (
@@ -576,6 +573,9 @@ export default function PlayPage() {
             >
               🔀 Nuova partita
             </button>
+            <button className="ghost" onClick={closeTable}>
+              ✕ Chiudi il tavolo
+            </button>
           </div>
           <Tabletop
             key={intKey}
@@ -585,6 +585,7 @@ export default function PlayPage() {
             title={deckLabel}
             open={tableOpen}
             onClose={() => setTableOpen(false)}
+            onLeave={closeTable}
           />
         </>
       )}
@@ -755,6 +756,7 @@ function OnlineTable({
   lookup,
   deckLabel,
   open,
+  onOpen,
   onClose,
   onLeave,
 }: {
@@ -766,6 +768,7 @@ function OnlineTable({
   lookup: Map<string, CardInfo>;
   deckLabel: string;
   open: boolean;
+  onOpen: () => void;
   onClose: () => void;
   onLeave: () => void;
 }) {
@@ -818,21 +821,41 @@ function OnlineTable({
   }, [net.active]);
 
   return (
-    <Tabletop
-      names={names}
-      lookup={lookup}
-      onPlay
-      title={deckLabel}
-      open={open}
-      onClose={onClose}
-      net={net}
-      initial={session.initial}
-      onState={(s) => {
-        latest.state = s;
-        store(s);
-      }}
-      onLeave={onLeave}
-    />
+    <>
+      <div className="play-bar">
+        <span className="play-turn">
+          ⚔ {session.friendName} · {deckLabel}
+        </span>
+        <button className="primary" onClick={onOpen}>
+          🃏 Apri il tavolo
+        </button>
+        <button
+          className="ghost"
+          onClick={() => {
+            if (!confirm(tr("Chiudere il tavolo? La partita finisce e non si può riprendere.", "Close the table? The game ends and can't be resumed."))) return;
+            net.leave();
+            onLeave();
+          }}
+        >
+          ✕ Chiudi il tavolo
+        </button>
+      </div>
+      <Tabletop
+        names={names}
+        lookup={lookup}
+        onPlay
+        title={deckLabel}
+        open={open}
+        onClose={onClose}
+        net={net}
+        initial={session.initial}
+        onState={(s) => {
+          latest.state = s;
+          store(s);
+        }}
+        onLeave={onLeave}
+      />
+    </>
   );
 }
 

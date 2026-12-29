@@ -4,6 +4,7 @@
 // pressione lunga (o tasto destro) = menu della carta con immagine grande.
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useBackClose } from "../backClose";
 import { CardInfo } from "../types";
 import { useFriends } from "../friendsContext";
 import { parseInvite, PubCard } from "../onlineGame";
@@ -125,6 +126,9 @@ export function Tabletop({
       ro2.disconnect();
     };
   }, [open]);
+
+  // Indietro del telefono: torna a Gioca invece di uscire dalla sezione.
+  useBackClose(open, onClose);
 
   // Blocca lo scorrimento della pagina sotto il tavolo.
   useEffect(() => {
@@ -363,7 +367,7 @@ export function Tabletop({
     <div className={`tt ${open ? "" : "tt-hidden"}`} onContextMenu={(e) => e.preventDefault()}>
       {/* barra superiore */}
       <div className="tt-top">
-        <button className="tt-btn" onClick={onClose} title="Chiudi il tavolo">
+        <button className="tt-btn" onClick={onClose} title="Torna a Gioca (la partita resta aperta)" aria-label="Torna a Gioca">
           ✕
         </button>
         <span className="tt-title" title={title}>
@@ -448,6 +452,7 @@ export function Tabletop({
             <button onClick={() => commit(createToken(state, "Pedina"))}>➕ Pedina generica</button>
             <button onClick={() => setRecording(true)}>🏁 Com'è andata? (diario del mazzo)</button>
             <button onClick={restart}>{net ? "🆕 Ricomincia (solo il mio mazzo)" : "🆕 Nuova partita"}</button>
+            {!net && onLeave && <button onClick={onLeave}>✕ Chiudi il tavolo</button>}
             {net && onLeave && (
               <button
                 onClick={() => {

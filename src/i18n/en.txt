@@ -1083,7 +1083,9 @@ Tocca a te: carte stappate e una carta pescata. ⇒ Your turn: cards untapped an
 {0} ha lasciato la partita. ⇒ {0} left the game.
 nuova sfida ⇒ new challenge
 Nuova partita: mazzo mescolato, 7 carte in mano. ⇒ New game: deck shuffled, 7 cards in hand.
-Chiudi il tavolo ⇒ Close the table
+✕ Chiudi il tavolo ⇒ ✕ Close the table
+Torna a Gioca (la partita resta aperta) ⇒ Back to Play (the game stays open)
+Torna a Gioca ⇒ Back to Play
 Turno passato a {0}. ⇒ Turn passed to {0}.
 Fine del tuo turno: tocca all'amico ⇒ End your turn: your friend's turn
 Turno dell'amico ⇒ Friend's turn

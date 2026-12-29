@@ -139,6 +139,22 @@ export function draftLink(id: string, uid: string, h: DraftHandlers): DraftLink 
   };
 }
 
+/**
+ * Chiude un draft lasciato in sospeso senza riaprirlo: avvisa gli altri
+ * (annullato dall'host, o uscita di un amico) e poi si scollega.
+ */
+export async function closeDraft(id: string, uid: string, m: DraftMsg, devMode: boolean) {
+  const h: DraftHandlers = { onMsg: () => {}, onPeers: () => {} };
+  const link =
+    import.meta.env.DEV && devMode
+      ? (await import("./dev/fakeGameLink")).fakeChannel<DraftMsg>(`draft.${id}`, uid, h)
+      : draftLink(id, uid, h);
+  if (!link) return;
+  link.send(m);
+  // Il messaggio parte appena il canale è collegato: gli lascio il tempo.
+  window.setTimeout(() => link.close(), 5000);
+}
+
 // --- Stato dell'host ------------------------------------------------------------
 
 export interface HostState {
