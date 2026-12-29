@@ -32,6 +32,7 @@ as $$
   where auth.uid() is not null
     and p.id <> auth.uid()
     and char_length(trim(q)) >= 2
+    and not public.is_blocked(auth.uid(), p.id)
     and (
       p.username like lower(replace(replace(trim(q), '%', ''), '_', '\_')) || '%'
       or lower(u.email) = lower(trim(q))

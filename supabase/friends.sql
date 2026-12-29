@@ -75,6 +75,33 @@ as $$
 $$;
 
 -- ---------------------------------------------------------------------------
+-- Utenti bloccati (le regole complete e block_user() sono in account.sql).
+-- Stanno anche qui perché rieseguire questo file non tolga il blocco.
+
+create table if not exists public.blocks (
+  blocker uuid not null references public.profiles (id) on delete cascade,
+  blocked uuid not null references public.profiles (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (blocker, blocked),
+  constraint blocks_not_self check (blocker <> blocked)
+);
+create index if not exists blocks_blocked_idx on public.blocks (blocked);
+
+alter table public.blocks enable row level security;
+revoke insert, update on public.blocks from anon, authenticated;
+
+-- Vero se uno dei due ha bloccato l'altro.
+create or replace function public.is_blocked(a uuid, b uuid)
+returns boolean
+language sql stable security definer set search_path = public
+as $$
+  select exists (
+    select 1 from public.blocks k
+    where (k.blocker = a and k.blocked = b) or (k.blocker = b and k.blocked = a)
+  );
+$$;
+
+-- ---------------------------------------------------------------------------
 -- Messaggi
 
 create table if not exists public.messages (
@@ -122,7 +149,11 @@ create policy "Vedi le tue amicizie" on public.friendships
 drop policy if exists "Manda richieste" on public.friendships;
 create policy "Manda richieste" on public.friendships
   for insert to authenticated
-  with check (requester = auth.uid() and status = 'pending');
+  with check (
+    requester = auth.uid()
+    and status = 'pending'
+    and not public.is_blocked(requester, addressee)
+  );
 
 -- Solo chi riceve la richiesta la può accettare.
 drop policy if exists "Accetta richieste" on public.friendships;
@@ -147,7 +178,11 @@ create policy "Vedi i tuoi messaggi" on public.messages
 drop policy if exists "Scrivi agli amici" on public.messages;
 create policy "Scrivi agli amici" on public.messages
   for insert to authenticated
-  with check (sender = auth.uid() and public.are_friends(sender, receiver));
+  with check (
+    sender = auth.uid()
+    and public.are_friends(sender, receiver)
+    and not public.is_blocked(sender, receiver)
+  );
 
 -- Chi riceve segna i messaggi come letti.
 drop policy if exists "Segna come letto" on public.messages;
@@ -186,6 +221,7 @@ as $$
   where auth.uid() is not null
     and p.id <> auth.uid()
     and char_length(trim(q)) >= 2
+    and not public.is_blocked(auth.uid(), p.id)
     and (
       p.username like lower(replace(replace(trim(q), '%', ''), '_', '\_')) || '%'
       or lower(u.email) = lower(trim(q))
