@@ -2637,6 +2637,17 @@ button.ghost.active {
 .account-form h2 {
   margin: 0;
 }
+/* Verifica in due passaggi dei moderatori */
+.mfa-qr {
+  width: 200px;
+  max-width: 70vw;
+  background: #fff;
+  border-radius: 12px;
+  image-rendering: pixelated;
+}
+.mfa-secret {
+  overflow-wrap: anywhere;
+}
 
 /* Simulatore: scelta del mazzo dal meta o dai propri mazzi */
 .deck-sources {

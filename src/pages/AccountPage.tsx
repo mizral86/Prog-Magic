@@ -10,6 +10,7 @@ import { useFriends } from "../friendsContext";
 import AvatarPicker from "../components/AvatarPicker";
 import UserAvatar from "../components/UserAvatar";
 import ReportsAdmin from "../components/ReportsAdmin";
+import ModeratorGate from "../components/ModeratorGate";
 import FanNotice from "../components/FanNotice";
 import UsageAdmin from "../components/UsageAdmin";
 import FeedbackAdmin from "../components/FeedbackAdmin";
@@ -161,9 +162,11 @@ function Profile() {
         </p>
       </div>
 
-      <ReportsAdmin uid={user.id} />
-      <FeedbackAdmin uid={user.id} />
-      <UsageAdmin uid={user.id} />
+      <ModeratorGate uid={user.id}>
+        <ReportsAdmin uid={user.id} />
+        <FeedbackAdmin uid={user.id} />
+        <UsageAdmin uid={user.id} />
+      </ModeratorGate>
 
       <form
         className="panel account-panel account-form"
