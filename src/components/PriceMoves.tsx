@@ -75,7 +75,7 @@ export function PriceMoves({
   return (
     <details className="coll-more price-moves">
       <summary>
-        <img className="ico-tile" src={spikeIco} alt="" width={46} height={26} /> Spike e cali di prezzo
+        <img className="ico-tile" src={spikeIco} alt="" width={40} height={40} /> Spike e cali di prezzo
         {(head.up > 0 || head.down > 0) && (
           <span className="pm-badges">
             {head.up > 0 && <span className="pm-badge up">▲ {head.up}</span>}
