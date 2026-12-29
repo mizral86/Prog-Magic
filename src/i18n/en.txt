@@ -1909,3 +1909,23 @@ Costo medio ⇒ Average cost
 Magie da 5+ ⇒ Spells costing 5+
 Pesca/mana economiche ⇒ Cheap draw/mana
 Illustrazioni ©Wizards of the Coast e dei rispettivi artisti. ⇒ Art ©Wizards of the Coast and the respective artists.
+
+// ── Verifica in due passaggi (moderatori) ──
+Verifica in due passaggi ⇒ Two-step verification
+Protegge i pannelli da moderatore: oltre alla password serve un codice a 6 cifre dal tuo telefono. ⇒ Protects the moderator panels: besides the password you need a 6-digit code from your phone.
+Attiva ⇒ Turn on
+Preparo il codice… ⇒ Preparing the code…
+Serve un'app di autenticazione, per esempio Google Authenticator. ⇒ You need an authenticator app, for example Google Authenticator.
+Apri nell'app di autenticazione ⇒ Open in authenticator app
+Se sei su un altro dispositivo inquadra il QR. In alternativa copia la chiave e aggiungila a mano. ⇒ If you are on another device, scan the QR code. Otherwise copy the key and add it by hand.
+Copia chiave ⇒ Copy key
+Chiave copiata ⇒ Key copied
+Conserva la chiave in un posto sicuro: serve per riavere i codici se perdi il telefono. Non mandarla a nessuno. ⇒ Keep the key somewhere safe: you need it to get your codes back if you lose your phone. Don't send it to anyone.
+Codice a 6 cifre ⇒ 6-digit code
+Conferma codice ⇒ Confirm code
+Controllo… ⇒ Checking…
+Inserisci il codice della tua app di autenticazione per aprire i pannelli da moderatore. ⇒ Enter the code from your authenticator app to open the moderator panels.
+✓ Verifica in due passaggi attiva su questo dispositivo. ⇒ ✓ Two-step verification is on for this device.
+Codice sbagliato o scaduto: riprova con quello nuovo. ⇒ Wrong or expired code: try again with the new one.
+Non riesco a controllare la verifica in due passaggi: riprova quando sei connesso. ⇒ Can't check two-step verification: try again when you're online.
+La verifica in due passaggi è spenta nelle impostazioni di Supabase. ⇒ Two-step verification is turned off in the Supabase settings.

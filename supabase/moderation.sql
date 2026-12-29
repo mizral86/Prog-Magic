@@ -7,6 +7,9 @@
 -- "Segnalazioni" e un pallino rosso sull'icona del profilo quando ce ne sono
 -- di nuove. Per aggiungere altri moderatori basta rieseguire l'ultima riga
 -- con la loro email.
+--
+-- I pannelli si aprono solo con la verifica in due passaggi: ogni moderatore la
+-- attiva dall'app, in Account.
 
 create table if not exists public.app_admins (
   user_id uuid primary key references auth.users (id) on delete cascade,
@@ -15,12 +18,26 @@ create table if not exists public.app_admins (
 alter table public.app_admins enable row level security;
 revoke all on public.app_admins from anon, authenticated;
 
--- Vero se chi chiama è un moderatore.
-create or replace function public.is_app_admin()
+-- Vero se l'account è un moderatore. Serve solo all'app per mostrare la
+-- richiesta del codice: non apre nessun dato.
+create or replace function public.is_app_moderator()
 returns boolean
 language sql stable security definer set search_path = public
 as $$
   select exists (select 1 from public.app_admins where user_id = auth.uid());
+$$;
+revoke execute on function public.is_app_moderator() from public, anon;
+grant execute on function public.is_app_moderator() to authenticated;
+
+-- Vero se chi chiama è un moderatore E ha inserito il codice a 6 cifre della
+-- verifica in due passaggi (sessione "aal2"). Tutte le funzioni admin_*
+-- controllano questa.
+create or replace function public.is_app_admin()
+returns boolean
+language sql stable security definer set search_path = public
+as $$
+  select coalesce(auth.jwt() ->> 'aal', '') = 'aal2'
+     and exists (select 1 from public.app_admins where user_id = auth.uid());
 $$;
 revoke execute on function public.is_app_admin() from public, anon;
 grant execute on function public.is_app_admin() to authenticated;
