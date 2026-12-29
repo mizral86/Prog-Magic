@@ -144,7 +144,6 @@ export default function SearchPage() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Nome carta (es. Fulmine o Lightning Bolt)"
-          autoFocus
         />
         <button className="primary" type="submit" disabled={loading}>
           {loading ? "…" : "Cerca"}
