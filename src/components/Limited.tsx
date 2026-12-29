@@ -10,7 +10,7 @@ import { Color, COLORS, CardInfo } from "../types";
 import { ManaSymbol } from "./ManaSymbol";
 import { GuestDraft, HostDraft } from "./LimitedOnline";
 import { useFriends } from "../friendsContext";
-import { loadGuest, loadHost } from "../draftOnline";
+import { closeDraft, loadGuest, loadHost, saveGuest, saveHost } from "../draftOnline";
 import {
   BASIC_NAME,
   BasicCounts,
@@ -269,6 +269,7 @@ function Menu({ go }: { go: (v: View) => void }) {
   const [saved, setSaved] = useState<DraftState | null>(() => loadDraft());
   const fr = useFriends();
   const canFriends = fr.status === "ready" && !!fr.uid;
+  const [, setClosed] = useState(0); // rilegge i draft salvati dopo averne chiuso uno
   const hosted = canFriends ? loadHost(fr.uid) : null;
   const guest = canFriends ? loadGuest(fr.uid) : null;
 
@@ -347,6 +348,18 @@ function Menu({ go }: { go: (v: View) => void }) {
             </div>
           </div>
           <div className="lim-resume-btns">
+            <button
+              type="button"
+              className="ghost"
+              onClick={() => {
+                if (!confirm(tr("Chiudere il draft per tutti? Non si può riprendere.", "Close the draft for everyone? It can't be resumed."))) return;
+                void closeDraft(hosted.id, fr.uid!, { t: "cancel" }, fr.devMode);
+                saveHost(null);
+                setClosed((n) => n + 1);
+              }}
+            >
+              Chiudi
+            </button>
             <button type="button" className="primary" onClick={() => go({ k: "host", set: null, resume: true })}>
               Riprendi
             </button>
@@ -360,6 +373,18 @@ function Menu({ go }: { go: (v: View) => void }) {
             <div className="muted small">Ci sei dentro: puoi rientrare.</div>
           </div>
           <div className="lim-resume-btns">
+            <button
+              type="button"
+              className="ghost"
+              onClick={() => {
+                if (!confirm(tr("Abbandonare il draft? Per te sceglierà un bot.", "Abandon the draft? A bot will pick for you."))) return;
+                void closeDraft(guest.id, fr.uid!, { t: "leave" }, fr.devMode);
+                saveGuest(null);
+                setClosed((n) => n + 1);
+              }}
+            >
+              Abbandona
+            </button>
             <button type="button" className="primary" onClick={() => go({ k: "guest", id: guest.id, host: guest.host })}>
               Rientra
             </button>
