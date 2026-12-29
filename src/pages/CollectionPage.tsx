@@ -138,7 +138,7 @@ export default function CollectionPage() {
         <div className="page-title-row">
         <h1 className="page-title">Collezione</h1>
         <Link to="/scansiona" className="scan-cta">
-          <img className="ico-tile" src={scanIco} alt="" width={43} height={24} /> Scansiona carte
+          <img className="ico-tile" src={scanIco} alt="" width={36} height={36} /> Scansiona carte
         </Link>
       </div>
         {shelfBar}
@@ -166,7 +166,7 @@ export default function CollectionPage() {
       <div className="page-title-row">
         <h1 className="page-title">Collezione</h1>
         <Link to="/scansiona" className="scan-cta">
-          <img className="ico-tile" src={scanIco} alt="" width={43} height={24} /> Scansiona
+          <img className="ico-tile" src={scanIco} alt="" width={36} height={36} /> Scansiona
         </Link>
       </div>
       {shelfBar}
