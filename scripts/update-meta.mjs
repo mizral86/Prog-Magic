@@ -43,7 +43,11 @@ const OUT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../pu
 // Statistiche complete di ogni formato (pagina archetipo, scontri, radar):
 // un file per formato, scaricato dall'app solo quando serve.
 const DETAILS_DIR = path.resolve(path.dirname(OUT), "meta");
-const DETAILS_TOP = 20; // archetipi con pagina dettagliata
+// Archetipi con pagina dettagliata: tutti quelli con abbastanza liste, così
+// entrano anche i mazzi poco giocati ma stabili (es. Familiars in Pauper).
+const DETAILS_TOP = 40;
+const DETAILS_MIN_SHARE = 0.003;
+const DETAILS_MIN_LISTS = 3;
 // Finestra per vittorie e scontri: si parte da 30 giorni e si allarga solo se
 // le partite sono poche (Standard, Modern e Pioneer hanno pochi tornei con
 // tutti i turni), finché quasi tutte le coppie degli 8 mazzi più giocati hanno
@@ -52,7 +56,8 @@ const MU_WINDOWS = [30, 45, 60, 75, 90];
 const MU_TOP = 8;
 const MU_MIN_GAMES = 10;
 const MU_COVERAGE = 0.85;
-const TOP = 8; // archetipi mostrati per formato
+const TOP = 20; // archetipi per formato in meta.json (simulatore ed elenco senza statistiche)
+const TOP_COMMANDERS = 30;
 const MIN_DECKS = 30; // sotto questa soglia il formato non viene toccato
 
 /** Nome del giocatore da mostrare: senza il codice "#abc123" degli account Melee. */
@@ -62,7 +67,7 @@ function showName(p) {
 
 /** Formato dell'app → cartella in MTGOFormatData, giorni considerati. */
 const FORMATS = {
-  standard: { dir: "Standard", label: "Standard", days: 14 },
+  standard: { dir: "Standard", label: "Standard", days: 21 },
   pioneer: { dir: "Pioneer", label: "Pioneer", days: 30 },
   modern: { dir: "Modern", label: "Modern", days: 30 },
   pauper: { dir: "Pauper", label: "Pauper", days: 30 },
@@ -103,7 +108,7 @@ const COLOR_NAMES = {
   UR: "Izzet", UG: "Simic", BR: "Rakdos", BG: "Golgari", RG: "Gruul",
   WUB: "Esper", WUR: "Jeskai", WUG: "Bant", WBR: "Mardu", WBG: "Abzan",
   WRG: "Naya", UBR: "Grixis", UBG: "Sultai", URG: "Temur", BRG: "Jund",
-  WUBR: "WUBR", WUBG: "WUBG", WURG: "WURG", WBRG: "WBRG", UBRG: "UBRG",
+  WUBR: "4c", WUBG: "4c", WURG: "4c", WBRG: "4c", UBRG: "4c",
   WUBRG: "5 Color",
 };
 
@@ -114,24 +119,35 @@ function loadFormat(dir) {
   for (const file of [path.join(base, "card_colors.json"), path.join(base, dir, "color_overrides.json")]) {
     if (!fs.existsSync(file)) continue;
     const j = readLoose(file);
-    for (const c of j.Lands ?? []) lands.set(c.Name, c.Color);
-    for (const c of j.NonLands ?? []) nonLands.set(c.Name, c.Color);
+    for (const c of j.Lands ?? []) lands.set(canon(c.Name), c.Color);
+    for (const c of j.NonLands ?? []) nonLands.set(canon(c.Name), c.Color);
   }
   const specific = [];
   const generic = [];
   const archDir = path.join(base, dir, "Archetypes");
   for (const f of fs.readdirSync(archDir).filter((f) => f.endsWith(".json")).sort()) {
     const a = readLoose(path.join(archDir, f));
-    if (a.Conditions?.length) specific.push(a);
+    if (!a.Conditions?.length) continue;
+    for (const x of [a, ...(a.Variants ?? [])]) {
+      for (const c of x.Conditions ?? []) c.Cards = c.Cards?.map(canon);
+    }
+    specific.push(a);
   }
   const fbDir = path.join(base, dir, "Fallbacks");
   if (fs.existsSync(fbDir)) {
     for (const f of fs.readdirSync(fbDir).filter((f) => f.endsWith(".json")).sort()) {
       const a = readLoose(path.join(fbDir, f));
-      if (a.CommonCards?.length) generic.push(a);
+      if (a.CommonCards?.length) generic.push({ ...a, CommonCards: a.CommonCards.map(canon) });
     }
   }
-  return { lands, nonLands, specific, generic, extra: EXTRA_ARCHETYPES[dir] ?? [] };
+  return {
+    lands,
+    nonLands,
+    specific,
+    generic,
+    extra: (EXTRA_ARCHETYPES[dir] ?? []).map((a) => ({ ...a, cards: a.cards.map(canon) })),
+    rename: RENAME[dir] ?? {},
+  };
 }
 
 function deckColor(main, side, fmt) {
@@ -178,28 +194,84 @@ function archName(arch, color) {
   name = name
     .replace(/(?<=[A-Z])(?=[A-Z][a-z])|(?<=[^A-Z])(?=[A-Z])|(?<=[A-Za-z])(?=[^A-Za-z])/g, " ")
     .replace(/\s+/g, " ")
+    .replace(/ - /g, "-") // "Omni - Tell" → "Omni-Tell"
+    .replace(/ !/g, "!")
     .trim();
   return name;
 }
 
 /**
- * Mazzi molto giocati che le regole di MTGOFormatData non conoscono ancora:
- * senza queste righe sparirebbero dal meta e dagli scontri. Valgono solo per le
- * liste che le regole non riconoscono, quindi se le aggiungono vincono le loro.
+ * Mazzi che le regole di MTGOFormatData non conoscono o chiamano con un nome
+ * sbagliato. `cards`: carte che la lista deve avere tutte nel main.
+ *
+ * Una regola vale quando le regole specifiche non riconoscono la lista, prima
+ * di quelle "generiche" (colori + Aggro/Control/Midrange), che altrimenti
+ * mettono mazzi diversi sotto lo stesso nome: Azorius Momo finiva in parte in
+ * "Azorius Control". Con `over` vale anche al posto dei nomi elencati.
  */
 const EXTRA_ARCHETYPES = {
-  Standard: [{ name: "Azorius Momo", cards: ["Momo, Friendly Flier", "Daydream", "Quantum Riddler"] }],
-  Pioneer: [{ name: "Izzet Mission", cards: ["Anthropological Mission", "Boomerang Basics", "Vivi Ornitier"] }],
+  Standard: [
+    { name: "Azorius Momo", cards: ["Momo, Friendly Flier", "Quantum Riddler", "Sage of the Skies"] },
+    { name: "Boros Momo", cards: ["Momo, Friendly Flier", "Nurturing Pixie", "Torch the Tower"] },
+    { name: "Dimir Reanimator", cards: ["Deceit", "Superior Spider-Man", "Requiting Hex"] },
+    { name: "Izzet Maestro", cards: ["Molten-Core Maestro", "Colorstorm Stallion"] },
+    { name: "Izzet Prowess", cards: ["Slickshot Show-Off", "Elusive Otter"] },
+  ],
+  Pioneer: [
+    { name: "Izzet Mission", cards: ["Boomerang Basics", "Vivi Ornitier", "Stormchaser's Talent"] },
+    { name: "Mono Red Wizards", cards: ["Wizard's Lightning", "Ghitu Lavarunner"], over: ["Mono Red Aggro"] },
+    { name: "Orzhov Lifegain", cards: ["Amalia Benavides Aguirre", "Case of the Uneaten Feast"] },
+  ],
+  Modern: [
+    { name: "Hexhaven Valakut", cards: ["Hexhaven Invigorator", "Valakut, the Molten Pinnacle"] },
+    { name: "Grixis Midrange", cards: ["Moonshadow", "Nethergoyf", "Psychic Frog"], over: ["Grixis Frog"] },
+    { name: "Grinding Station", cards: ["Grinding Station", "Emry, Lurker of the Loch"], over: ["Goryo Reanimator"] },
+  ],
+  Pauper: [
+    {
+      name: "Boros Moxite",
+      cards: ["Melded Moxite", "Kor Skyfisher", "Glint Hawk"],
+      over: ["Mardu Midrange", "Boros Midrange"],
+    },
+  ],
+  Legacy: [
+    { name: "Affinity", cards: ["Pinnacle Emissary", "Mox Opal"], over: ["Blue Artifacts"] },
+    { name: "Echo Storm", cards: ["Echo of Eons", "Lion's Eye Diamond", "Anthropological Mission"], over: ["Blue Artifacts"] },
+    { name: "Ad Nauseam Tendrils", cards: ["Dark Ritual", "Tendrils of Agony"], over: ["Blue Artifacts"] },
+    { name: "Dimir Reanimator", cards: ["Reanimate", "Force of Will", "Archon of Cruelty"], over: ["Rea Show"] },
+    { name: "Izzet Delver", cards: ["Dragon's Rage Channeler", "Daze", "Brainstorm"] },
+    { name: "Azorius Midrange", cards: ["Phelia, Exuberant Shepherd", "Stifle", "Quantum Riddler"] },
+  ],
+  Vintage: [
+    { name: "Mole Man Lands", cards: ["Mole Man, Moloid Master", "Icetill Explorer"], over: ["Other Aggro"] },
+    { name: "Izzet Delver", cards: ["Dragon's Rage Channeler", "Cori-Steel Cutter", "Daze"], over: ["Blue Control"] },
+  ],
 };
 
-/** Nome dell'archetipo, o null se non riconosciuto o ambiguo. */
-function detect(main, side, fmt) {
-  return detectByRules(main, side, fmt) ?? detectExtra(main, fmt);
-}
+/** Nomi da correggere, o doppioni dello stesso mazzo da unire. */
+const RENAME = {
+  Standard: { "Temur Temur Battlecrier": "Temur Battlecrier", "Selesnya Midrange": "Selesnya Aggro" },
+  Pioneer: { "Jund Biotech": "Jund Sacrifice" },
+  // La maggior parte di queste liste non gioca Ephemerate: è il mazzo Tron con Ghostly Flicker.
+  Pauper: { "Ephemerate Tron": "Flicker Tron" },
+  Legacy: { "Cephalid breakfast": "Cephalid Breakfast" },
+  Vintage: { "UB Lurrus Control": "Dimir Lurrus Control", PO: "Paradoxical Outcome" },
+};
 
-function detectExtra(main, fmt) {
-  const names = new Set(main.map((c) => c.CardName));
-  return fmt.extra.find((a) => a.cards.every((c) => names.has(c)))?.name ?? null;
+/** Raccolte di liste varie ("Other Aggro"…), non mazzi: non si mostrano. */
+const isGrabBag = (name) => /^Other\b/.test(name);
+
+/** Archetipo di una lista: { name, generic }, o null se non riconosciuto. */
+function detect(main, side, fmt) {
+  const found = detectByRules(main, side, fmt);
+  if (!found || found.generic || fmt.extra.some((a) => a.over?.includes(found.name))) {
+    const names = new Set(main.map((c) => c.CardName));
+    const extra = fmt.extra.find(
+      (a) => (!found || found.generic || a.over?.includes(found.name)) && a.cards.every((c) => names.has(c)),
+    );
+    if (extra) return { name: extra.name, generic: false };
+  }
+  return found && { ...found, name: fmt.rename[found.name] ?? found.name };
 }
 
 function detectByRules(main, side, fmt) {
@@ -214,7 +286,7 @@ function detectByRules(main, side, fmt) {
   if (matches.length > 0) {
     // Più regole valide: vince la più semplice (ConflictSolvingMode.PreferSimpler).
     matches.sort((a, b) => a.complexity - b.complexity);
-    return matches[0].name;
+    return { name: matches[0].name, generic: false };
   }
   // Nessuna regola specifica: archetipo "generico" con più carte in comune.
   let best = null;
@@ -227,8 +299,147 @@ function detectByRules(main, side, fmt) {
       bestWeight = w;
     }
   }
-  if (best && bestWeight / (main.length + side.length) > 0.1) return archName(best, color);
+  if (best && bestWeight / (main.length + side.length) > 0.1) {
+    return { name: archName(best, color), generic: true };
+  }
   return null;
+}
+
+// --- Doppioni -------------------------------------------------------------------
+//
+// Le regole danno a volte due nomi allo stesso mazzo: per una carta di un altro
+// colore (Boros e Jeskai Energy) o perché una lista non ha la carta chiave
+// della regola e finisce in un nome generico. Qui si confrontano le carte.
+
+const SAME_LIST = 0.7; // lista generica → archetipo con regola propria
+const SAME_ARCH = 0.88; // due archetipi uguali a parte i colori nel nome
+
+/** Carte non terra del main con le copie medie. */
+function coreOf(decks, fmt) {
+  const m = new Map();
+  for (const d of decks) {
+    for (const c of d.Mainboard ?? []) {
+      if (fmt.lands.has(c.CardName) || BASICS.has(c.CardName)) continue;
+      m.set(c.CardName, (m.get(c.CardName) ?? 0) + c.Count / decks.length);
+    }
+  }
+  return m;
+}
+
+/** Quota di carte in comune tra due liste (0-1). */
+function similarity(a, b) {
+  let common = 0;
+  let na = 0;
+  let nb = 0;
+  for (const [k, v] of a) {
+    na += v;
+    common += Math.min(v, b.get(k) ?? 0);
+  }
+  for (const v of b.values()) nb += v;
+  return common / Math.max(1, na, nb);
+}
+
+const COLOR_PREFIX = new RegExp(`^(${[...new Set(Object.values(COLOR_NAMES))].join("|")}) `);
+/** "Jeskai Energy" → "Energy"; null se il nome non comincia con i colori. */
+const familyOf = (name) => (COLOR_PREFIX.test(name) ? name.replace(COLOR_PREFIX, "") : null);
+
+/** Dà un nome a ogni lista valida del formato: Map lista → archetipo (null = non riconosciuta). */
+function classify(key, tournaments, since, banned) {
+  const fmt = loadFormat(FORMATS[key].dir);
+  const names = new Map();
+  const generic = [];
+  const groups = new Map(); // solo le liste della finestra del formato
+  const add = (name, deck) => {
+    if (!groups.has(name)) groups.set(name, []);
+    groups.get(name).push(deck);
+  };
+  for (const t of tournaments) {
+    if (formatOf(t) !== key) continue;
+    for (const deck of t.decks) {
+      const main = deck.Mainboard ?? [];
+      const side = deck.Sideboard ?? [];
+      if (main.length === 0) continue;
+      if (banned.size && [...main, ...side].some((c) => banned.has(c.CardName))) continue;
+      const found = detect(main, side, fmt);
+      names.set(deck, found?.name ?? null);
+      if (!found || found.generic) generic.push({ deck, name: found?.name ?? null });
+      if (found && t.date >= since) add(`${found.generic ? "?" : "="}${found.name}`, deck);
+    }
+  }
+
+  const cores = new Map([...groups].filter(([, l]) => l.length >= 5).map(([n, l]) => [n, coreOf(l, fmt)]));
+  const moved = new Map();
+  for (const { deck, name } of generic) {
+    const own = coreOf([deck], fmt);
+    let best = null;
+    // Deve somigliare più a quel mazzo che al gruppo in cui è adesso.
+    let score = Math.max(SAME_LIST, similarity(own, cores.get(`?${name}`) ?? new Map()));
+    for (const [n, core] of cores) {
+      if (n[0] !== "=") continue;
+      const s = similarity(own, core);
+      if (s > score) [best, score] = [n.slice(1), s];
+    }
+    if (!best || best === name) continue;
+    names.set(deck, best);
+    const k = `${name ?? "non riconosciute"} → ${best}`;
+    moved.set(k, (moved.get(k) ?? 0) + 1);
+  }
+  for (const [k, n] of moved) console.log(`   ${key}: ${n} liste ${k}`);
+
+  // Stesso mazzo con altri colori nel nome: resta il nome più giocato.
+  const final = new Map();
+  for (const t of tournaments) {
+    if (t.date < since) continue;
+    for (const deck of t.decks) {
+      const n = names.get(deck);
+      if (!n) continue;
+      if (!final.has(n)) final.set(n, []);
+      final.get(n).push(deck);
+    }
+  }
+  const sorted = [...final].sort((a, b) => b[1].length - a[1].length).map(([n, l]) => ({ n, core: coreOf(l, fmt) }));
+  const into = new Map();
+  for (let i = 0; i < sorted.length; i++) {
+    const fam = familyOf(sorted[i].n);
+    if (!fam) continue;
+    const twin = sorted
+      .slice(0, i)
+      .find((x) => !into.has(x.n) && familyOf(x.n) === fam && similarity(x.core, sorted[i].core) >= SAME_ARCH);
+    if (twin) {
+      into.set(sorted[i].n, twin.n);
+      console.log(`   ${key}: ${sorted[i].n} è lo stesso mazzo di ${twin.n}`);
+    }
+  }
+  for (const [deck, n] of names) if (into.has(n)) names.set(deck, into.get(n));
+  return names;
+}
+
+/**
+ * Colori da mostrare: quelli del nome se li dice ("Dimir Faeries"), altrimenti
+ * quelli giocati nel main da almeno metà delle liste, con le terre per farli
+ * (il Tron con i prismi ha carte di ogni colore ma le terre quasi solo blu).
+ */
+function archColors(name, list, fmt) {
+  const said = name.match(COLOR_PREFIX)?.[1];
+  const byName = said && said !== "4c" && Object.keys(COLOR_NAMES).find((k) => COLOR_NAMES[k] === said);
+  if (byName) return byName;
+  const count = { W: 0, U: 0, B: 0, R: 0, G: 0 };
+  const sources = { W: 0, U: 0, B: 0, R: 0, G: 0 };
+  const spells = { W: 0, U: 0, B: 0, R: 0, G: 0 };
+  for (const { deck } of list) {
+    const main = deck.Mainboard ?? [];
+    for (const col of deckColor(main, [], fmt)) if (col in count) count[col]++;
+    for (const c of main) for (const col of fmt.lands.get(c.CardName) ?? "") if (col in sources) sources[col] += c.Count;
+    for (const c of main) for (const col of fmt.nonLands.get(c.CardName) ?? "") if (col in spells) spells[col] += c.Count;
+  }
+  const n = list.length;
+  return (
+    "WUBRG"
+      .split("")
+      // Spy, Dredge: tante magie di un colore senza terre per farle.
+      .filter((c) => (count[c] >= n / 2 && sources[c] >= n * 1.5) || spells[c] >= n * 9)
+      .join("") || "C"
+  );
 }
 
 // --- Lettura dei tornei -------------------------------------------------------
@@ -315,6 +526,92 @@ function deckScore(e) {
   return base + (e.t.site === "mtgo" ? 0.5 : 0);
 }
 
+// --- Nomi delle carte -----------------------------------------------------------
+//
+// La stessa carta può avere due nomi nelle liste: su MTGO le carte Spider-Man si
+// chiamano in un altro modo ("Kavaero, Mind-Bitten" è Superior Spider-Man) e le
+// carte doppie si trovano con una faccia o con tutte e due. Senza un nome solo
+// lo stesso mazzo si divide in due archetipi.
+
+const canonNames = new Map();
+function canon(name) {
+  return canonNames.get(name) ?? name;
+}
+
+function countNames(tournaments) {
+  const count = new Map();
+  for (const t of tournaments) {
+    if (!FORMATS[formatOf(t)]) continue;
+    for (const d of t.decks) {
+      for (const c of [...(d.Mainboard ?? []), ...(d.Sideboard ?? [])]) {
+        count.set(c.CardName, (count.get(c.CardName) ?? 0) + 1);
+      }
+    }
+  }
+  return count;
+}
+
+/** Nomi MTGO → nome vero, da Scryfall; `known` = quelli già trovati i giorni prima. */
+async function fetchAliases(count, known) {
+  const out = { ...known };
+  // Nomi scritti a mano o con l'edizione tra parentesi: errori dei siti, non alias.
+  const ask = [...count].filter(([n, k]) => k >= 3 && !out[n] && !/[[\]()]/.test(n)).map(([n]) => n);
+  const headers = { "User-Agent": "menga-magic-meta-updater/1.0", Accept: "application/json" };
+  try {
+    const missing = [];
+    for (let i = 0; i < ask.length; i += 75) {
+      const res = await fetch("https://api.scryfall.com/cards/collection", {
+        method: "POST",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify({ identifiers: ask.slice(i, i + 75).map((n) => ({ name: n.split(" // ")[0] })) }),
+      });
+      if (!res.ok) throw new Error(`Scryfall ${res.status}`);
+      for (const c of (await res.json()).not_found ?? []) if (c.name) missing.push(c.name);
+      await sleep(600);
+    }
+    for (const n of missing) {
+      const res = await fetch(`https://api.scryfall.com/cards/named?fuzzy=${encodeURIComponent(n)}`, { headers });
+      await sleep(600);
+      if (res.status === 404) continue;
+      if (!res.ok) throw new Error(`Scryfall ${res.status}`);
+      const c = await res.json();
+      const printed = [c, ...(c.card_faces ?? [])].flatMap((x) => [x.printed_name, x.flavor_name]);
+      if (printed.includes(n)) out[n] = String(c.name).split(" // ")[0];
+    }
+  } catch (err) {
+    console.warn(`Altri nomi delle carte non controllati (${err.message}).`);
+  }
+  return out;
+}
+
+/** Dà a ogni carta un nome solo in tutte le liste (e nelle regole, con canon). */
+function unifyNames(tournaments, count, aliases) {
+  for (const [n, real] of Object.entries(aliases)) canonNames.set(n, real);
+  // "A // B" e "A": vince il modo più usato nelle liste.
+  for (const [full, k] of count) {
+    if (!full.includes(" // ")) continue;
+    const front = full.split(" // ")[0];
+    const kf = count.get(front) ?? 0;
+    if (kf > k) canonNames.set(full, front);
+    else if (kf) canonNames.set(front, full);
+  }
+  for (const [n, to] of canonNames) if (canonNames.has(to)) canonNames.set(n, canonNames.get(to));
+  for (const t of tournaments) {
+    for (const d of t.decks) {
+      for (const board of ["Mainboard", "Sideboard"]) {
+        const m = new Map();
+        for (const c of d[board] ?? []) {
+          const name = canon(c.CardName);
+          const same = m.get(name);
+          if (same) same.Count += c.Count;
+          else m.set(name, { ...c, CardName: name });
+        }
+        if (d[board]) d[board] = [...m.values()];
+      }
+    }
+  }
+}
+
 // --- Carte bandite (Scryfall) ---------------------------------------------------
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -396,13 +693,13 @@ function bannedSet(names) {
 
 const pct = (x) => (x * 100).toFixed(1).replace(".", ",") + "%";
 
-function buildFormat(key, tournaments, today, banned) {
+function buildFormat(key, tournaments, today, banned, names) {
   const cfg = FORMATS[key];
   const since = new Date(today.getTime() - cfg.days * 86400000).toISOString().slice(0, 10);
-  const fmt = loadFormat(cfg.dir);
   const byArch = new Map();
   let total = 0;
   let illegal = 0;
+  let unknown = 0;
   for (const t of tournaments) {
     if (t.date < since || formatOf(t) !== key) continue;
     for (const deck of t.decks) {
@@ -415,12 +712,15 @@ function buildFormat(key, tournaments, today, banned) {
         continue;
       }
       total++;
-      const name = detect(main, side, fmt);
-      if (!name) continue;
+      const name = names.get(deck);
+      if (!name) unknown++;
+      if (!name || isGrabBag(name)) continue;
       if (!byArch.has(name)) byArch.set(name, []);
       byArch.get(name).push({ deck, t });
     }
   }
+  // Se cresce, nel meta c'è un mazzo nuovo da aggiungere a EXTRA_ARCHETYPES.
+  if (total && unknown) console.log(`${key}: ${unknown} liste non riconosciute (${pct(unknown / total)}).`);
   if (illegal) console.log(`${key}: scartate ${illegal} liste con carte ora bandite o ruotate.`);
   if (total < MIN_DECKS) return null;
 
@@ -511,7 +811,7 @@ function matchWindow(played, topNames, minDays, iso) {
   return windows.at(-1) ?? minDays;
 }
 
-function buildDetails(key, tournaments, today, banned) {
+function buildDetails(key, tournaments, today, banned, names) {
   const cfg = FORMATS[key];
   const fmt = loadFormat(cfg.dir);
   const iso = (days) => new Date(today.getTime() - days * 86400000).toISOString().slice(0, 10);
@@ -536,7 +836,8 @@ function buildDetails(key, tournaments, today, banned) {
       const side = deck.Sideboard ?? [];
       if (main.length === 0) continue;
       if (banned.size && [...main, ...side].some((c) => banned.has(c.CardName))) continue;
-      const name = detect(main, side, fmt);
+      const found = names.get(deck);
+      const name = found && !isGrabBag(found) ? found : null;
       if (name) players.set(deck.Player, name);
       if (t.date < since) continue;
       total++;
@@ -560,7 +861,10 @@ function buildDetails(key, tournaments, today, banned) {
   }
   if (total < MIN_DECKS) return null;
 
-  const top = [...byArch.entries()].sort((a, b) => b[1].length - a[1].length).slice(0, DETAILS_TOP);
+  const top = [...byArch.entries()]
+    .filter(([, l]) => l.length >= DETAILS_MIN_LISTS && l.length / total >= DETAILS_MIN_SHARE)
+    .sort((a, b) => b[1].length - a[1].length)
+    .slice(0, DETAILS_TOP);
   const topNames = new Set(top.map(([n]) => n));
 
   const muDays = matchWindow(played, [...topNames].slice(0, MU_TOP), cfg.days, iso);
@@ -609,7 +913,7 @@ function buildDetails(key, tournaments, today, banned) {
       }));
     return {
       name,
-      colors: deckColor(list[0].deck.Mainboard ?? [], list[0].deck.Sideboard ?? [], fmt),
+      colors: archColors(name, list, fmt),
       lists: list.length,
       share: round(list.length / total, 4),
       shareLast: lastWeek ? round((lastBy.get(name) ?? 0) / lastWeek, 4) : null,
@@ -686,7 +990,8 @@ async function buildCommander() {
     const views = lists.flatMap((l) => l.cardviews ?? []);
     const top = views
       .filter((v) => v && typeof v.name === "string")
-      .slice(0, TOP)
+      .filter((v, i, all) => all.findIndex((x) => x?.name === v.name) === i)
+      .slice(0, TOP_COMMANDERS)
       .map((v) => {
         const n = Number(v.num_decks ?? v.inclusion ?? 0);
         return {
@@ -713,6 +1018,10 @@ const since = new Date(today.getTime() - maxDays * 86400000).toISOString().slice
 const tournaments = loadTournaments(since);
 console.log(`Tornei letti dal ${since}: ${tournaments.length}`);
 
+const nameCount = countNames(tournaments);
+const aliases = await fetchAliases(nameCount, old.aliases ?? {});
+unifyNames(tournaments, nameCount, aliases);
+
 const banned = { ...(old.banned ?? {}) };
 for (const key of Object.keys(FORMATS)) {
   const list = await fetchBanned(key);
@@ -730,8 +1039,11 @@ const formats = { ...old.formats };
 const changed = [];
 for (const key of Object.keys(FORMATS)) {
   let f = null;
+  let names;
   try {
-    f = buildFormat(key, tournaments, today, illegal[key]);
+    const from = new Date(today.getTime() - FORMATS[key].days * 86400000).toISOString().slice(0, 10);
+    names = classify(key, tournaments, from, illegal[key]);
+    f = buildFormat(key, tournaments, today, illegal[key], names);
   } catch (err) {
     console.warn(`${key}: errore (${err.message}), tengo i dati precedenti.`);
     continue;
@@ -743,7 +1055,7 @@ for (const key of Object.keys(FORMATS)) {
   // Statistiche dettagliate: file a parte; nel meta.json resta solo
   // un'impronta, così l'app sa quando riscaricarlo.
   try {
-    const det = buildDetails(key, tournaments, today, illegal[key]);
+    const det = buildDetails(key, tournaments, today, illegal[key], names);
     if (det) {
       await markLands(det);
       const text = JSON.stringify(det) + "\n";
@@ -777,6 +1089,7 @@ if (changed.length === 0) {
 // La data cambia solo se cambiano i mazzi, così l'app non scarica di nuovo
 // un file identico.
 const sameData = JSON.stringify(old.formats) === JSON.stringify(formats);
+const sameAliases = JSON.stringify(old.aliases ?? {}) === JSON.stringify(aliases);
 const sameBanned = JSON.stringify(old.banned ?? {}) === JSON.stringify(banned);
 const [y, m, d] = todayIso.split("-").map(Number);
 const out = {
@@ -786,8 +1099,9 @@ const out = {
   updatedLabel: sameData ? old.updatedLabel : `${d} ${MESI_LUNGHI[m - 1]} ${y}`,
   formats,
   banned,
+  aliases,
 };
-if (sameData && sameBanned) {
+if (sameData && sameBanned && sameAliases) {
   console.log("Nessuna novità nei mazzi.");
   process.exit(0);
 }

@@ -31,6 +31,8 @@ const FORMAT_KEY = "mm.metaFormat";
 // Pannello aperto e "Mostra tutti": restano tornando indietro da un archetipo.
 const OPEN_KEY = "mm.metaOpen";
 const ALL_KEY = "mm.metaAll";
+// Mazzi visibili prima di "Mostra tutti".
+const SHOWN = 20;
 
 
 function initialFormat(): Format {
@@ -181,7 +183,7 @@ function MetaOverview({ format, data }: { format: Format; data: MetaDetails }) {
   const withDelta = archs.filter((a) => shareDelta(a) != null && a.lists >= 3);
   const up = [...withDelta].sort((a, b) => shareDelta(b)! - shareDelta(a)!).filter((a) => shareDelta(a)! > 0.004).slice(0, 3);
   const down = [...withDelta].sort((a, b) => shareDelta(a)! - shareDelta(b)!).filter((a) => shareDelta(a)! < -0.004).slice(0, 3);
-  const shown = all ? archs : archs.slice(0, 10);
+  const shown = all ? archs : archs.slice(0, SHOWN);
   return (
     <>
       <p className="muted small" style={{ margin: "0 0 8px" }}>
@@ -206,7 +208,7 @@ function MetaOverview({ format, data }: { format: Format; data: MetaDetails }) {
         ))}
       </div>
       <div className="row" style={{ gap: 8, margin: "8px 0 12px", flexWrap: "wrap" }}>
-        {archs.length > 10 && (
+        {archs.length > SHOWN && (
           <button type="button" className="ghost" onClick={() => setAll(!all)}>
             {all ? "Mostra meno" : `Mostra tutti (${archs.length})`}
           </button>
