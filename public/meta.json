@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-30T00:49",
+ "updated": "2026-12-30T12:10",
  "updatedLabel": "30 dicembre 2026",
  "formats": {
   "standard": {
@@ -126,7 +126,7 @@
      "deck": "4 Belladonna Took\n3 Dalkovan Encampment\n1 Fountainport\n4 Frontline Rush\n4 Inspiring Vantage\n4 Mountain\n4 Multiversal Passage\n4 Political Triumph\n4 Sacred Foundry\n4 Song of Totentanz\n4 Stadium Headliner\n4 Sunbillow Verge\n4 The Last Ronin's Technique\n4 Torch the Tower\n4 Voice of Victory\n4 Warleader's Call\nSideboard\n2 Enduring Innocence\n2 Exorcise\n3 Rest in Peace\n4 Seam Rip\n4 Sunspine Lynx"
     }
    ],
-   "details": "6aef9d3154"
+   "details": "1e652906f7"
   },
   "pioneer": {
    "source": "MTGO e tornei cartacei (melee.gg), ultimi 30 giorni · 859 liste",
@@ -252,7 +252,7 @@
      "deck": "2 Aang, Swift Savior\n2 Adeline, Resplendent Cathar\n1 Agent Maria Hill\n4 Arachne, Psionic Weaver\n1 Basri, Tomorrow's Champion\n1 Captain Jean-Luc Picard\n3 Cavern of Souls\n3 Coppercoat Vanguard\n1 Eiganjo, Seat of the Empire\n4 Fortified Beachhead\n4 Hallowed Fountain\n4 Hengegate Pathway\n2 Kytheon, Hero of Akros\n4 Mox Amber\n1 Mutavault\n1 Nick Fury, Agent of S.H.I.E.L.D.\n1 Novice Inspector\n1 Otawara, Soaring City\n1 Plains\n1 Portable Hole\n1 Spider-Sense\n4 Thalia's Lieutenant\n2 Thalia, Guardian of Thraben\n1 The Wondrous Wasp\n4 Thraben Inspector\n4 Warden of the Inner Sky\n2 Zack Fair\nSideboard\n1 Dennick, Pious Apprentice\n1 Knight of the White Orchid\n2 Knight-Errant of Eos\n3 Portable Hole\n1 Rest in Peace\n1 Soul-Guide Lantern\n2 Spell Pierce\n1 Spider-Sense\n1 Thalia, Guardian of Thraben\n1 The Wondrous Wasp\n1 Tormod's Crypt"
     }
    ],
-   "details": "6c5d28769a"
+   "details": "84424ca1a4"
   },
   "modern": {
    "source": "MTGO e tornei cartacei (melee.gg), ultimi 30 giorni · 2537 liste",
@@ -378,7 +378,7 @@
      "deck": "3 Blood Crypt\n4 Bloodstained Mire\n4 Dark Matter Manipulator\n4 Detective's Phoenix\n4 Fear of Missing Out\n2 Inquisition of Kozilek\n4 Lightning Bolt\n3 Marsh Flats\n4 Mishra's Bauble\n4 Moonshadow\n1 Mountain\n4 Nethergoyf\n1 Nihil Spellbomb\n2 Polluted Delta\n2 Raucous Theater\n4 Street Wraith\n2 Swamp\n2 Tarfire\n4 Thoughtseize\n2 Troll of Khazad-dûm\nSideboard\n2 Blood Moon\n2 Fatal Push\n3 Feed the Swarm\n1 Ingot Chewer\n4 Leyline of the Void\n1 Meltdown\n2 Ob Nixilis, the Adversary"
     }
    ],
-   "details": "f2757d0747"
+   "details": "07d02bf4db"
   },
   "pauper": {
    "source": "MTGO e tornei cartacei (melee.gg), ultimi 30 giorni · 3567 liste",
@@ -504,7 +504,7 @@
      "deck": "2 Blood Fountain\n4 Cast Down\n4 Cleansing Wildfire\n4 Drossforge Bridge\n2 Eviscerator's Insight\n3 Fanatical Offering\n2 Forest\n2 Ichor Wellspring\n3 Krark-Clan Shaman\n2 Lembas\n1 Makeshift Munitions\n2 Mountain\n4 Nihil Spellbomb\n1 Nyxborn Hydra\n1 Pulse of Murasa\n4 Refurbished Familiar\n4 Slagwoods Bridge\n1 Snuff Out\n3 Swamp\n1 Toxin Analysis\n4 Twisted Landscape\n2 Vault of Whispers\n4 Writhing Chrysalis\nSideboard\n3 Cast into the Fire\n3 Duress\n3 Pyroblast\n2 Troublemaker Ouphe\n4 Weather the Storm"
     }
    ],
-   "details": "3c83d3e069"
+   "details": "c81ac62aad"
   },
   "legacy": {
    "source": "MTGO e tornei cartacei (melee.gg), ultimi 30 giorni · 3062 liste",
@@ -630,7 +630,7 @@
      "deck": "4 Ajani, Nacatl Pariah\n4 Amped Raptor\n4 Arid Mesa\n1 Badlands\n4 Cabal Therapy\n2 Goblin Bombardment\n4 Guide of Souls\n2 Karakas\n4 Marsh Flats\n1 Mountain\n4 Ocelot Pride\n4 Orcish Bowmasters\n2 Plains\n2 Plateau\n2 Scrubland\n1 Swamp\n4 Swords to Plowshares\n4 Thoughtseize\n4 Voice of Victory\n3 Wasteland\nSideboard\n3 Deafening Silence\n4 Leyline of the Void\n2 Prismatic Ending\n2 Pyroblast\n1 Red Elemental Blast\n1 Thalia, Guardian of Thraben\n2 Wrath of the Skies"
     }
    ],
-   "details": "84f238fc1c"
+   "details": "4638b6ca81"
   },
   "vintage": {
    "source": "MTGO e tornei cartacei (melee.gg), ultimi 30 giorni · 772 liste",
@@ -756,50 +756,160 @@
      "deck": "1 Abrupt Decay\n1 Ancestral Recall\n1 Bayou\n1 Black Lotus\n1 Boseiju, Who Endures\n1 Brainstorm\n3 Carnivorous Cultivator // Enroot\n2 Collector Ouphe\n2 Daze\n4 Deathrite Shaman\n1 Demonic Tutor\n3 Fatal Push\n3 Force of Negation\n4 Force of Will\n1 Gitaxian Probe\n1 Hedge Maze\n2 Kishla Skimmer\n1 Mental Misstep\n3 Misty Rainforest\n1 Mox Emerald\n1 Mox Jet\n1 Mox Sapphire\n3 Polluted Delta\n4 Psychic Frog\n2 Spell Pierce\n1 Strip Mine\n1 Time Walk\n1 Treasure Cruise\n2 Tropical Island\n3 Underground Sea\n4 Wasteland\nSideboard\n2 Consign to Memory\n2 Dismember\n1 Fatal Push\n2 Force of Vigor\n1 Grafdigger's Cage\n1 Lurrus of the Dream-Den\n2 Mystical Dispute\n1 Nihil Spellbomb\n1 Snuff Out\n1 Soul-Guide Lantern\n1 The Tabernacle at Pendrell Vale"
     }
    ],
-   "details": "db0d80f2e1"
+   "details": "6f84545561"
   },
   "commander": {
    "source": "EDHREC, comandanti più usati nell'ultimo mese",
    "archetypes": [
     {
      "name": "Y'shtola, Night's Blessed",
-     "note": "comandante · 7741 mazzi su EDHREC",
+     "note": "comandante · 7819 mazzi su EDHREC",
      "deck": "Commander\n1 Y'shtola, Night's Blessed"
     },
     {
      "name": "Jace, Multiverse Architect",
-     "note": "comandante · 6914 mazzi su EDHREC",
+     "note": "comandante · 6971 mazzi su EDHREC",
      "deck": "Commander\n1 Jace, Multiverse Architect"
     },
     {
      "name": "Princess Irulan Corrino",
-     "note": "comandante · 5773 mazzi su EDHREC",
+     "note": "comandante · 5970 mazzi su EDHREC",
      "deck": "Commander\n1 Princess Irulan Corrino"
     },
     {
      "name": "Muad'Dib, Prophet Foretold",
-     "note": "comandante · 5720 mazzi su EDHREC",
+     "note": "comandante · 5901 mazzi su EDHREC",
      "deck": "Commander\n1 Muad'Dib, Prophet Foretold"
     },
     {
      "name": "Doctor Doom, King of Latveria",
-     "note": "comandante · 5561 mazzi su EDHREC",
+     "note": "comandante · 5741 mazzi su EDHREC",
      "deck": "Commander\n1 Doctor Doom, King of Latveria"
     },
     {
      "name": "Kaalia of the Vast",
-     "note": "comandante · 5243 mazzi su EDHREC",
+     "note": "comandante · 5307 mazzi su EDHREC",
      "deck": "Commander\n1 Kaalia of the Vast"
     },
     {
+     "name": "Giada, Font of Hope",
+     "note": "comandante · 5213 mazzi su EDHREC",
+     "deck": "Commander\n1 Giada, Font of Hope"
+    },
+    {
      "name": "Hearthhull, the Worldseed",
-     "note": "comandante · 5207 mazzi su EDHREC",
+     "note": "comandante · 5203 mazzi su EDHREC",
      "deck": "Commander\n1 Hearthhull, the Worldseed"
     },
     {
-     "name": "Giada, Font of Hope",
-     "note": "comandante · 5181 mazzi su EDHREC",
-     "deck": "Commander\n1 Giada, Font of Hope"
+     "name": "Sauron, the Dark Lord",
+     "note": "comandante · 5187 mazzi su EDHREC",
+     "deck": "Commander\n1 Sauron, the Dark Lord"
+    },
+    {
+     "name": "Teval, the Balanced Scale",
+     "note": "comandante · 5030 mazzi su EDHREC",
+     "deck": "Commander\n1 Teval, the Balanced Scale"
+    },
+    {
+     "name": "Vivi Ornitier",
+     "note": "comandante · 4888 mazzi su EDHREC",
+     "deck": "Commander\n1 Vivi Ornitier"
+    },
+    {
+     "name": "The Ur-Dragon",
+     "note": "comandante · 4695 mazzi su EDHREC",
+     "deck": "Commander\n1 The Ur-Dragon"
+    },
+    {
+     "name": "Edgar Markov",
+     "note": "comandante · 4664 mazzi su EDHREC",
+     "deck": "Commander\n1 Edgar Markov"
+    },
+    {
+     "name": "Pantlaza, Sun-Favored",
+     "note": "comandante · 4528 mazzi su EDHREC",
+     "deck": "Commander\n1 Pantlaza, Sun-Favored"
+    },
+    {
+     "name": "Cloud, Ex-SOLDIER",
+     "note": "comandante · 4520 mazzi su EDHREC",
+     "deck": "Commander\n1 Cloud, Ex-SOLDIER"
+    },
+    {
+     "name": "Krenko, Mob Boss",
+     "note": "comandante · 4298 mazzi su EDHREC",
+     "deck": "Commander\n1 Krenko, Mob Boss"
+    },
+    {
+     "name": "Ms. Bumbleflower",
+     "note": "comandante · 4194 mazzi su EDHREC",
+     "deck": "Commander\n1 Ms. Bumbleflower"
+    },
+    {
+     "name": "Fire Lord Azula",
+     "note": "comandante · 4141 mazzi su EDHREC",
+     "deck": "Commander\n1 Fire Lord Azula"
+    },
+    {
+     "name": "Toph, the First Metalbender",
+     "note": "comandante · 4091 mazzi su EDHREC",
+     "deck": "Commander\n1 Toph, the First Metalbender"
+    },
+    {
+     "name": "Ashling, the Limitless",
+     "note": "comandante · 4019 mazzi su EDHREC",
+     "deck": "Commander\n1 Ashling, the Limitless"
+    },
+    {
+     "name": "Atraxa, Praetors' Voice",
+     "note": "comandante · 4004 mazzi su EDHREC",
+     "deck": "Commander\n1 Atraxa, Praetors' Voice"
+    },
+    {
+     "name": "Sephiroth, Fabled SOLDIER",
+     "note": "comandante · 3959 mazzi su EDHREC",
+     "deck": "Commander\n1 Sephiroth, Fabled SOLDIER"
+    },
+    {
+     "name": "Vraska, Soul of Stone",
+     "note": "comandante · 3773 mazzi su EDHREC",
+     "deck": "Commander\n1 Vraska, Soul of Stone"
+    },
+    {
+     "name": "The Wise Mothman",
+     "note": "comandante · 3767 mazzi su EDHREC",
+     "deck": "Commander\n1 The Wise Mothman"
+    },
+    {
+     "name": "Kefka, Court Mage",
+     "note": "comandante · 3551 mazzi su EDHREC",
+     "deck": "Commander\n1 Kefka, Court Mage"
+    },
+    {
+     "name": "Frodo, Adventurous Hobbit // Sam, Loyal Attendant",
+     "note": "comandante · 3493 mazzi su EDHREC",
+     "deck": "Commander\n1 Frodo, Adventurous Hobbit // Sam, Loyal Attendant"
+    },
+    {
+     "name": "Nekusar, the Mindrazer",
+     "note": "comandante · 3488 mazzi su EDHREC",
+     "deck": "Commander\n1 Nekusar, the Mindrazer"
+    },
+    {
+     "name": "Lathril, Blade of the Elves",
+     "note": "comandante · 3381 mazzi su EDHREC",
+     "deck": "Commander\n1 Lathril, Blade of the Elves"
+    },
+    {
+     "name": "Jodah, the Unifier",
+     "note": "comandante · 3351 mazzi su EDHREC",
+     "deck": "Commander\n1 Jodah, the Unifier"
+    },
+    {
+     "name": "The Borg Queen",
+     "note": "comandante · 3340 mazzi su EDHREC",
+     "deck": "Commander\n1 The Borg Queen"
     }
    ]
   }
