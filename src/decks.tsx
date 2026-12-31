@@ -8,6 +8,7 @@ import {
   useMemo,
   useState,
 } from "react";
+import { copyName, copyOf } from "./deckCopy";
 import { tr } from "./i18n";
 import { CardCategory, CardInfo, Color, TokenRef } from "./types";
 
@@ -171,6 +172,8 @@ interface DecksCtx {
   decks: SavedDeck[];
   get: (id: string) => SavedDeck | undefined;
   create: (name: string, format: Format) => string;
+  /** Crea una copia del mazzo e ne restituisce l'id. */
+  duplicate: (id: string) => string | undefined;
   rename: (id: string, name: string) => void;
   setFormat: (id: string, format: Format) => void;
   remove: (id: string) => void;
@@ -255,6 +258,14 @@ export function DecksProvider({ children }: { children: ReactNode }) {
             updatedAt: Date.now(),
           },
         }));
+        return id;
+      },
+      duplicate: (srcId) => {
+        const src = map[srcId];
+        if (!src) return undefined;
+        const id = uid();
+        const name = copyName(src.name, Object.values(map).map((d) => d.name), tr("copia", "copy"));
+        setMap((prev) => ({ ...prev, [id]: copyOf(prev[srcId] ?? src, id, name, Date.now()) }));
         return id;
       },
       rename: (id, name) => mutate(id, (d) => ({ ...d, name })),

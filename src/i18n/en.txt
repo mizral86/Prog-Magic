@@ -1979,3 +1979,5 @@ Hai {0} terre: queste liste ne giocano circa {1}. ⇒ You have {0} lands: these 
 Hai {0} terre: queste liste ne giocano solo {1} circa. ⇒ You have {0} lands: these lists play only about {1}.
 {0}: le tue terre non fanno il suo colore. ⇒ {0}: your lands can't make its color.
 {0}: solo {1} fonti di mana fanno il suo colore, spesso resterà in mano. ⇒ {0}: only {1} mana sources make its color, so it will often be stuck in hand.
+📑 Crea una copia ⇒ 📑 Make a copy
+Apri l'originale ⇒ Open the original
