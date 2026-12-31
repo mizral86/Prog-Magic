@@ -4650,6 +4650,13 @@ label.primary-file {
 body.tt-lock {
   overflow: hidden;
   overscroll-behavior: none;
+  /* Anche la pagina sotto: Chrome selezionava il titolo "Gioca" e apriva Google. */
+  user-select: none;
+  -webkit-user-select: none;
+}
+body.tt-lock :is(input, textarea) {
+  user-select: text;
+  -webkit-user-select: text;
 }
 .tt {
   position: fixed;
@@ -4993,8 +5000,38 @@ body.tt-lock {
   font-weight: 600;
   color: var(--muted);
 }
-.tt-hand-tip {
+.tt-hand-head {
+  align-items: center;
+}
+.tt-restart {
+  flex: none;
   margin-left: auto;
+  padding: 5px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--panel-2);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+@media (max-width: 420px) {
+  .tt-top {
+    gap: 4px;
+  }
+  .tt-top .tt-btn {
+    flex: none;
+    min-width: 34px;
+    padding: 0 7px;
+    font-size: 13px;
+  }
+}
+.tt-hand-tip {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
   font-weight: 400;
   font-size: 11px;
   color: var(--faint);

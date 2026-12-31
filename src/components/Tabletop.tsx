@@ -63,6 +63,13 @@ interface Press {
   timer: number;
 }
 
+/** Su Android, toccando più volte il mazzo, Chrome prova a selezionare la parola
+ *  più vicina e apre la barra "Tocca per cercare" di Google. Un tocco già gestito
+ *  dalla pagina non la fa comparire; i campi di testo restano normali. */
+function noTouchToSearch(e: React.MouseEvent) {
+  if (!(e.target as HTMLElement).closest("button, input, textarea, select, a, label, .tt-chat")) e.preventDefault();
+}
+
 export function Tabletop({
   names,
   lookup,
@@ -194,10 +201,12 @@ export function Tabletop({
   }
 
   function restart() {
-    history.current = [];
-    setState(newGame(names, onPlay));
+    // Resta annullabile: un tocco per sbaglio non cancella la partita.
+    commit(newGame(names, onPlay));
+    setMenu(null);
+    setViewer(null);
     setMore(false);
-    setToast("Nuova partita: mazzo mescolato, 7 carte in mano.");
+    setToast("Nuova partita: mazzo mescolato. Tocca ↶ per tornare a quella di prima.");
   }
 
   const info = (c: TCard) => lookup.get(c.name.toLowerCase());
@@ -364,7 +373,7 @@ export function Tabletop({
   const handOffset = Math.max(0, (handRowW - handTotal) / 2);
 
   return (
-    <div className={`tt ${open ? "" : "tt-hidden"}`} onContextMenu={(e) => e.preventDefault()}>
+    <div className={`tt ${open ? "" : "tt-hidden"}`} onContextMenu={(e) => e.preventDefault()} onMouseDown={noTouchToSearch}>
       {/* barra superiore */}
       <div className="tt-top">
         <button className="tt-btn" onClick={onClose} title="Torna a Gioca (la partita resta aperta)" aria-label="Torna a Gioca">
@@ -451,7 +460,7 @@ export function Tabletop({
             <button onClick={() => setViewer("library")}>👁 Guarda il mazzo</button>
             <button onClick={() => commit(createToken(state, "Pedina"))}>➕ Pedina generica</button>
             <button onClick={() => setRecording(true)}>🏁 Com'è andata? (diario del mazzo)</button>
-            <button onClick={restart}>{net ? "🆕 Ricomincia (solo il mio mazzo)" : "🆕 Nuova partita"}</button>
+            <button onClick={restart}>{net ? "🆕 Ricomincia (solo il mio mazzo)" : "🆕 Ricomincia"}</button>
             {!net && onLeave && <button onClick={onLeave}>✕ Chiudi il tavolo</button>}
             {net && onLeave && (
               <button
@@ -559,6 +568,9 @@ export function Tabletop({
                   {top ? (
                     <div
                       className={`tt-card ${dragging?.uid === top.uid ? "tt-ghosted" : ""}`}
+                      role="button"
+                      tabIndex={-1}
+                      aria-label={z === "library" ? "Pesca" : ZONE_LABEL[z]}
                       onPointerDown={(e) => onDown(e, top, z)}
                       onContextMenu={(e) => openMenuAt(e, top, z)}
                       onPointerMove={onMove}
@@ -590,7 +602,12 @@ export function Tabletop({
         <div className="tt-hand-head">
           Mano · {state.hand.length}
           {state.mulligans > 0 && <span> · mulligan {state.mulligans}</span>}
-          <span className="tt-hand-tip">trascina sul campo per giocare · tocca per il menu</span>
+          {state.battlefield.length === 0 && (
+            <span className="tt-hand-tip">trascina sul campo per giocare · tocca per il menu</span>
+          )}
+          <button className="tt-restart" onClick={restart} title={net ? "Ricomincia (solo il mio mazzo)" : "Rimescola e pesca una mano nuova"}>
+            ↻ Ricomincia
+          </button>
         </div>
         <div className="tt-hand-row" ref={handRef} style={{ height: handH }}>
           {state.hand.length === 0 && <div className="tt-hand-empty">mano vuota</div>}
