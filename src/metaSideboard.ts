@@ -179,7 +179,7 @@ function colorsOf(s: string): Color[] {
 }
 
 /** Mazzi del meta da considerare: i più giocati, fino a coprire l'85% (max 12). */
-function topDecks(meta: MetaDetails): MetaArchetypeStats[] {
+export function topDecks(meta: MetaDetails): MetaArchetypeStats[] {
   const sorted = [...meta.archetypes].sort((a, b) => b.share - a.share);
   const out: MetaArchetypeStats[] = [];
   let tot = 0;

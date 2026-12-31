@@ -48,6 +48,9 @@ const DETAILS_DIR = path.resolve(path.dirname(OUT), "meta");
 const DETAILS_TOP = 40;
 const DETAILS_MIN_SHARE = 0.003;
 const DETAILS_MIN_LISTS = 3;
+// Vittorie delle liste con una certa carta: servono abbastanza partite sia con
+// la carta sia senza, altrimenti il confronto non dice niente.
+const CARD_MIN_GAMES = 60;
 // Finestra per vittorie e scontri: si parte da 30 giorni e si allarga solo se
 // le partite sono poche (Standard, Modern e Pioneer hanno pochi tornei con
 // tutti i turni), finché quasi tutte le coppie degli 8 mazzi più giocati hanno
@@ -838,7 +841,7 @@ function buildDetails(key, tournaments, today, banned, names) {
       if (banned.size && [...main, ...side].some((c) => banned.has(c.CardName))) continue;
       const found = names.get(deck);
       const name = found && !isGrabBag(found) ? found : null;
-      if (name) players.set(deck.Player, name);
+      if (name) players.set(deck.Player, { name, deck });
       if (t.date < since) continue;
       total++;
       if (t.date >= week) lastWeek++;
@@ -851,11 +854,11 @@ function buildDetails(key, tournaments, today, banned, names) {
     }
     for (const r of t.rounds) {
       for (const m of r.Matches ?? []) {
-        const a = players.get(m.Player1);
-        const b = players.get(m.Player2);
+        const pa = players.get(m.Player1);
+        const pb = players.get(m.Player2);
         const g = gameScore(m.Result);
-        if (!a || !b || a === b || !g || g[0] === g[1]) continue;
-        played.push({ t, a, b, aWon: g[0] > g[1] });
+        if (!pa || !pb || pa.name === pb.name || !g || g[0] === g[1]) continue;
+        played.push({ t, a: pa.name, b: pb.name, da: pa.deck, db: pb.deck, aWon: g[0] > g[1] });
       }
     }
   }
@@ -877,6 +880,22 @@ function buildDetails(key, tournaments, today, banned, names) {
       v[0] += w ? 1 : 0;
       v[1]++;
       mu.get(x).set(y, v);
+    }
+  }
+
+  // Per ogni archetipo, vittorie delle liste che hanno la carta nel main.
+  const cardWins = new Map(); // archetipo → carta → [vinte, giocate]
+  for (const { a, b, da, db, aWon } of counted) {
+    for (const [x, deck, w] of [[a, da, aWon], [b, db, !aWon]]) {
+      if (!topNames.has(x)) continue;
+      if (!cardWins.has(x)) cardWins.set(x, new Map());
+      const m = cardWins.get(x);
+      for (const n of new Set((deck.Mainboard ?? []).map((c) => c.CardName))) {
+        const v = m.get(n) ?? [0, 0];
+        v[0] += w ? 1 : 0;
+        v[1]++;
+        m.set(n, v);
+      }
     }
   }
 
@@ -920,6 +939,11 @@ function buildDetails(key, tournaments, today, banned, names) {
       sharePrev: prevWeek ? round((prevBy.get(name) ?? 0) / prevWeek, 4) : null,
       wins,
       games,
+      cw: Object.fromEntries(
+        [...(cardWins.get(name) ?? [])].filter(
+          ([n, [, k]]) => k >= CARD_MIN_GAMES && games - k >= CARD_MIN_GAMES && !BASICS.has(n),
+        ),
+      ),
       matchups,
       main: cardStats(list, "Mainboard", 0.03, 60, fmt),
       side: cardStats(list, "Sideboard", 0.03, 30, fmt),

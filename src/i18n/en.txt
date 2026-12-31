@@ -1929,3 +1929,53 @@ Inserisci il codice della tua app di autenticazione per aprire i pannelli da mod
 Codice sbagliato o scaduto: riprova con quello nuovo. ⇒ Wrong or expired code: try again with the new one.
 Non riesco a controllare la verifica in due passaggi: riprova quando sei connesso. ⇒ Can't check two-step verification: try again when you're online.
 La verifica in due passaggi è spenta nelle impostazioni di Supabase. ⇒ Two-step verification is turned off in the Supabase settings.
+📈 Analizza contro il meta ⇒ 📈 Analyze against the meta
+📈 Analisi contro il meta ⇒ 📈 Meta analysis
+👍 Le tue modifiche reggono ⇒ 👍 Your changes hold up
+🤔 Modifiche da rivedere ⇒ 🤔 Changes to reconsider
+⚠️ Così il mazzo si indebolisce ⇒ ⚠️ The deck gets weaker this way
+👍 È la lista tipica, senza modifiche importanti ⇒ 👍 This is the typical list, with no major changes
+Hai tenuto il {0}% delle carte base di {1}. ⇒ You kept {0}% of the core cards of {1}.
+Confronta con ⇒ Compare with
+— scegli un mazzo — ⇒ — choose a deck —
+Questo mazzo non somiglia a nessuno di quelli del meta. Se è una versione di uno di loro, sceglilo qui sopra. ⇒ This deck doesn't look like any meta deck. If it's a version of one of them, choose it above.
+Leggo le carte… ⇒ Reading the cards…
+Leggo i mazzi del meta… ⇒ Reading the meta decks…
+Testi delle carte non scaricati: rimozioni e risposte possono mancare. ⇒ Card texts not downloaded: removal and answers may be missing.
+Da sistemare ⇒ To fix
+Cosa hai aggiunto ⇒ What you added
+Cosa hai tolto ⇒ What you removed
+Cosa proverei ⇒ What I'd try
+Rimetti {0}× {1} al posto di {2}. ⇒ Put {0}× {1} back in place of {2}.
+Rimetti {0}× {1}. ⇒ Put {0}× {1} back.
+Risposte nel mazzo ⇒ Answers in the deck
+di solito {0} ⇒ usually {0}
+Rimozioni economiche ⇒ Cheap removal
+Contro il cimitero ⇒ Graveyard hate
+Contro artefatti e incantesimi ⇒ Artifact and enchantment hate
+Scarto ⇒ Discard
+Contro i mazzi più giocati ⇒ Against the most played decks
+{0} del meta · {1} partite ⇒ {0} of the meta · {1} games
+{0} del meta · {1} partite · pochi dati ⇒ {0} of the meta · {1} games · little data
+{0} del meta · nessuna partita ⇒ {0} of the meta · no games
+▲ Hai {0} risposte utili in più del solito ⇒ ▲ You have {0} more useful answers than usual
+▼ Hai {0} risposte utili in meno del solito ⇒ ▼ You have {0} fewer useful answers than usual
+Le percentuali sono le vittorie vere di {0} nei tornei, non del tuo mazzo modificato. Il giudizio dice quanto le tue scelte sono provate dai giocatori: una carta nuova può funzionare lo stesso, provala in qualche partita. ⇒ The percentages are {0}'s real tournament wins, not those of your modified deck. The verdict tells how much your choices are proven by players: a new card can still work, try it in a few games.
+Con questa carta le liste vincono il {0}% ({1} partite), senza il {2}%. ⇒ Lists with this card win {0}% ({1} games), without it {2}%.
+Vittorie simili con ({0}%, {1} partite) e senza ({2}%): differenza non certa. ⇒ Similar wins with ({0}%, {1} games) and without ({2}%): no clear difference.
+Di solito {0} copie: tu ne hai {1}. ⇒ Usually {0} copies: you have {1}.
+La gioca il {0}% delle liste: scelta normale. ⇒ {0}% of lists play it: a normal choice.
+Di solito sta in sideboard ({0}% delle liste). ⇒ It's usually in the sideboard ({0}% of lists).
+La gioca solo il {0}% delle liste. ⇒ Only {0}% of lists play it.
+Nessuna lista {0} la gioca; la usa {1}. ⇒ No {0} list plays it; {1} uses it.
+Non la gioca nessun mazzo del meta: è una scommessa. ⇒ No meta deck plays it: it's a gamble.
+È nel cuore del mazzo: la gioca il {0}% delle liste, di solito in {1} copie. ⇒ It's at the heart of the deck: {0}% of lists play it, usually {1} copies.
+La gioca il {0}% delle liste, di solito in {1} copie. ⇒ {0}% of lists play it, usually {1} copies.
+La gioca solo il {0}% delle liste: taglio normale. ⇒ Only {0}% of lists play it: a normal cut.
+Nessuna lista {0} la tiene in sideboard. ⇒ No {0} list keeps it in the sideboard.
+In sideboard la tiene il {0}% delle liste. ⇒ {0}% of lists keep it in the sideboard.
+Il main ha {0} carte: con più di 60 peschi meno spesso le carte migliori. ⇒ The main has {0} cards: with more than 60 you draw your best cards less often.
+Hai {0} terre: queste liste ne giocano circa {1}. ⇒ You have {0} lands: these lists play about {1}.
+Hai {0} terre: queste liste ne giocano solo {1} circa. ⇒ You have {0} lands: these lists play only about {1}.
+{0}: le tue terre non fanno il suo colore. ⇒ {0}: your lands can't make its color.
+{0}: solo {1} fonti di mana fanno il suo colore, spesso resterà in mano. ⇒ {0}: only {1} mana sources make its color, so it will often be stuck in hand.

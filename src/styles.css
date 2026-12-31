@@ -10866,3 +10866,25 @@ button.primary.sim-go:disabled {
 .buy-steps { margin: 10px 0 0; padding-left: 20px; font-size: 13px; line-height: 1.45; }
 .buy-steps li + li { margin-top: 3px; }
 .buy-go { width: 100%; margin-top: 12px; }
+
+/* Analizza contro il meta (scheda Carte del mazzo) */
+.ma-verdict { border: 1px solid var(--border); border-left: 4px solid var(--muted); border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
+.ma-verdict strong { display: block; font-size: 15px; margin-bottom: 2px; }
+.ma-verdict--good { border-left-color: var(--good); }
+.ma-verdict--warn { border-left-color: var(--gold); }
+.ma-verdict--bad { border-left-color: var(--bad); }
+.ma-title { font-size: 13px; font-weight: 700; margin: 14px 0 2px; }
+.ma-pick { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.ma-pick select { flex: 1; min-width: 0; }
+.ma-list { list-style: none; margin: 0; padding: 0; }
+.ma-list > li { padding: 5px 0; font-size: 13px; line-height: 1.35; border-top: 1px solid var(--border); }
+.ma-list > li:first-child { border-top: none; }
+.ma-card { display: flex; align-items: flex-start; gap: 9px; width: 100%; padding: 7px 0; border: 0; border-top: 1px solid var(--border); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ma-card-main { flex: 1; min-width: 0; display: grid; gap: 1px; font-size: 13px; line-height: 1.35; }
+.ma-card-main small { font-size: 12px; }
+.ma-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; margin-top: 4px; background: var(--muted); }
+.ma-dot--good { background: var(--good); }
+.ma-dot--warn { background: var(--gold); }
+.ma-dot--bad { background: var(--bad); }
+.ma-opp { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; }
+.ma-opp small { grid-column: 1 / -1; }

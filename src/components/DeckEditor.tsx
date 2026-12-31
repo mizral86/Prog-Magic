@@ -30,6 +30,7 @@ import { DeckInfoTab } from "./DeckInfoTab";
 import { DeckMatchesTab } from "./DeckMatchesTab";
 import { CommanderZone } from "./CommanderZone";
 import { MetaSideboard } from "./MetaSideboard";
+import { MetaAnalysisPanel } from "./MetaAnalysisPanel";
 import { bracketName, DeckBracketTab, useBracket } from "./DeckBracketTab";
 
 export const FORMAT_LABEL: Record<Format, string> = {
@@ -363,6 +364,8 @@ function CardsTab({
           <AddCardSearch deckId={deck.id} onClose={() => setSearchOpen(false)} />
         </div>
       )}
+
+      <MetaAnalysisPanel deck={deck} />
 
       {isCommanderDeck(deck) && <CommanderZone deck={deck} onOpen={onOpen} />}
 
