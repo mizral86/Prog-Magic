@@ -1,12 +1,15 @@
 // "Analizza contro il meta": confronta un mazzo costruito con il mazzo del meta
 // più simile e dice se le differenze reggono.
 //
-// Il giudizio si basa solo su dati veri (public/meta/<formato>.json): quante
-// liste dei tornei giocano ogni carta, in quante copie, e come vanno le liste
-// che ce l'hanno. Il simulatore dell'app non si usa: provato sui mazzi del meta
-// dà percentuali lontane dai risultati dei tornei (Lifegain contro 4c Control
-// 83% simulato, 41% vero), quindi darebbe consigli sbagliati.
+// Il giudizio confronta ciò che entra con ciò che esce: chiusura, risposte,
+// carte in più, protezione e sinergie nel mazzo (src/cardImpact.ts). Quanto una
+// carta è giocata nei tornei è solo un'informazione in più: da sola non rende
+// peggiore una scelta nuova. Il simulatore dell'app non si usa: provato sui
+// mazzi del meta dà percentuali lontane dai risultati dei tornei (Lifegain
+// contro 4c Control 83% simulato, 41% vero).
 
+import { AXES, COUNTS, deckImpact, themeCounts } from "./cardImpact";
+import type { Axis, Impact, Theme } from "./cardImpact";
 import { key } from "./edh";
 import type { MetaArchetypeStats, MetaCardStat, MetaDetails } from "./metagame";
 import { answersOf, plansOf, topDecks } from "./metaSideboard";
@@ -40,6 +43,8 @@ export interface Change {
   tone: Tone;
   why: string;
   wins?: CardWins;
+  /** Cosa porta (o portava) la carta nel mazzo; manca se non c'è il testo. */
+  impact?: Impact;
 }
 
 export interface OpponentRow {
@@ -59,6 +64,13 @@ export interface AnswerRow {
   usual: number;
 }
 
+/** Copie che contano per un asse, prima e dopo le modifiche. */
+export interface AxisRow {
+  axis: Axis;
+  before: number;
+  after: number;
+}
+
 export interface MetaAnalysis {
   arch: MetaArchetypeStats;
   /** Quanto il main è uguale alla lista tipica (0-1). */
@@ -66,6 +78,13 @@ export interface MetaAnalysis {
   tone: Tone;
   /** Quota delle carte base (nell'80% delle liste) rimaste nel mazzo. */
   core: number;
+  /** Quanto vale in media ciò che entra rispetto a ciò che esce, per copia. */
+  gain?: number;
+  axes: AxisRow[];
+  /** Motore del mazzo: copie che alimentano i temi su cui si regge, se cambiano. */
+  engine: { theme: Theme; before: number; after: number }[];
+  /** Costo medio delle magie prima e dopo. */
+  cost?: { before: number; after: number };
   problems: { tone: Tone; text: string }[];
   added: Change[];
   removed: Change[];
@@ -78,6 +97,8 @@ export interface MetaAnalysis {
 /** Sotto questa somiglianza il mazzo non è una versione di quello del meta. */
 export const MIN_SIMILAR = 0.4;
 const CORE = 0.8;
+/** Differenza media per copia sotto cui il cambio è alla pari. */
+const EVEN = 0.5;
 /** Fonti di un colore sotto cui una magia resta spesso in mano (60 carte). */
 const MIN_SOURCES = 9;
 
@@ -148,17 +169,17 @@ function playedBy(name: string, meta: MetaDetails, not: string): string[] {
 function whyAdded(name: string, qty: number, main: MetaCardStat | undefined, side: MetaCardStat | undefined, a: MetaArchetypeStats, meta: MetaDetails): { tone: Tone; why: string } {
   if (main && main.p >= 0.5) return { tone: "info", why: `Di solito ${copies(main.a)} copie: tu ne hai ${qty}.` };
   if (main && main.p >= 0.15) return { tone: "good", why: `La gioca il ${pct(main.p)}% delle liste: scelta normale.` };
-  if (side && side.p >= 0.15) return { tone: "warn", why: `Di solito sta in sideboard (${pct(side.p)}% delle liste).` };
+  if (side && side.p >= 0.15) return { tone: "info", why: `Di solito sta in sideboard (${pct(side.p)}% delle liste).` };
   if (main) return { tone: "info", why: `La gioca solo il ${pct(main.p)}% delle liste.` };
   const others = playedBy(name, meta, a.name);
-  if (others.length) return { tone: "warn", why: `Nessuna lista ${a.name} la gioca; la usa ${others.join(", ")}.` };
-  return { tone: "warn", why: "Non la gioca nessun mazzo del meta: è una scommessa." };
+  if (others.length) return { tone: "info", why: `Nessuna lista ${a.name} la gioca; la usa ${others.join(", ")}.` };
+  return { tone: "info", why: "Non la gioca nessun mazzo del meta: mancano dati dai tornei." };
 }
 
-function whyRemoved(s: MetaCardStat, cut: number): { tone: Tone; why: string } {
+function whyRemoved(s: MetaCardStat): { tone: Tone; why: string } {
   if (s.p >= 0.9)
-    return { tone: cut >= 2 ? "bad" : "warn", why: `È nel cuore del mazzo: la gioca il ${pct(s.p)}% delle liste, di solito in ${copies(s.a)} copie.` };
-  if (s.p >= 0.7) return { tone: "warn", why: `La gioca il ${pct(s.p)}% delle liste, di solito in ${copies(s.a)} copie.` };
+    return { tone: "warn", why: `È nel cuore del mazzo: la gioca il ${pct(s.p)}% delle liste, di solito in ${copies(s.a)} copie.` };
+  if (s.p >= 0.7) return { tone: "info", why: `La gioca il ${pct(s.p)}% delle liste, di solito in ${copies(s.a)} copie.` };
   return { tone: "good", why: `La gioca solo il ${pct(s.p)}% delle liste: taglio normale.` };
 }
 
@@ -222,7 +243,7 @@ export function analyzeDeck(inp: {
     const mine = main.get(k)?.qty ?? 0;
     if (mine >= usual) continue;
     const w = mine === 0 ? winsWith(arch, s.n) : undefined;
-    const y = whyRemoved(s, usual - mine);
+    const y = whyRemoved(s);
     if (w?.clear) y.tone = w.withRate > w.withoutRate ? "warn" : "good";
     removed.push({ name: s.n, board: "main", mine, usual, ...y, wins: w });
   }
@@ -237,6 +258,68 @@ export function analyzeDeck(inp: {
       removed.push({ name: s.n, board: "side", mine: 0, usual: Math.round(s.a), tone: "warn", why: `In sideboard la tiene il ${pct(s.p)}% delle liste.` });
     }
   }
+
+  // ---- cosa entra e cosa esce: ogni carta si valuta nel mazzo in cui sta
+  const known = (m: Map<string, number>) =>
+    [...m].flatMap(([k, qty]) => {
+      const card = infos.get(k);
+      return card && qty > 0 ? [{ card, qty }] : [];
+    });
+  const now = new Map([...main].filter(([k, c]) => !c.isLand && !isBasic(k)).map(([k, c]) => [k, c.qty]));
+  const old = new Map(now);
+  const ins = added.filter((c) => c.board === "main");
+  const outs = removed.filter((c) => c.board === "main");
+  for (const c of [...ins, ...outs]) old.set(key(c.name), c.usual);
+  const nowCards = known(now);
+  const oldCards = known(old);
+  const inNow = deckImpact(nowCards);
+  const inOld = deckImpact(oldCards);
+  // Una carta provata dai giocatori (tolta: la giocano tutti; aggiunta: almeno
+  // una lista su dieci) vale almeno quanto la media del mazzo, anche se il suo
+  // testo non dice perché (combo, ruoli che l'app non riconosce).
+  const mean = (l: { v: number; n: number }[]) => l.reduce((t, x) => t + x.v * x.n, 0) / (l.reduce((t, x) => t + x.n, 0) || 1);
+  const usualValue = mean(oldCards.map((d) => ({ v: inOld(d.card).value, n: d.qty })));
+  for (const c of outs) {
+    const card = infos.get(key(c.name));
+    if (!card) continue;
+    const i = inOld(card);
+    c.impact = (mainStat.get(key(c.name))?.p ?? 0) >= 0.9 ? { ...i, value: Math.max(i.value, usualValue) } : i;
+  }
+  for (const c of ins) {
+    const card = infos.get(key(c.name));
+    if (!card) continue;
+    const i = inNow(card);
+    c.impact = (mainStat.get(key(c.name))?.p ?? 0) >= 0.1 ? { ...i, value: Math.max(i.value, usualValue) } : i;
+  }
+  const readable = [...ins, ...outs].every((c) => c.impact);
+  const nIn = ins.reduce((t, c) => t + c.mine - c.usual, 0);
+  const nOut = outs.reduce((t, c) => t + c.usual - c.mine, 0);
+  const inValue = mean(ins.map((c) => ({ v: c.impact?.value ?? 0, n: c.mine - c.usual })));
+  // Se non è uscito niente dal main si confronta con la carta media del mazzo.
+  const outValue = nOut ? mean(outs.map((c) => ({ v: c.impact?.value ?? 0, n: c.usual - c.mine }))) : usualValue;
+  const gain = readable && nIn ? inValue - outValue : undefined;
+  if (gain !== undefined) {
+    for (const c of ins) {
+      const d = c.impact!.value - outValue;
+      if (c.wins?.clear) continue;
+      if (d >= EVEN) c.tone = "good";
+      else if (d <= -2 * EVEN && c.tone !== "good") c.tone = "warn";
+    }
+    for (const c of outs) if (!c.wins?.clear && c.impact!.value <= inValue) c.tone = "good";
+  }
+  const count = (l: { card: CardInfo; qty: number }[], f: (c: CardInfo) => Impact, a: Axis) =>
+    l.reduce((t, d) => t + (f(d.card).axes[a] >= COUNTS[a] ? d.qty : 0), 0);
+  const axes: AxisRow[] = readable ? AXES.map((axis) => ({ axis, before: count(oldCards, inOld, axis), after: count(nowCards, inNow, axis) })) : [];
+  const themesOld = themeCounts(oldCards);
+  const themesNow = themeCounts(nowCards);
+  const engine = !readable
+    ? []
+    : [...themesOld]
+        .filter(([, t]) => t.wants >= 6 && t.gives >= 4)
+        .map(([theme, t]) => ({ theme, before: t.gives, after: themesNow.get(theme)?.gives ?? 0 }))
+        .filter((e) => Math.abs(e.after - e.before) >= 2);
+  const cost = readable ? { before: mean(oldCards.map((d) => ({ v: d.card.cmc, n: d.qty }))), after: mean(nowCards.map((d) => ({ v: d.card.cmc, n: d.qty }))) } : undefined;
+
   const order = (a: Change, b: Change) =>
     (a.board === b.board ? 0 : a.board === "main" ? -1 : 1) || TONE_ORDER[a.tone] - TONE_ORDER[b.tone] || Math.abs(b.mine - b.usual) - Math.abs(a.mine - a.usual);
   added.sort(order);
@@ -253,25 +336,28 @@ export function analyzeDeck(inp: {
   }
   const core = coreTot ? coreMine / coreTot : 1;
 
-  // ---- scambi: prima le carte del cuore del mazzo, al posto delle scommesse
+  // ---- scambi: solo dove la carta tolta porta più di quella aggiunta
   const swaps: MetaAnalysis["swaps"] = [];
-  // Escono prima le carte che nessuno gioca, per ultime quelle da sideboard.
-  const known = (k: string) => (sideStat.has(k) ? 2 : playedBy(k, meta, arch.name).length ? 1 : 0);
-  const spare = added
-    .filter((c) => c.board === "main" && c.tone === "warn")
-    .map((c) => ({ name: c.name, n: c.mine - c.usual, known: known(key(c.name)) }))
-    .sort((a, b) => a.known - b.known);
-  for (const c of removed) {
-    if (swaps.length >= 4) break;
-    if (c.board !== "main" || (c.tone !== "bad" && c.tone !== "warn")) continue;
+  const spare = ins.map((c) => ({ name: c.name, n: c.mine - c.usual, v: c.impact?.value ?? 0 })).sort((a, b) => a.v - b.v);
+  let free = Math.max(0, 60 - [...main.values()].reduce((t, c) => t + c.qty, 0));
+  for (const c of [...outs].sort((a, b) => (b.impact?.value ?? 0) - (a.impact?.value ?? 0))) {
+    if (!readable) break;
     let n = c.usual - c.mine;
-    while (n > 0 && swaps.length < 4) {
-      const o = spare.find((x) => x.n > 0);
-      const q = o ? Math.min(n, o.n) : n;
-      swaps.push({ qty: q, back: c.name, out: o?.name });
-      if (o) o.n -= q;
+    if (free > 0) {
+      const q = Math.min(n, free);
+      swaps.push({ qty: q, back: c.name });
+      free -= q;
       n -= q;
     }
+    while (n > 0 && swaps.length < 4) {
+      const o = spare.find((x) => x.n > 0);
+      if (!o || c.impact!.value - o.v < 2 * EVEN) break;
+      const q = Math.min(n, o.n);
+      swaps.push({ qty: q, back: c.name, out: o.name });
+      o.n -= q;
+      n -= q;
+    }
+    if (swaps.length >= 4) break;
   }
 
   // ---- struttura: numero di carte, terre, colori
@@ -338,13 +424,15 @@ export function analyzeDeck(inp: {
     });
 
   // ---- giudizio
-  const odd = added.filter((c) => c.board === "main" && c.tone === "warn").reduce((s, c) => s + c.mine - c.usual, 0);
-  const tone: Tone =
-    problems.some((p) => p.tone === "bad") || core < 0.7 || removed.some((c) => c.tone === "bad" && c.mine === 0 && c.usual >= 3)
-      ? "bad"
-      : core < 0.88 || odd >= 5 || problems.length > 0
-        ? "warn"
-        : "good";
+  // Un cambio di una carta sposta poco: per parlare di "peggio" conta anche quante sono.
+  const swing = (gain ?? 0) * nIn;
+  const tone: Tone = problems.some((p) => p.tone === "bad") || (gain !== undefined && gain <= -3 * EVEN && swing <= -6)
+    ? "bad"
+    : problems.length > 0 || (gain !== undefined && gain <= -1.6 * EVEN && swing <= -3)
+      ? "warn"
+      : gain !== undefined && gain >= EVEN
+        ? "good"
+        : "info";
 
-  return { arch, similarity: similarityTo(inp.main, arch), tone, core, problems, added, removed, swaps, opponents, answers };
+  return { arch, similarity: similarityTo(inp.main, arch), tone, core, gain, axes, engine, cost, problems, added, removed, swaps, opponents, answers };
 }

@@ -1,14 +1,17 @@
 // Nella scheda Carte di un mazzo costruito: "Analizza contro il meta". Trova il
-// mazzo del meta più simile, elenca le tue modifiche e dice se reggono, con i
-// dati dei tornei (logica in src/metaAnalysis.ts). Resta aperto mentre cambi le
+// mazzo del meta più simile, confronta ciò che hai aggiunto con ciò che hai
+// tolto e dice cosa ci guadagni (logica in src/metaAnalysis.ts). Resta aperto mentre cambi le
 // carte: il giudizio si aggiorna subito.
 
 import { useEffect, useMemo, useState } from "react";
 import type { SavedDeck } from "../decks";
 import { legalityIssues } from "../deckStats";
 import { key } from "../edh";
+import { locale } from "../i18n";
 import { analyzeDeck, MIN_SIMILAR, rankArchetypes } from "../metaAnalysis";
-import type { AnswerRow, Change, Tone } from "../metaAnalysis";
+import type { AnswerRow, Change, MetaAnalysis, Tone } from "../metaAnalysis";
+import { COUNTS } from "../cardImpact";
+import type { Axis, Impact, Theme } from "../cardImpact";
 import { FEW_GAMES, useMeta, useMetaDetails } from "../metagame";
 import { topMainNames } from "../metaSideboard";
 import { resolveCards } from "../scryfall";
@@ -25,11 +28,70 @@ const infos = new Map<string, CardInfo>();
 const tried = new Set<string>();
 
 const VERDICT: Record<Tone, string> = {
-  good: "👍 Le tue modifiche reggono",
-  info: "👍 Le tue modifiche reggono",
-  warn: "🤔 Modifiche da rivedere",
+  good: "👍 Gli innesti portano più di quello che togli",
+  info: "⚖️ Cambio alla pari",
+  warn: "🤔 Perdi un po' più di quello che guadagni",
   bad: "⚠️ Così il mazzo si indebolisce",
 };
+
+function verdict(r: MetaAnalysis): string {
+  if (!r.added.length && !r.removed.length && !r.problems.length) return "👍 È la lista tipica, senza modifiche importanti";
+  // Problemi di terre, colori o legalità: si dicono quelli, non gli innesti.
+  if (r.problems.length && (r.gain ?? 0) > -0.5) return "🔧 Prima sistema la struttura del mazzo";
+  if (r.gain === undefined && r.added.some((c) => c.board === "main")) return "Testi delle carte non disponibili: innesti non valutati";
+  return VERDICT[r.tone];
+}
+
+const AXIS_LABEL: Record<Axis, string> = {
+  close: "Carte che chiudono la partita",
+  answer: "Risposte all'avversario",
+  cards: "Carte in più",
+  protect: "Protezione",
+  synergy: "Carte in sinergia",
+};
+
+/** Cosa porta la carta, in due parole. */
+const BRINGS: Record<Exclude<Axis, "synergy">, string> = {
+  close: "chiude la partita",
+  answer: "risponde all'avversario",
+  cards: "dà carte in più",
+  protect: "protegge",
+};
+
+const THEME_LABEL: Record<Theme, string> = {
+  life: "vita guadagnata",
+  counters: "segnalini +1/+1",
+  enters: "creature che entrano",
+  dies: "sacrifici e morti",
+  grave: "cimitero",
+  spells: "istantanei e stregonerie",
+  artifacts: "artefatti",
+  enchantments: "incantesimi",
+  etb: "effetti quando entra",
+  draw: "pescate",
+  lands: "terre che entrano",
+  discard: "scarti",
+  fatties: "creature grosse dal cimitero",
+  tribe: "tipo di creatura",
+};
+
+function Brings({ impact, added }: { impact: Impact; added: boolean }) {
+  const parts = (Object.keys(BRINGS) as (keyof typeof BRINGS)[]).filter((a) => impact.axes[a] >= COUNTS[a]).map((a) => BRINGS[a]);
+  const theme = impact.axes.synergy >= COUNTS.synergy ? impact.theme : undefined;
+  if (!parts.length && !theme) return added ? <small>Porta poco a questo mazzo.</small> : null;
+  return (
+    <small className="ma-brings">
+      {parts.map((p) => (
+        <span key={p}>{p}</span>
+      ))}
+      {theme && (
+        <span>
+          <span>sinergia:</span> <span>{THEME_LABEL[theme.id]}</span> <span>{`(${Math.round(theme.partners)} carte)`}</span>
+        </span>
+      )}
+    </small>
+  );
+}
 
 const ANSWER_LABEL: Record<AnswerRow["answer"], string> = {
   cheapRemoval: "Rimozioni economiche",
@@ -144,7 +206,8 @@ function Analysis({ deck }: { deck: SavedDeck }) {
       </p>
     );
 
-  const noChange = !!result && !result.added.length && !result.removed.length && !result.problems.length;
+  const moved = result?.axes.filter((x) => x.before !== x.after) ?? [];
+  const cost = result?.cost && Math.abs(result.cost.after - result.cost.before) >= 0.1 ? result.cost : undefined;
   const show = (name: string) => {
     const c = infos.get(key(name));
     if (c) setZoom(c);
@@ -181,9 +244,46 @@ function Analysis({ deck }: { deck: SavedDeck }) {
       {result && (
         <>
           <div className={`ma-verdict ma-verdict--${result.tone}`}>
-            <strong>{noChange ? "👍 È la lista tipica, senza modifiche importanti" : VERDICT[result.tone]}</strong>
+            <strong>{verdict(result)}</strong>
             <span className="small">{`Hai tenuto il ${Math.round(result.core * 100)}% delle carte base di ${result.arch.name}.`}</span>
           </div>
+
+          {(moved.length > 0 || result.engine.length > 0 || cost) && (
+            <>
+              <div className="ma-title">Cosa cambia nel main</div>
+              <ul className="ma-list">
+                {moved.map((x) => (
+                  <li key={x.axis} className="ma-opp">
+                    <span>{AXIS_LABEL[x.axis]}</span>
+                    <span>
+                      <span className="muted">{x.before} → </span>
+                      <b className={x.after > x.before ? "ma-up" : "ma-down"}>{x.after}</b>
+                    </span>
+                  </li>
+                ))}
+                {result.engine.map((x) => (
+                  <li key={x.theme} className="ma-opp">
+                    <span>
+                      <span>Carte che alimentano:</span> <span>{THEME_LABEL[x.theme]}</span>
+                    </span>
+                    <span>
+                      <span className="muted">{x.before} → </span>
+                      <b className={x.after > x.before ? "ma-up" : "ma-down"}>{x.after}</b>
+                    </span>
+                  </li>
+                ))}
+                {cost && (
+                  <li className="ma-opp">
+                    <span>Costo medio</span>
+                    <span>
+                      <span className="muted">{decimal(cost.before)} → </span>
+                      <b className={cost.after < cost.before ? "ma-up" : "ma-down"}>{decimal(cost.after)}</b>
+                    </span>
+                  </li>
+                )}
+              </ul>
+            </>
+          )}
 
           {result.problems.length > 0 && (
             <>
@@ -252,7 +352,7 @@ function Analysis({ deck }: { deck: SavedDeck }) {
             ))}
           </ul>
           <p className="muted small">
-            {`Le percentuali sono le vittorie vere di ${result.arch.name} nei tornei, non del tuo mazzo modificato. Il giudizio dice quanto le tue scelte sono provate dai giocatori: una carta nuova può funzionare lo stesso, provala in qualche partita.`}
+{`Il giudizio legge i testi delle carte e confronta ciò che aggiungi con ciò che togli: è una stima, non una percentuale di vittoria. Le percentuali contro gli altri mazzi sono quelle vere di ${result.arch.name} nei tornei, senza le tue modifiche.`}
           </p>
         </>
       )}
@@ -260,6 +360,8 @@ function Analysis({ deck }: { deck: SavedDeck }) {
     </>
   );
 }
+
+const decimal = (x: number) => x.toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 function Changes({ title, list, onZoom }: { title: string; list: Change[]; onZoom: (name: string) => void }) {
   if (!list.length) return null;
@@ -276,6 +378,7 @@ function Changes({ title, list, onZoom }: { title: string; list: Change[]; onZoo
               <span>{infos.get(key(c.name))?.printedName ?? c.name}</span>
               {c.board === "side" && <span className="muted"> · side</span>}
             </span>
+            {c.impact && <Brings impact={c.impact} added={c.mine > c.usual} />}
             <small className="muted">{c.why}</small>
             {c.wins && (
               <small>
