@@ -5,6 +5,7 @@
 import { ArtCredit } from "./ArtCredit";
 import { tr } from "../i18n";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { RowArt } from "./RowArt";
 import {
   Board,
@@ -243,6 +244,8 @@ export function DeckEditor({ deckId, onBack }: { deckId: string; onBack: () => v
         <span className="deck-head-price">{formatMoney(stats.totalPriceEur, "EUR")}</span>
       </header>
 
+      <CopyNotice />
+
       <nav className="deck-tabs" role="tablist" style={{ gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }}>
         {tabs.map(([t, icon, label]) => (
           <button
@@ -365,7 +368,10 @@ function CardsTab({
         </div>
       )}
 
-      <MetaAnalysisPanel deck={deck} />
+      <div className="deck-actions">
+        {deck.cards.length > 0 && <CopyDeckButton deck={deck} />}
+        <MetaAnalysisPanel deck={deck} />
+      </div>
 
       {isCommanderDeck(deck) && <CommanderZone deck={deck} onOpen={onOpen} />}
 
@@ -376,6 +382,61 @@ function CardsTab({
         </Fragment>
       ))}
     </>
+  );
+}
+
+interface EditorNav {
+  fromList?: boolean;
+  /** Mazzo da cui è nata la copia appena aperta. */
+  copyOf?: { id: string; name: string };
+}
+
+/** Un doppio tocco non deve creare anche la copia della copia. */
+let lastCopyAt = 0;
+
+/** Crea una copia del mazzo e la apre al suo posto: Indietro torna all'elenco. */
+function CopyDeckButton({ deck }: { deck: SavedDeck }) {
+  const decks = useDecks();
+  const navigate = useNavigate();
+  const nav = useLocation().state as EditorNav | null;
+  return (
+    <button
+      type="button"
+      className="ms-pill"
+      onClick={() => {
+        if (Date.now() - lastCopyAt < 1000) return;
+        const id = decks.duplicate(deck.id);
+        if (!id) return;
+        lastCopyAt = Date.now();
+        navigate(`/mazzi/${id}`, {
+          replace: true,
+          state: { fromList: nav?.fromList, copyOf: { id: deck.id, name: deck.name } } satisfies EditorNav,
+        });
+      }}
+    >
+      📑 Crea una copia
+    </button>
+  );
+}
+
+/** Avviso nella copia appena creata, con il ritorno all'originale. */
+function CopyNotice() {
+  const navigate = useNavigate();
+  const { pathname, state } = useLocation();
+  const nav = state as EditorNav | null;
+  if (!nav?.copyOf) return null;
+  const { id, name } = nav.copyOf;
+  const go = (to: string) => navigate(to, { replace: true, state: { fromList: nav.fromList } satisfies EditorNav });
+  return (
+    <div className="copy-note" role="status">
+      <span>{tr(`Questa è la copia: “${name}” resta com'era.`, `This is the copy: “${name}” stays as it was.`)}</span>
+      <button type="button" className="link-btn" onClick={() => go(`/mazzi/${id}`)}>
+        Apri l'originale
+      </button>
+      <button type="button" className="copy-note-x" aria-label="Chiudi" onClick={() => go(pathname)}>
+        ✕
+      </button>
+    </div>
   );
 }
 
