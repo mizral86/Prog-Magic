@@ -10910,5 +10910,8 @@ button.primary.sim-go:disabled {
 .ma-dot--good { background: var(--good); }
 .ma-dot--warn { background: var(--gold); }
 .ma-dot--bad { background: var(--bad); }
+.ma-up { color: var(--good); }
+.ma-down { color: var(--bad); }
+.ma-brings > span:not(:last-child)::after { content: " · "; }
 .ma-opp { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; }
 .ma-opp small { grid-column: 1 / -1; }

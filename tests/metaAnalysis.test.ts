@@ -39,15 +39,39 @@ test("riconosce il mazzo del meta più simile", () => {
 
 test("una modifica già giocata dalle liste regge", () => {
   const r = run({ Bat: 2, "Seam Rip": 2 });
-  assert.equal(r.tone, "good");
+  assert.equal(r.tone, "info");
   assert.equal(r.added.find((c) => c.name === "Seam Rip")?.wins?.clear, false);
 });
 
-test("togliere le carte base è un problema e consiglia di rimetterle", () => {
-  const r = run({ Amalia: 0, Case: 0, Haliya: 1, Mystery: 11 });
+const rich = (extra: Record<string, ReturnType<typeof card>> = {}) =>
+  new Map([
+    ...infos,
+    ...["Amalia", "Case", "Haliya", "Moseo", "C1", "C2", "C3", "C4", "Bat"].map((n) => [n.toLowerCase(), card(n, { typeLine: "Creature — Bat", categories: ["creature"], cmc: 2, power: 2, manaCost: "{W}", oracleText: n === "Amalia" ? "Whenever you gain life, draw a card." : "Lifelink" })] as const),
+    ...Object.entries(extra),
+  ]);
+const drain = card("Drain", { typeLine: "Creature — Bat", categories: ["creature"], cmc: 2, power: 2, manaCost: "{W}", oracleText: "Flying\nWhenever you gain life, each opponent loses 1 life." });
+const vanilla = card("Vanilla", { typeLine: "Creature — Ox", categories: ["creature"], cmc: 5, power: 2, manaCost: "{4}{W}" });
+const swap = (over: Record<string, number>) => analyzeDeck({ main: list(over), side: [], meta, arch: life, infos: rich({ drain, vanilla }) });
+
+test("un innesto che nessuno gioca ma chiude la partita migliora il mazzo", () => {
+  const r = swap({ C1: 0, Drain: 4 });
+  assert.equal(r.tone, "good");
+  assert.equal(r.swaps.length, 0);
+  const close = r.axes.find((x) => x.axis === "close")!;
+  assert.equal(close.after - close.before, 4);
+  assert.deepEqual(r.added[0].impact?.theme?.id, "life");
+});
+
+test("carte che portano poco al posto di quelle base: peggiora e consiglia di rimetterle", () => {
+  const r = swap({ Amalia: 0, Vanilla: 4 });
   assert.equal(r.tone, "bad");
-  assert.equal(r.removed[0].tone, "bad");
-  assert.deepEqual(r.swaps[0], { qty: 4, back: "Amalia", out: "Mystery" });
+  assert.deepEqual(r.swaps, [{ qty: 4, back: "Amalia", out: "Vanilla" }]);
+});
+
+test("senza i testi delle carte non giudica gli innesti", () => {
+  const r = run({ C1: 0, Mystery: 4 });
+  assert.equal(r.gain, undefined);
+  assert.equal(r.tone, "info");
 });
 
 test("segnala carte che le terre non possono pagare e poche terre", () => {

@@ -1800,7 +1800,6 @@ Turno {0} · ⇒ Turn {0} ·
 Comandante ⇒ Commander
 Comandanti ⇒ Commanders
 ＋ Partner / cambia ⇒ ＋ Partner / change
-Cambia ⇒ Change
 ✕ Non è il comandante ⇒ ✕ Not the commander
 Resta nel mazzo come carta normale ⇒ Stays in the deck as a normal card
 Scegli il comandante ⇒ Choose the commander
@@ -1817,8 +1816,6 @@ Manca il comandante: sceglilo in cima alla scheda Carte. ⇒ No commander yet: c
 // ── Bracket Commander ──
 Bracket Commander del mazzo ⇒ Commander Bracket of the deck
 Applica ⇒ Apply
-Mostra tutte ({0}) ⇒ Show all ({0})
-Mostra meno ⇒ Show less
 
 // ── Pagina Mazzi a schede ──
 Mazzo vuoto ⇒ Empty deck
@@ -1838,8 +1835,6 @@ Ordina: nome ⇒ Sort: name
 Vista: lista ⇒ View: list
 Vista: immagini ⇒ View: images
 🔍 Aggiungi ⇒ 🔍 Add
-Importa ⇒ Import
-Nome del mazzo ⇒ Deck name
 
 // ── Genera mazzo costruito ──
 Genera mazzo costruito ⇒ Generate constructed deck
@@ -1870,12 +1865,10 @@ Scegli comandante e Bracket: creo la lista di 100 carte ⇒ Pick a commander and
 2 · Bracket ⇒ 2 · Bracket
 Cerca il comandante (es. Atraxa, Krenko…) ⇒ Search for the commander (e.g. Atraxa, Krenko…)
 Nessun comandante trovato. ⇒ No commander found.
-Cambia ⇒ Change
 ✨ Genera la lista ⇒ ✨ Generate the list
 💾 Salva mazzo ⇒ 💾 Save deck
 🎲 Rigenera ⇒ 🎲 Regenerate
 ✎ Cambia scelte ⇒ ✎ Change choices
-👑 Comandante ⇒ 👑 Commander
 zona di comando ⇒ command zone
 Pescate ⇒ Card draw
 Rimozioni ⇒ Removal
@@ -1923,7 +1916,6 @@ Chiave copiata ⇒ Key copied
 Conserva la chiave in un posto sicuro: serve per riavere i codici se perdi il telefono. Non mandarla a nessuno. ⇒ Keep the key somewhere safe: you need it to get your codes back if you lose your phone. Don't send it to anyone.
 Codice a 6 cifre ⇒ 6-digit code
 Conferma codice ⇒ Confirm code
-Controllo… ⇒ Checking…
 Inserisci il codice della tua app di autenticazione per aprire i pannelli da moderatore. ⇒ Enter the code from your authenticator app to open the moderator panels.
 ✓ Verifica in due passaggi attiva su questo dispositivo. ⇒ ✓ Two-step verification is on for this device.
 Codice sbagliato o scaduto: riprova con quello nuovo. ⇒ Wrong or expired code: try again with the new one.
@@ -1931,8 +1923,6 @@ Non riesco a controllare la verifica in due passaggi: riprova quando sei conness
 La verifica in due passaggi è spenta nelle impostazioni di Supabase. ⇒ Two-step verification is turned off in the Supabase settings.
 📈 Analizza contro il meta ⇒ 📈 Analyze against the meta
 📈 Analisi contro il meta ⇒ 📈 Meta analysis
-👍 Le tue modifiche reggono ⇒ 👍 Your changes hold up
-🤔 Modifiche da rivedere ⇒ 🤔 Changes to reconsider
 ⚠️ Così il mazzo si indebolisce ⇒ ⚠️ The deck gets weaker this way
 👍 È la lista tipica, senza modifiche importanti ⇒ 👍 This is the typical list, with no major changes
 Hai tenuto il {0}% delle carte base di {1}. ⇒ You kept {0}% of the core cards of {1}.
@@ -1960,7 +1950,6 @@ Contro i mazzi più giocati ⇒ Against the most played decks
 {0} del meta · nessuna partita ⇒ {0} of the meta · no games
 ▲ Hai {0} risposte utili in più del solito ⇒ ▲ You have {0} more useful answers than usual
 ▼ Hai {0} risposte utili in meno del solito ⇒ ▼ You have {0} fewer useful answers than usual
-Le percentuali sono le vittorie vere di {0} nei tornei, non del tuo mazzo modificato. Il giudizio dice quanto le tue scelte sono provate dai giocatori: una carta nuova può funzionare lo stesso, provala in qualche partita. ⇒ The percentages are {0}'s real tournament wins, not those of your modified deck. The verdict tells how much your choices are proven by players: a new card can still work, try it in a few games.
 Con questa carta le liste vincono il {0}% ({1} partite), senza il {2}%. ⇒ Lists with this card win {0}% ({1} games), without it {2}%.
 Vittorie simili con ({0}%, {1} partite) e senza ({2}%): differenza non certa. ⇒ Similar wins with ({0}%, {1} games) and without ({2}%): no clear difference.
 Di solito {0} copie: tu ne hai {1}. ⇒ Usually {0} copies: you have {1}.
@@ -1968,7 +1957,6 @@ La gioca il {0}% delle liste: scelta normale. ⇒ {0}% of lists play it: a norma
 Di solito sta in sideboard ({0}% delle liste). ⇒ It's usually in the sideboard ({0}% of lists).
 La gioca solo il {0}% delle liste. ⇒ Only {0}% of lists play it.
 Nessuna lista {0} la gioca; la usa {1}. ⇒ No {0} list plays it; {1} uses it.
-Non la gioca nessun mazzo del meta: è una scommessa. ⇒ No meta deck plays it: it's a gamble.
 È nel cuore del mazzo: la gioca il {0}% delle liste, di solito in {1} copie. ⇒ It's at the heart of the deck: {0}% of lists play it, usually {1} copies.
 La gioca il {0}% delle liste, di solito in {1} copie. ⇒ {0}% of lists play it, usually {1} copies.
 La gioca solo il {0}% delle liste: taglio normale. ⇒ Only {0}% of lists play it: a normal cut.
@@ -1981,3 +1969,35 @@ Hai {0} terre: queste liste ne giocano solo {1} circa. ⇒ You have {0} lands: t
 {0}: solo {1} fonti di mana fanno il suo colore, spesso resterà in mano. ⇒ {0}: only {1} mana sources make its color, so it will often be stuck in hand.
 📑 Crea una copia ⇒ 📑 Make a copy
 Apri l'originale ⇒ Open the original
+👍 Gli innesti portano più di quello che togli ⇒ 👍 The new cards bring more than what you cut
+⚖️ Cambio alla pari ⇒ ⚖️ An even trade
+🤔 Perdi un po' più di quello che guadagni ⇒ 🤔 You lose a bit more than you gain
+🔧 Prima sistema la struttura del mazzo ⇒ 🔧 Fix the deck's structure first
+Testi delle carte non disponibili: innesti non valutati ⇒ Card texts not available: new cards not evaluated
+Carte che chiudono la partita ⇒ Cards that close the game
+Risposte all'avversario ⇒ Answers to the opponent
+Carte in più ⇒ Extra cards
+Protezione ⇒ Protection
+Carte in sinergia ⇒ Cards with synergy
+Cosa cambia nel main ⇒ What changes in the main deck
+chiude la partita ⇒ closes the game
+risponde all'avversario ⇒ answers the opponent
+dà carte in più ⇒ gives extra cards
+protegge ⇒ protects
+Porta poco a questo mazzo. ⇒ Brings little to this deck.
+sinergia: ⇒ synergy:
+vita guadagnata ⇒ life gain
+creature che entrano ⇒ creatures entering
+sacrifici e morti ⇒ sacrifices and deaths
+cimitero ⇒ graveyard
+artefatti ⇒ artifacts
+incantesimi ⇒ enchantments
+effetti quando entra ⇒ enters effects
+pescate ⇒ draws
+terre che entrano ⇒ lands entering
+scarti ⇒ discards
+creature grosse dal cimitero ⇒ big creatures from the graveyard
+tipo di creatura ⇒ creature type
+Non la gioca nessun mazzo del meta: mancano dati dai tornei. ⇒ No meta deck plays it: there's no tournament data.
+Il giudizio legge i testi delle carte e confronta ciò che aggiungi con ciò che togli: è una stima, non una percentuale di vittoria. Le percentuali contro gli altri mazzi sono quelle vere di {0} nei tornei, senza le tue modifiche. ⇒ The verdict reads the card texts and compares what you add with what you cut: it's an estimate, not a win rate. The percentages against other decks are {0}'s real tournament results, without your changes.
+Carte che alimentano: ⇒ Cards that feed:
