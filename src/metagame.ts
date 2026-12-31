@@ -171,6 +171,8 @@ export interface MetaArchetypeStats {
   games: number;
   /** Avversario → [vinte, giocate]. */
   matchups: Record<string, [number, number]>;
+  /** Carta nel main → [vinte, giocate] dalle liste che la hanno (solo se ci sono abbastanza partite con e senza). */
+  cw?: Record<string, [number, number]>;
   main: MetaCardStat[];
   side: MetaCardStat[];
   recent: MetaRecentList[];
@@ -294,13 +296,18 @@ export function tierOf(a: MetaArchetypeStats): Tier {
  * giocano, ognuna con le sue copie medie, fino a 60 in main e 15 in side.
  */
 export function consensusList(a: MetaArchetypeStats): { main: [string, number][]; side: [string, number][] } {
+  // Copie medie arrotondate: tra main e side mai più di 4 (terre base escluse).
+  const used = new Map<string, number>();
   const pick = (cards: MetaCardStat[], size: number) => {
     const out: [string, number][] = [];
     let total = 0;
     const sorted = [...cards].sort((x, y) => y.p - x.p || y.a - x.a);
     for (const c of sorted) {
       if (total >= size) break;
-      const q = Math.min(Math.max(1, Math.round(c.a)), size - total);
+      const max = c.a > 4 ? Infinity : 4 - (used.get(c.n) ?? 0);
+      const q = Math.min(Math.max(1, Math.round(c.a)), size - total, max);
+      if (q <= 0) continue;
+      used.set(c.n, (used.get(c.n) ?? 0) + q);
       out.push([c.n, q]);
       total += q;
     }

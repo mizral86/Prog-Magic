@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-31T12:39",
+ "updated": "2026-12-31T19:05",
  "updatedLabel": "31 dicembre 2026",
  "formats": {
   "standard": {
@@ -126,7 +126,7 @@
      "deck": "4 Abandon Attachments\n4 Accumulate Wisdom\n1 Anthropological Mission\n4 Combustion Technique\n1 Deserted Beach\n4 Firebending Lesson\n1 Flashback\n4 Geist of Saint Thalia\n4 Great Hall of the Biblioplex\n3 Hallowed Fountain\n3 Island\n2 It'll Quench Ya!\n4 Jeskai Revelation\n4 Riverpyre Verge\n2 Spell Snare\n2 Spirebluff Canal\n4 Steam Vents\n1 Stock Up\n2 Sundown Pass\n4 Tablet of Discovery\n1 The Theorist, Jace Beleren\n1 Thor, God of Thunder\nSideboard\n2 Day of Judgment\n1 Disdainful Stroke\n1 Emeritus of Ideation\n1 Erode\n2 Flashfreeze\n1 Get Lost\n1 Ghost Vacuum\n1 Iroh's Demonstration\n1 It'll Quench Ya!\n1 Ral, Crackling Wit\n1 Soul-Guide Lantern\n1 Spell Snare\n1 Thor, God of Thunder"
     }
    ],
-   "details": "4a67fbac7b"
+   "details": "f57bda8cf4"
   },
   "pioneer": {
    "source": "MTGO e tornei cartacei (melee.gg), ultimi 30 giorni · 827 liste",
@@ -252,7 +252,7 @@
      "deck": "2 Aang, Swift Savior\n2 Adeline, Resplendent Cathar\n1 Agent Maria Hill\n4 Arachne, Psionic Weaver\n1 Basri, Tomorrow's Champion\n1 Captain Jean-Luc Picard\n3 Cavern of Souls\n3 Coppercoat Vanguard\n1 Eiganjo, Seat of the Empire\n4 Fortified Beachhead\n4 Hallowed Fountain\n4 Hengegate Pathway\n2 Kytheon, Hero of Akros\n4 Mox Amber\n1 Mutavault\n1 Nick Fury, Agent of S.H.I.E.L.D.\n1 Novice Inspector\n1 Otawara, Soaring City\n1 Plains\n1 Portable Hole\n1 Spider-Sense\n4 Thalia's Lieutenant\n2 Thalia, Guardian of Thraben\n1 The Wondrous Wasp\n4 Thraben Inspector\n4 Warden of the Inner Sky\n2 Zack Fair\nSideboard\n1 Dennick, Pious Apprentice\n1 Knight of the White Orchid\n2 Knight-Errant of Eos\n3 Portable Hole\n1 Rest in Peace\n1 Soul-Guide Lantern\n2 Spell Pierce\n1 Spider-Sense\n1 Thalia, Guardian of Thraben\n1 The Wondrous Wasp\n1 Tormod's Crypt"
     }
    ],
-   "details": "20f1a5ccac"
+   "details": "b2e3454880"
   },
   "modern": {
    "source": "MTGO e tornei cartacei (melee.gg), ultimi 30 giorni · 2428 liste",
@@ -378,7 +378,7 @@
      "deck": "2 Arena of Glory\n4 Arid Mesa\n1 Consign to Memory\n4 Flooded Strand\n1 Godless Shrine\n1 Indatha Triome\n4 Leyline Binding\n4 Leyline of the Guildpact\n4 Lightning Bolt\n1 Lush Portico\n1 Mountain\n1 Pest Control\n3 Phelia, Exuberant Shepherd\n1 Plains\n4 Quantum Riddler\n4 Ragavan, Nimble Pilferer\n4 Scion of Draco\n2 Steam Vents\n3 Stubborn Denial\n1 Teferi, Time Raveler\n1 Temple Garden\n4 Territorial Kavu\n1 Thundering Falls\n4 Wooded Foothills\nSideboard\n3 Consign to Memory\n3 Mystical Dispute\n1 Nihil Spellbomb\n2 Obsidian Charmaw\n1 Orim's Chant\n1 Rest in Peace\n1 Teferi, Time Raveler\n1 Wear // Tear\n2 Wrath of the Skies"
     }
    ],
-   "details": "fb03fc1ccb"
+   "details": "b2082e45d4"
   },
   "pauper": {
    "source": "MTGO e tornei cartacei (melee.gg), ultimi 30 giorni · 3496 liste",
@@ -504,7 +504,7 @@
      "deck": "2 Blood Fountain\n4 Cast Down\n4 Cleansing Wildfire\n4 Drossforge Bridge\n2 Eviscerator's Insight\n3 Fanatical Offering\n2 Forest\n2 Ichor Wellspring\n3 Krark-Clan Shaman\n2 Lembas\n1 Makeshift Munitions\n2 Mountain\n4 Nihil Spellbomb\n1 Nyxborn Hydra\n1 Pulse of Murasa\n4 Refurbished Familiar\n4 Slagwoods Bridge\n1 Snuff Out\n3 Swamp\n1 Toxin Analysis\n4 Twisted Landscape\n2 Vault of Whispers\n4 Writhing Chrysalis\nSideboard\n3 Cast into the Fire\n3 Duress\n3 Pyroblast\n2 Troublemaker Ouphe\n4 Weather the Storm"
     }
    ],
-   "details": "73f64a58e4"
+   "details": "e3c341c3f7"
   },
   "legacy": {
    "source": "MTGO e tornei cartacei (melee.gg), ultimi 30 giorni · 2998 liste",
@@ -630,7 +630,7 @@
      "deck": "4 Brainstorm\n2 Brazen Borrower\n3 Daze\n4 Fatal Push\n2 Flooded Strand\n4 Force of Will\n2 Island\n2 Kaito, Bane of Nightmares\n3 Loki, God of Mischief\n4 Mishra's Bauble\n1 Misty Rainforest\n4 Nethergoyf\n4 Orcish Bowmasters\n4 Polluted Delta\n4 Ponder\n1 Scalding Tarn\n1 Swamp\n3 Thoughtseize\n1 Undercity Sewers\n3 Underground Sea\n4 Wasteland\nSideboard\n1 Barrowgoyf\n2 Consign to Memory\n2 Engineered Explosives\n2 Force of Negation\n1 Hydroblast\n2 Karakas\n1 Massacre\n1 Relic of Progenitus\n1 Sheoldred's Edict\n1 Surgical Extraction\n1 Torpor Orb"
     }
    ],
-   "details": "3f9b423640"
+   "details": "a91fc2889b"
   },
   "vintage": {
    "source": "MTGO e tornei cartacei (melee.gg), ultimi 30 giorni · 772 liste",
@@ -756,7 +756,7 @@
      "deck": "1 Abrupt Decay\n1 Ancestral Recall\n1 Bayou\n1 Black Lotus\n1 Boseiju, Who Endures\n1 Brainstorm\n3 Carnivorous Cultivator // Enroot\n2 Collector Ouphe\n2 Daze\n4 Deathrite Shaman\n1 Demonic Tutor\n3 Fatal Push\n3 Force of Negation\n4 Force of Will\n1 Gitaxian Probe\n1 Hedge Maze\n2 Kishla Skimmer\n1 Mental Misstep\n3 Misty Rainforest\n1 Mox Emerald\n1 Mox Jet\n1 Mox Sapphire\n3 Polluted Delta\n4 Psychic Frog\n2 Spell Pierce\n1 Strip Mine\n1 Time Walk\n1 Treasure Cruise\n2 Tropical Island\n3 Underground Sea\n4 Wasteland\nSideboard\n2 Consign to Memory\n2 Dismember\n1 Fatal Push\n2 Force of Vigor\n1 Grafdigger's Cage\n1 Lurrus of the Dream-Den\n2 Mystical Dispute\n1 Nihil Spellbomb\n1 Snuff Out\n1 Soul-Guide Lantern\n1 The Tabernacle at Pendrell Vale"
     }
    ],
-   "details": "0148ea7156"
+   "details": "fb6fb17c5d"
   },
   "commander": {
    "source": "EDHREC, comandanti più usati nell'ultimo mese",
