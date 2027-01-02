@@ -1082,7 +1082,7 @@ Turno {0} ⇒ Turn {0}
 Tocca a te: carte stappate e una carta pescata. ⇒ Your turn: cards untapped and one card drawn.
 {0} ha lasciato la partita. ⇒ {0} left the game.
 nuova sfida ⇒ new challenge
-Nuova partita: mazzo mescolato, 7 carte in mano. ⇒ New game: deck shuffled, 7 cards in hand.
+Nuova partita: mazzo mescolato. Tocca ↶ per tornare a quella di prima. ⇒ New game: deck shuffled. Tap ↶ to go back to the previous one.
 ✕ Chiudi il tavolo ⇒ ✕ Close the table
 Torna a Gioca (la partita resta aperta) ⇒ Back to Play (the game stays open)
 Torna a Gioca ⇒ Back to Play
@@ -1106,7 +1106,10 @@ carte in fondo (tieni premuto → Sotto al mazzo). ⇒ cards on the bottom (long
 Pedina ⇒ Token
 ➕ Pedina generica ⇒ ➕ Generic token
 🆕 Ricomincia (solo il mio mazzo) ⇒ 🆕 Restart (only my deck)
-🆕 Nuova partita ⇒ 🆕 New game
+🆕 Ricomincia ⇒ 🆕 Restart
+↻ Ricomincia ⇒ ↻ Restart
+Ricomincia (solo il mio mazzo) ⇒ Restart (only my deck)
+Rimescola e pesca una mano nuova ⇒ Reshuffle and draw a new hand
 🏳 Abbandona la partita ⇒ 🏳 Concede the game
 Tu ⇒ You
 Avversario ⇒ Opponent
