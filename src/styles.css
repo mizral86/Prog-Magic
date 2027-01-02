@@ -10952,3 +10952,34 @@ button.primary.sim-go:disabled {
 .ma-brings > span:not(:last-child)::after { content: " · "; }
 .ma-opp { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; }
 .ma-opp small { grid-column: 1 / -1; }
+
+/* --- Potenziale Pauper (Cerca > Pauper, scheda carta) --- */
+.pp-dot { display: inline-grid; place-items: center; width: 24px; height: 24px; flex: none; border-radius: 50%; border: 2px solid currentColor; font: 800 13px/1 Cinzel, Georgia, serif; }
+.search-tabs button:not(.on) .pp-dot { color: var(--gold); }
+:root[data-mode="light"] .search-tabs button:not(.on) .pp-dot { color: var(--accent); }
+.pp-g { vertical-align: middle; flex: none; }
+.pp-wait { background: var(--panel-3); color: var(--muted); }
+.pp-chips { margin-bottom: 8px; }
+.pp-sets { display: flex; flex-direction: column; gap: 7px; }
+.pp-set { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 10px 12px; background: var(--panel-2); border: 1px solid var(--border); border-radius: var(--r-sm); color: var(--text); cursor: pointer; }
+.pp-set-m { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.pp-set-m > b { font-size: 15px; }
+.pp-set-m em { font-style: normal; font-weight: 500; font-size: 12px; color: var(--muted); }
+.pp-set-m .sb-badge { margin-left: 6px; }
+.pp-set-t { display: flex; flex-wrap: wrap; gap: 5px 10px; font-size: 13px; }
+.pp-set-n { flex: none; text-align: right; font-size: 11px; color: var(--muted); }
+.pp-set-n b { display: block; font-size: 18px; color: var(--text); }
+.pp-note { margin: 0 0 12px; padding: 9px 12px; background: var(--panel); border: 1px solid var(--border); border-radius: var(--r-sm); }
+.pp-row-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pp-row-sub::first-letter { text-transform: uppercase; }
+.pp-rest { display: block; width: 100%; margin: 12px 0 8px; }
+.pp-card { margin-top: 14px; }
+.pp-top { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; font-size: 14px; }
+.pp-sub { margin: 12px 0 6px; }
+.pp-bars { display: flex; gap: 6px; align-items: flex-end; }
+.pp-bars > div { flex: 1; min-width: 0; text-align: center; font-size: 10px; }
+.pp-bars b { font-size: 12px; }
+.pp-bars i { display: block; margin: 3px 0; border-radius: 4px 4px 0 0; background: var(--accent); }
+.pp-decks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.pp-decks li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; padding: 6px 10px; font-size: 13px; background: var(--panel-2); border: 1px solid var(--border); border-radius: var(--r-sm); }
+.pp-src { margin: 8px 0 0; }

@@ -7,6 +7,7 @@ import storiaIcoLight from "../assets/icone/storia-light.webp";
 import capitoloIcoLight from "../assets/icone/capitolo-light.webp";
 import { FormEvent, lazy, Suspense, useMemo, useState } from "react";
 const SetsBrowser = lazy(() => import("../components/SetsBrowser").then((m) => ({ default: m.SetsBrowser })));
+const PauperBrowser = lazy(() => import("../components/PauperBrowser").then((m) => ({ default: m.PauperBrowser })));
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { tr } from "../i18n";
 import { ManaCost } from "../components/ManaSymbol";
@@ -47,8 +48,10 @@ function LoreTeaser() {
   );
 }
 
-/** Schede Carte | Set in cima a Cerca (la scelta sta nell'URL: ?tab=set). */
-function SearchTabs({ tab, onTab }: { tab: "cards" | "sets"; onTab: (t: "cards" | "sets") => void }) {
+type Tab = "cards" | "sets" | "pauper";
+
+/** Schede Carte | Set | Pauper in cima a Cerca (la scelta sta nell'URL: ?tab=set). */
+function SearchTabs({ tab, onTab }: { tab: Tab; onTab: (t: Tab) => void }) {
   return (
     <div className="search-tabs" role="tablist">
       <button type="button" role="tab" aria-selected={tab === "cards"} className={tab === "cards" ? "on" : ""} onClick={() => onTab("cards")}>
@@ -57,14 +60,18 @@ function SearchTabs({ tab, onTab }: { tab: "cards" | "sets"; onTab: (t: "cards" 
       <button type="button" role="tab" aria-selected={tab === "sets"} className={tab === "sets" ? "on" : ""} onClick={() => onTab("sets")}>
         <span className="st-mask st-mask--set" aria-hidden="true" /> Set
       </button>
+      <button type="button" role="tab" aria-selected={tab === "pauper"} className={tab === "pauper" ? "on" : ""} onClick={() => onTab("pauper")}>
+        <i className="pp-dot" aria-hidden="true">P</i> Pauper
+      </button>
     </div>
   );
 }
 
 export default function SearchPage() {
   const [params, setParams] = useSearchParams();
-  const tab = params.get("tab") === "set" ? "sets" : "cards";
-  const setTab = (t: "cards" | "sets") => setParams(t === "sets" ? { tab: "set" } : {});
+  const tabParam = params.get("tab");
+  const tab: Tab = tabParam === "set" ? "sets" : tabParam === "pauper" ? "pauper" : "cards";
+  const setTab = (t: Tab) => setParams(t === "sets" ? { tab: "set" } : t === "pauper" ? { tab: "pauper" } : {});
   const [query, setQuery] = useState("");
   const [advanced, setAdvanced] = useState(false);
   const [filters, setFilters] = useState<Filters>(emptyFilters);
@@ -123,6 +130,18 @@ export default function SearchPage() {
         <SearchTabs tab={tab} onTab={setTab} />
         <Suspense fallback={<div className="muted small">…</div>}>
           <SetsBrowser />
+        </Suspense>
+        <FanNotice />
+      </div>
+    );
+
+  if (tab === "pauper")
+    return (
+      <div className="page">
+        <h1 className="page-title">{tr("Potenziale Pauper", "Pauper potential")}</h1>
+        <SearchTabs tab={tab} onTab={setTab} />
+        <Suspense fallback={<div className="muted small">…</div>}>
+          <PauperBrowser />
         </Suspense>
         <FanNotice />
       </div>

@@ -61,16 +61,30 @@ jobs:
         continue-on-error: true
         timeout-minutes: 20
         run: python3 scripts/update-edh-combos.py
+      - name: Aggiorna il potenziale in Pauper (Cerca > Pauper)
+        # Servono 13 mesi di liste, ma solo quelle Pauper. Se qualcosa non
+        # risponde restano i voti di prima.
+        continue-on-error: true
+        timeout-minutes: 15
+        run: |
+          git clone -q --depth 1 --filter=blob:none --sparse https://github.com/Jiliac/MTGODecklistCache /tmp/pauper
+          mese=$(date -u +%Y-%m-01)
+          mesi=()
+          for i in $(seq 0 13); do
+            mesi+=("/Tournaments/*/$(date -u -d "$mese -$i months" +%Y/%m)/**/*[Pp]auper*.json")
+          done
+          git -C /tmp/pauper sparse-checkout set --no-cone "${mesi[@]}"
+          node scripts/update-pauper.mjs /tmp/pauper
       - id: commit
         name: Salva se sono cambiati
         run: |
-          if git diff --quiet -- public/meta.json public/meta public/events.json public/edh-combos.json public/edh-combos3.json && [ -z "$(git status --porcelain -- public/meta public/limited-ratings)" ]; then
+          if git diff --quiet -- public/meta.json public/meta public/events.json public/edh-combos.json public/edh-combos3.json public/pauper.json scripts/data && [ -z "$(git status --porcelain -- public/meta public/limited-ratings)" ]; then
             echo "Nessuna novità nei mazzi del meta, negli eventi o nei voti Limited."
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
             git config user.name "github-actions[bot]"
             git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
-            git add public/meta.json public/meta public/events.json public/limited-ratings public/edh-combos.json public/edh-combos3.json
+            git add public/meta.json public/meta public/events.json public/limited-ratings public/edh-combos.json public/edh-combos3.json public/pauper.json scripts/data
             git commit -m "Mazzi del meta ed eventi aggiornati ($(date -u +%Y-%m-%d))"
             git push
             echo "changed=true" >> "$GITHUB_OUTPUT"

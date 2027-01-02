@@ -10,6 +10,7 @@ import { ManaCost } from "./ManaSymbol";
 import { findSimilar, SimilarResult } from "../similar";
 import { AddToDeckBox } from "./AddToDeckBox";
 import { CardRulings } from "./CardRulings";
+import { CardPauper } from "./CardPauper";
 import { CardLore } from "./CardLore";
 import { useBackClose } from "../backClose";
 import { CardFaces, faceSrc, FlipButton, flipClass, useCardFaces } from "./CardFaces";
@@ -391,6 +392,9 @@ function CardDetailView({
                 </select>
               </label>
             )}
+
+            {/* Dalla Collezione la carta non ha le legalità: si prendono dalle stampe. */}
+            <CardPauper card={shown} legal={(shown.legalities ?? printings?.[0]?.legalities)?.pauper === "legal"} />
 
             <CardLore card={shown} onClose={onClose} />
 
